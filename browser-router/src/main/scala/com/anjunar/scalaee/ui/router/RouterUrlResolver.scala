@@ -36,7 +36,7 @@ private[router] object RouterUrlResolver {
       stripBasePath(pathname, config.normalizedBasePath)
 
     val extractedLocale =
-      extractLocale(appRelativePath, i18n)
+      extractLocale(appRelativePath, i18n.toSeq.flatMap(_.supportedLocales))
 
     // No i18n runtime means no locale segment in URLs at all. Without a locale registry
     // `extractLocale` cannot strip a prefix `buildBrowserPath` would add, so honoring a
@@ -66,14 +66,21 @@ private[router] object RouterUrlResolver {
       remainingPath: String
   )
 
+  /** The locale `rawUrl` names after the base path, among `supported`; `fallback` where it names none. */
+  def localeOf(rawUrl: String, config: RouterConfig, supported: Seq[I18nLocale], fallback: I18nLocale): I18nLocale = {
+    val pathname =
+      RouterConfig.stripOrigin(Option(rawUrl).filter(_.nonEmpty).getOrElse("/")).takeWhile(ch => ch != '?' && ch != '#')
+    extractLocale(stripBasePath(pathname, config.normalizedBasePath), supported).locale.getOrElse(fallback)
+  }
+
   private def extractLocale(
       path: String,
-      i18n: Option[I18nRuntime]
+      supported: Seq[I18nLocale]
   ): ExtractedLocale = {
     val normalized    = normalizePath(path)
     val pathSegments  = segments(normalized)
     val localesByCode =
-      i18n.toSeq.flatMap(_.supportedLocales).iterator.map(locale => locale.code -> locale).toMap
+      supported.iterator.map(locale => locale.code -> locale).toMap
 
     pathSegments.headOption.flatMap(localesByCode.get) match {
       case Some(matchedLocale) =>

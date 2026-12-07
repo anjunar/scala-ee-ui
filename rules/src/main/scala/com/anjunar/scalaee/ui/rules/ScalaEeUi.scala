@@ -76,6 +76,11 @@ class ScalaEeUi extends SyntacticRule("ScalaEeUi") {
     "ui.core.component.SsrTimeoutException" -> "com.anjunar.scalaee.ui.ssr.SsrTimeoutException",
     "ui.core.document.SsrHeadSink"          -> "com.anjunar.scalaee.ui.ssr.SsrHeadSink",
     "ui.core.dsl.DslLayer"                  -> "com.anjunar.scalaee.ui.dsl.DslLayer",
+    "ui.core.layout.Condition.when"         -> "com.anjunar.scalaee.ui.statement.when",
+    "ui.core.statement.Foreach.foreach"     -> "com.anjunar.scalaee.ui.statement.foreach",
+    "ui.core.statement.Foreach.foreachIndexed" -> "com.anjunar.scalaee.ui.statement.foreachIndexed",
+    "ui.core.statement.DynamicComponentRenderer.dynamic" -> "com.anjunar.scalaee.ui.statement.dynamic",
+    "ui.core.component.AbstractComponent.addDisposable" -> "com.anjunar.scalaee.ui.component.AbstractComponent.own",
     "ui.core.layout.Condition"              -> "com.anjunar.scalaee.ui.statement.Condition",
     "ui.core.render.HostNode"               -> "com.anjunar.scalaee.ui.component.HostNode",
     "ui.core.render.SsrCommentNode"         -> "com.anjunar.scalaee.ui.ssr.SsrCommentNode",
@@ -89,6 +94,20 @@ class ScalaEeUi extends SyntacticRule("ScalaEeUi") {
     "ui.core.state.CompositeDisposable"     -> "com.anjunar.scalaee.property.Subscriptions",
     "ui.forms.ValueControl"                 -> "com.anjunar.scalaee.ui.component.ValueControl",
     "ui.forms.validators.EmailConstraint"   -> "com.anjunar.scalaee.validation.constraints.Email"
+  )
+
+  /** Objects of 1.1.7 whose members are top-level definitions of a package now: `import Condition.*` imports that
+    * package.
+    */
+  private val memberObjects: Map[String, String] = Map(
+    "ui.core.layout.Condition"                   -> "com.anjunar.scalaee.ui.statement",
+    "ui.core.statement.Foreach"                  -> "com.anjunar.scalaee.ui.statement",
+    "ui.core.statement.DynamicComponentRenderer" -> "com.anjunar.scalaee.ui.statement"
+  )
+
+  /** A renamed type whose companion's `apply` is another method now: `Disposable(f)` is `Subscription.onClose(f)`. */
+  private val companionApplies: Map[String, String] = Map(
+    "Subscription" -> "Subscription.onClose"
   )
 
   /** Names that are gone; an import of one is dropped, a use of one is reported. */
@@ -211,6 +230,7 @@ class ScalaEeUi extends SyntacticRule("ScalaEeUi") {
             case _                       => other.syntax
           }
           target(prefix) match {
+            case To(_) if other.is[Importee.Wildcard] && memberObjects.contains(prefix) => add(memberObjects(prefix), text)
             case To(fqn)   => add(fqn, text)
             case Gone(_)   => ()
             case Unchanged => add(prefix, text)
@@ -257,6 +277,7 @@ class ScalaEeUi extends SyntacticRule("ScalaEeUi") {
 
   private val renderingQueries = Set("isBrowser", "isHydrating", "browserUrl", "asyncContext", "afterHydration")
   private val Rendering        = "com.anjunar.scalaee.ui.browser.Rendering"
+  private val AbstractComponentName = "com.anjunar.scalaee.ui.component.AbstractComponent"
 
   private def isCursorType(t: Type): Boolean = t match {
     case Type.Name("Cursor")                      => true
@@ -310,7 +331,21 @@ class ScalaEeUi extends SyntacticRule("ScalaEeUi") {
           case d: Decl.Def => lifecycleHooks.contains(d.name.value)
           case _           => false
         }
-        if (isUsing && kept.isEmpty) removeClause(clause)
+        // A method that took only the cursor and asks it a query needs the component the query takes now; every 1.x
+        // caller had one, since the DSL gave both.
+        val needsComponent = owner.exists {
+          case d: Defn.Def =>
+            d.body.collect {
+              case Term.Select(q, n) if renderingQueries.contains(n.value) && isCursorValue(q, cursors) => ()
+            }.nonEmpty && !d.paramClauseGroups.exists(_.paramClauses.exists { c =>
+              c.mod.exists(_.is[Mod.Using]) && c.values.exists(_.decltpe.exists(_.syntax == "AbstractComponent"))
+            })
+          case _ => false
+        }
+        if (isUsing && kept.isEmpty && needsComponent) {
+          needed += AbstractComponentName
+          Patch.replaceTree(clause, "(using AbstractComponent)")
+        } else if (isUsing && kept.isEmpty) removeClause(clause)
         else if (isUsing) Patch.replaceTree(clause, s"(using ${kept.map(_.pos.text).mkString(", ")})")
         else if (isCompose && kept.isEmpty) Patch.replaceTree(clause, "()")
         else byHand(clause.pos, "a cursor in an explicit parameter list: remove it and take what it gave from the browser module (19.1)")
@@ -327,10 +362,23 @@ class ScalaEeUi extends SyntacticRule("ScalaEeUi") {
     }
 
     // Queries: `cursor.isBrowser`, `summon[Cursor].isBrowser`, `Cursor.isBrowser` to the browser module's functions.
+    // They take the component as a given; in `compose(cursor)` and `afterCompose(cursor)` none is in scope, so the
+    // hook's component is passed: `Rendering.isBrowser(using this)`.
     val queries = tree.collect {
       case s @ Term.Select(qual, name) if renderingQueries.contains(name.value) && isCursorValue(qual, cursors) =>
         needed += Rendering
-        Patch.replaceTree(s, s"Rendering.${name.value}")
+        val replaced = Patch.replaceTree(s, s"Rendering.${name.value}")
+        val inHook = qual match {
+          case Term.Name(v) => declaringDef(s, v).exists(isHookWithExplicitCursor(_, v))
+          case _            => false
+        }
+        if (!inHook) replaced
+        else if (name.value != "afterHydration") Patch.replaceTree(s, s"Rendering.${name.value}(using this)")
+        else
+          s.parent match {
+            case Some(a: Term.Apply) if a.fun eq s => replaced + Patch.addRight(a, "(using this)")
+            case _ => replaced + byHand(s.pos, "afterHydration without its callback: pass the component (using this)")
+          }
     }
 
     // Every other use of a cursor is the application's own: reported (19.1, the by-hand column).
@@ -347,6 +395,20 @@ class ScalaEeUi extends SyntacticRule("ScalaEeUi") {
 
     (functionTypes ++ clauses ++ arguments ++ queries ++ others).asPatch
   }
+
+  /** The nearest enclosing method that declares a parameter `name`. */
+  private def declaringDef(t: Tree, name: String): Option[Defn.Def] = t.parent match {
+    case Some(d: Defn.Def) if d.paramClauseGroups.exists(_.paramClauses.exists(_.values.exists(_.name.value == name))) =>
+      Some(d)
+    case Some(p) => declaringDef(p, name)
+    case None    => None
+  }
+
+  /** `compose(cursor: Cursor)` or `afterCompose(cursor: Cursor)`: a hook whose cursor is an explicit parameter. */
+  private def isHookWithExplicitCursor(d: Defn.Def, name: String): Boolean =
+    lifecycleHooks.contains(d.name.value) && d.paramClauseGroups.exists(_.paramClauses.exists { c =>
+      !c.mod.exists(_.is[Mod.Using]) && c.values.exists(p => p.name.value == name && p.decltpe.exists(isCursorType))
+    })
 
   private def isInsideCursorFunction(t: Tree): Boolean = t match {
     case f: Type.ContextFunction if containsCursor(f) => true
@@ -470,7 +532,17 @@ class ScalaEeUi extends SyntacticRule("ScalaEeUi") {
     if (renamed.isEmpty) Patch.empty
     else
       tree.collect {
-        case n: Name if renamed.contains(n.value) && !insideImport(n) && (n.is[Type.Name] || n.is[Term.Name]) =>
+        // `Disposable(f)`: the companion's apply is another method of the new type.
+        case n @ Term.Name(v)
+            if renamed.get(v).exists(companionApplies.contains) && !insideImport(n) && n.parent.exists {
+              case a: Term.Apply => a.fun eq n
+              case _             => false
+            } =>
+          Patch.replaceTree(n, companionApplies(renamed(v)))
+        // `addDisposable` is rewritten everywhere by the state rules, imported or inherited.
+        case n: Name
+            if renamed.contains(n.value) && n.value != "addDisposable" && !insideImport(n) &&
+              (n.is[Type.Name] || n.is[Term.Name]) =>
           Patch.replaceTree(n, renamed(n.value))
       }.asPatch
 
@@ -480,13 +552,42 @@ class ScalaEeUi extends SyntacticRule("ScalaEeUi") {
     case None            => false
   }
 
-  private def reportByHand(tree: Tree): Patch =
+  /** The simple names the file imports from 1.1.7 that are gone, with the reason. */
+  private def goneNames(tree: Tree): Map[String, String] =
+    tree.collect { case importer: Importer if isOld(importer.ref) =>
+      importer.importees.collect {
+        case Importee.Name(n) if target(importer.ref.syntax + "." + n.value).isInstanceOf[Gone] =>
+          n.value -> target(importer.ref.syntax + "." + n.value).asInstanceOf[Gone].why
+      }
+    }.flatten.toMap
+
+  private def reportByHand(tree: Tree): Patch = {
+    val gone = goneNames(tree)
     tree.collect {
+      // `HydratingCursor.root(…)`: a gone name used as a value, not as a type the cursor rules remove.
+      case n @ Term.Name(v) if gone.contains(v) && !insideImport(n) && !n.parent.exists {
+            case Term.Select(q, sel) => (q eq n) && renderingQueries.contains(sel.value)
+            case _                   => false
+          } =>
+        byHand(n.pos, s"$v is gone: ${gone(v)}")
       case s @ Term.Select(_, Term.Name("setAlways")) =>
         byHand(s.pos, "setAlways: a write that must notify although the value is equal; Property has none (2.0, 14.2)")
       case s @ Term.Select(_, Term.Name("dispose")) =>
         byHand(s.pos, "dispose(): on a handle it is close() (2.0, 14.2); a component's own dispose() stays")
+      case a @ Term.Apply.After_4_6_0(Term.Select(Term.Name("I18nRuntime"), Term.Name("provide")), _) =>
+        byHand(
+          a.pos,
+          "I18nRuntime.provide: a tree's runtime is its root's (6.6); give it to the environment at boot, " +
+            "UiBrowser.environment(i18n) or UiServer.environment(i18n), and read it with I18nRuntime.require"
+        )
+      case a @ Term.Apply.After_4_6_0(Term.Select(Term.Name("I18nRuntime"), Term.Name("managed")), Term.ArgClause(args, _))
+          if args.size >= 2 =>
+        byHand(
+          a.pos,
+          "I18nRuntime.managed takes the initial locale now; a URL's is Router.localeOf(url, routerConfig, i18nConfig)"
+        )
     }.asPatch
+  }
 
   private def byHand(pos: Position, message: String): Patch = Patch.lint(ByHand(pos, message))
 

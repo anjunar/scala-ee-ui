@@ -6,7 +6,7 @@ import com.anjunar.scalaee.ui.context.Context
 import com.anjunar.scalaee.ui.dsl.DslLayer
 import com.anjunar.scalaee.property.{Subscription, Property, ReadOnlyProperty}
 import com.anjunar.scalaee.ui.statement.dynamic
-import com.anjunar.scalaee.ui.i18n.{I18nLocale, I18nRuntime}
+import com.anjunar.scalaee.ui.i18n.{I18nConfig, I18nLocale, I18nRuntime}
 import org.scalajs.dom
 
 import scala.concurrent.ExecutionContext
@@ -568,6 +568,13 @@ object Router {
 
   def current(using component: AbstractComponent): Option[Router] =
     RouterContext.inject
+
+  /** The locale `url` names under `config`'s base path, for the runtime a root starts with (6.6, 12.1): its first
+    * segment where `i18n` supports it, else `i18n`'s default. 1.x's `I18nRuntime.managed(config, initialUrl, basePath)`
+    * is `I18nRuntime.managed(config, Router.localeOf(initialUrl, routerConfig, config))` given to the environment.
+    */
+  def localeOf(url: String, config: RouterConfig, i18n: I18nConfig): I18nLocale =
+    RouterUrlResolver.localeOf(url, config, i18n.supportedLocales, i18n.defaultLocale)
 
   def provide(router: Router)(using component: AbstractComponent): Unit =
     RouterContext.provide(router)

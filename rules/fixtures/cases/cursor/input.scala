@@ -30,3 +30,9 @@ object Helpers {
 final class Late extends AbstractComponent {
   override def afterCompose(cursor: Cursor): Unit = println("after")
 }
+
+final class Later extends AbstractComponent {
+  override def afterCompose(cursor: Cursor): Unit = cursor.afterHydration {
+    println("hydrated")
+  }
+}

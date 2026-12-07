@@ -34,7 +34,7 @@ final class AppDocument(
   private[app] def ssrStatus: Int = app.ssrStatus
 
   override def compose(): Unit = {
-    if (!Rendering.isBrowser) {
+    if (!Rendering.isBrowser(using this)) {
       val preferences = DesignPreferences.serverPreferences(initialUrl)
       setAttribute("data-design", preferences.design)
       setAttribute("data-color-scheme", preferences.colorScheme)

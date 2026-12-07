@@ -11,7 +11,7 @@ import com.anjunar.scalaee.ui.control.data.{RemoteListProperty, RemoteLoader, Re
 import com.anjunar.scalaee.ui.html.AttributeDsl.setAttribute
 import com.anjunar.scalaee.ui.html.ClassDsl.{addClass, classIf, classes}
 import com.anjunar.scalaee.ui.html.EventDsl.{on, onClick}
-import com.anjunar.scalaee.ui.statement.Condition.when
+import com.anjunar.scalaee.ui.statement.when
 import com.anjunar.scalaee.ui.viewport.Overlay.overlay
 // minWidth/maxWidth exist in both DSLs. This page bounds column resizing, not boxes, so the
 // style variants are hidden rather than every column having to qualify its own setters.

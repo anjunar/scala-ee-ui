@@ -81,7 +81,7 @@ final class PreferenceControls(theme: AppTheme) extends ElementComponent {
         change(event.raw.asInstanceOf[dom.Event].target.asInstanceOf[dom.html.Select].value)
       }
     }
-    override def afterCompose(): Unit = if (Rendering.isBrowser) {
+    override def afterCompose(): Unit = if (Rendering.isBrowser(using this)) {
       removeAttribute("disabled")
       own(value.observe(v => setProperty("value", v)))
     }

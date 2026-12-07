@@ -249,6 +249,13 @@ object I18nRuntime {
     if (runtime eq Identity) None else Some(runtime)
   }
 
+  /** The runtime of `component`'s tree: 1.x's lookup for code that needs one (the demo's pages read its locale). Every
+    * tree has a runtime, `Identity` when it has no catalogues, so this never fails where 1.x did; the runtime is the
+    * root's and is given to its environment at boot (6.6).
+    */
+  def require(using component: AbstractComponent): I18nRuntime =
+    component.environment.i18n
+
   def apply(
       localeProperty: Property[I18nLocale],
       resolverInstance: I18nResolver,

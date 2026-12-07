@@ -2,7 +2,7 @@ package app.pages
 
 import app.components.Showcase.*
 import com.anjunar.scalaee.ui.component.AbstractComponent
-import com.anjunar.scalaee.ui.component.AbstractComponent.addDisposable
+import com.anjunar.scalaee.ui.component.AbstractComponent.own
 import com.anjunar.scalaee.ui.html.ClassDsl.{classIf, classes}
 import com.anjunar.scalaee.ui.html.StyleDsl.*
 import com.anjunar.scalaee.ui.html.Div.div

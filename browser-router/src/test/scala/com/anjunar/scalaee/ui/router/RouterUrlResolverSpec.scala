@@ -1,7 +1,7 @@
 package com.anjunar.scalaee.ui.router
 
 import com.anjunar.scalaee.property.Property
-import com.anjunar.scalaee.ui.i18n.{I18nLocale, I18nResolver, I18nRuntime, MessageCatalog}
+import com.anjunar.scalaee.ui.i18n.{I18nConfig, I18nLocale, I18nResolver, I18nRuntime, MessageCatalog}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -44,6 +44,17 @@ class RouterUrlResolverSpec extends AnyFlatSpec with Matchers {
     resolved.path shouldBe "/about"
     resolved.browserPath shouldBe "/scalajs-ui/de/about"
     resolved.locale shouldBe Some(I18nLocale("de"))
+  }
+
+  it should "name the locale a root starts with, as 1.x's managed runtime read it from the URL" in {
+    val languages = I18nConfig(I18nResolver(MessageCatalog.empty), Seq(I18nLocale("de"), I18nLocale.En))
+
+    Router.localeOf("/scalajs-ui/de/about?tab=details", config, languages) shouldBe I18nLocale("de")
+    Router.localeOf("https://example.org/scalajs-ui/de", config, languages) shouldBe I18nLocale("de")
+    Router.localeOf("/scalajs-ui/about", config, languages) shouldBe I18nLocale.En
+    Router.localeOf("/scalajs-ui/fr/about", config, languages) shouldBe I18nLocale.En
+    Router.localeOf("/de/about", config, languages) shouldBe I18nLocale("de")
+    Router.localeOf("", config, languages) shouldBe I18nLocale.En
   }
 
   it should "leave non-localized routes untouched when no locale is active" in {

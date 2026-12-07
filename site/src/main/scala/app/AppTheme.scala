@@ -26,7 +26,7 @@ final class AppTheme private (initialUrl: String) {
       design.set(state.design)
       storageAvailable.set(state.storageAvailable)
     }
-    owner.own(Subscription(cancel()))
+    owner.own(Subscription.onClose(cancel()))
   }
   def set(value: AppTheme.Mode): Unit = controller.setColorScheme(value.value)
   def setDesign(value: String): Unit  = controller.setDesign(value)
