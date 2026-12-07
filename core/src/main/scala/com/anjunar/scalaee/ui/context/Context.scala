@@ -14,6 +14,11 @@ final class Context[A](val name: String):
     component.checkAlive("Context.provide")
     component._contextValues = component._contextValues.updated(this, value.asInstanceOf[AnyRef])
 
+  /** The value provided on `component` itself, not on an ancestor: what a module keeps per component (UI5, D5). */
+  def local(using component: AbstractComponent): Option[A] =
+    component.checkAlive("Context.local")
+    component._contextValues.get(this).asInstanceOf[Option[A]]
+
   def inject(using component: AbstractComponent): Option[A] =
     component.checkAlive("Context.inject")
     findInTree(component).asInstanceOf[Option[A]]

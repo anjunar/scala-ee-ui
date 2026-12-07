@@ -258,6 +258,53 @@ lazy val forms = projectMatrix
     )
   )
 
+
+// UI5 (11.2, 11.4): the container in the tree and the calls of a component, below the platforms (5.1). Both declare
+// beans, so the container's plug-in describes them; the application module assembles the deployment (2.0, 10.2).
+lazy val cdi = projectMatrix
+  .in(file("cdi"))
+  .withId("cdi")
+  .dependsOn(core, forms, testkit % Test)
+  .enablePlugins(ScalaEeCdiPlugin)
+  .settings(
+    name                          := "scala-ee-ui-cdi",
+    reflectionScope               := ReflectionScope.Annotated,
+    ReflectTest / reflectionScope := ReflectionScope.Annotated,
+    libraryDependencies ++= Seq(
+      "com.anjunar"   %% "scala-ee-validation-cdi"      % familyV,
+      "com.anjunar"   %% "scala-ee-validation-property" % familyV,
+      "org.scalatest" %% "scalatest"                    % scalatestV % Test
+    ),
+    // The suites start containers: the container's runtime on the test class path, which Scala.js links.
+    libraryDependencies += "com.anjunar" %% "scala-ee-cdi-runtime" % familyV % Test
+  )
+  .jvmPlatform(scalaVersions = Seq(scalaV))
+  .jsPlatform(scalaVersions = Seq(scalaV), settings = Seq(
+    Test / unmanagedSourceDirectories += (ThisBuild / baseDirectory).value / "cdi" / "src" / "test" / "scala-js",
+    libraryDependencies += "io.github.cquiroz" %% "scala-java-time" % scalaJavaTimeV))
+
+lazy val rest = projectMatrix
+  .in(file("rest"))
+  .withId("rest")
+  .dependsOn(core, forms, cdi, testkit % Test)
+  .enablePlugins(ScalaEeCdiPlugin)
+  .settings(
+    name                          := "scala-ee-ui-rest",
+    reflectionScope               := ReflectionScope.Annotated,
+    ReflectTest / reflectionScope := ReflectionScope.Annotated,
+    libraryDependencies ++= Seq(
+      "com.anjunar"   %% "scala-ee-jax-rs-client"      % familyV,
+      "com.anjunar"   %% "scala-ee-jax-rs-json-mapper" % familyV,
+      "com.anjunar"   %% "scala-ee-json-mapper"        % familyV,
+      "org.scalatest" %% "scalatest"                   % scalatestV % Test
+    ),
+    libraryDependencies += "com.anjunar" %% "scala-ee-cdi-runtime" % familyV % Test
+  )
+  .jvmPlatform(scalaVersions = Seq(scalaV), settings = Seq(Test / unmanagedSourceDirectories += (ThisBuild / baseDirectory).value / "rest" / "src" / "test" / "scala-jvm"))
+  .jsPlatform(scalaVersions = Seq(scalaV), settings = Seq(
+    Test / unmanagedSourceDirectories += (ThisBuild / baseDirectory).value / "rest" / "src" / "test" / "scala-js",
+    libraryDependencies += "io.github.cquiroz" %% "scala-java-time" % scalaJavaTimeV))
+
 lazy val browserForms = projectMatrix
   .in(file("browser-forms"))
   .withId("browser-forms")

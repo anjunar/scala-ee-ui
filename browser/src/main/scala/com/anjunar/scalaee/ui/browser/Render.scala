@@ -1,7 +1,9 @@
 package com.anjunar.scalaee.ui.browser
 
-import com.anjunar.scalaee.ui.component.{AbstractComponent, HostNode}
+import com.anjunar.scalaee.ui.component.{AbstractComponent, HostNode, PendingWork}
 import org.scalajs.dom
+
+import scala.concurrent.Future
 
 // The render a tree belongs to (6.6, 7.6, 12.1). A root is mounted into one of these hosts; it stands outside the tree
 // and is never mounted itself, like the test kit's screen. What 1.x asked a cursor in its third role -- whether this is a
@@ -9,7 +11,7 @@ import org.scalajs.dom
 // component in scope (`Rendering`), which finds it here or on the way up.
 
 /** The place a root goes, and the state of its render. */
-trait RenderRoot extends HtmlHost {
+trait RenderRoot extends HtmlHost with PendingWork {
   self: AbstractComponent =>
 
   /** Whether this render builds live DOM nodes, not a server render's string nodes. */
@@ -17,6 +19,9 @@ trait RenderRoot extends HtmlHost {
 
   /** The futures the render waits for, where it waits for any. */
   def asyncContext: Option[AsyncRenderContext]
+
+  /** The core's pending work (UI5, D4): a task joins the render's futures, where it waits for any. */
+  def await(task: Future[Unit]): Unit = asyncContext.foreach(_.add(task))
 
   /** The hydration this render is, or `null` for a client or a server render. */
   private[ui] def hydrationSession: HydrationSession | Null
