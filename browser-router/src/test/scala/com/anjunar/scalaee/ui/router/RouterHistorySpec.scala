@@ -59,6 +59,35 @@ class RouterHistorySpec extends AnyFlatSpec with Matchers {
     Runtime.unmount(router)
   }
 
+  it should "keep the page's component when it goes to a fragment of the page shown" in {
+    val history = new TestRouterHistory("/docs")
+    var loads   = 0
+    val counted =
+      Seq(Route.view("/docs") { _ => loads += 1; Future.successful(page("docs")) }, Route.view("/")(_ => Future.successful(page("home"))))
+    val router = new Router(counted, history.url, RouterConfig(), history)
+    TestRender.mount(router, new TestRoot(() => Some(history.url)))
+
+    loads shouldBe 1
+    router.navigate("/docs#usage")
+
+    router.state.get.url shouldBe "/docs#usage"
+    history.writes.toSeq shouldBe Seq("push /docs#usage")
+    history.scrolls.toSeq shouldBe Seq(Some("usage"))
+    loads shouldBe 1
+
+    // Back to the entry without the fragment is the same page as well.
+    history.travel("/docs")
+    router.state.get.url shouldBe "/docs"
+    loads shouldBe 1
+
+    // Another page is loaded, and so is the first page again.
+    router.navigate("/")
+    router.navigate("/docs#usage")
+    loads shouldBe 2
+
+    Runtime.unmount(router)
+  }
+
   "Back or Forward" should "adopt the browser's entry with its fragment and write nothing" in {
     val history = new TestRouterHistory("/#intro")
     val router  = mounted(history)

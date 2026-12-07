@@ -180,7 +180,10 @@ class Router private[router] (
   }
 
   private def applyState(nextState: RouterState): Unit = {
-    val changed = nextState != stateProperty.get
+    val previous = stateProperty.get
+    // A fragment of the page shown is a place on that page, not another page: its component stays, with its state,
+    // and the navigation only scrolls (UI8, the landing page's links to its sections).
+    val changed = nextState != previous && nextState != previous.copy(hash = nextState.hash)
 
     stateProperty.set(nextState)
     synchronizeI18n(nextState)
