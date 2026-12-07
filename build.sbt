@@ -305,6 +305,88 @@ lazy val browserTests = projectMatrix
     )
   )
 
+// --- UI3: scala-jfx on the core (13, 19.2). JVM only; OpenJFX 25 LTS at compile time (Q-UI11). ---
+
+lazy val openJfxV = "25.0.5.1"
+
+lazy val openJfxPlatform: String = {
+  val os   = sys.props("os.name").toLowerCase(java.util.Locale.ROOT)
+  val arch = sys.props("os.arch")
+  val arm  = arch == "aarch64" || arch == "arm64"
+  if (os.startsWith("windows")) if (arm) "win-aarch64" else "win"
+  else if (os.startsWith("mac")) if (arm) "mac-aarch64" else "mac"
+  else if (os.startsWith("linux")) if (arm) "linux-aarch64" else "linux"
+  else sys.error(s"Unsupported OpenJFX platform: $os ($arch)")
+}
+
+/** The OpenJFX modules, platform-neutral for the POM and with this machine's native classes to run. */
+def openJfx(modules: String*): Seq[ModuleID] =
+  modules.flatMap(m => Seq("org.openjfx" % m % openJfxV, ("org.openjfx" % m % openJfxV).classifier(openJfxPlatform)))
+
+/** scala-jfx's test settings: a forked JVM with JavaFX's native access and the header bar's preview (its 3.8). */
+lazy val javafxModule = Seq(
+  libraryDependencies += "org.scalatest" %% "scalatest" % scalatestV % Test,
+  Test / fork              := true,
+  Test / parallelExecution := false,
+  Test / javaOptions ++= Seq(
+    "--enable-native-access=ALL-UNNAMED",
+    "-Djavafx.enablePreview=true",
+    "-Djavafx.suppressPreviewWarning=true"
+  )
+)
+
+lazy val javafx = projectMatrix
+  .in(file("javafx"))
+  .withId("javafx")
+  .dependsOn(core, testkit % Test)
+  .settings(name := "scala-ee-ui-javafx")
+  .jvmPlatform(
+    scalaVersions = Seq(scalaV),
+    settings = javafxModule ++ Seq(
+      libraryDependencies += "com.anjunar" %% "scala-ee-property-javafx" % familyV,
+      libraryDependencies ++= openJfx("javafx-base", "javafx-graphics")
+    )
+  )
+
+lazy val javafxControls = projectMatrix
+  .in(file("javafx-controls"))
+  .withId("javafx-controls")
+  .dependsOn(javafx % "compile->compile;test->test")
+  .settings(name := "scala-ee-ui-javafx-controls")
+  .jvmPlatform(scalaVersions = Seq(scalaV), settings = javafxModule ++ Seq(libraryDependencies ++= openJfx("javafx-controls")))
+
+lazy val javafxRichtext = projectMatrix
+  .in(file("javafx-richtext"))
+  .withId("javafx-richtext")
+  .dependsOn(javafxControls % "compile->compile;test->test")
+  .settings(name := "scala-ee-ui-javafx-richtext")
+  .jvmPlatform(
+    scalaVersions = Seq(scalaV),
+    settings = javafxModule ++ Seq(libraryDependencies ++= openJfx("jfx-incubator-input", "jfx-incubator-richtext"))
+  )
+
+lazy val javafxTerminal = projectMatrix
+  .in(file("javafx-terminal"))
+  .withId("javafx-terminal")
+  .dependsOn(javafxControls % "compile->compile;test->test")
+  .settings(name := "scala-ee-ui-javafx-terminal")
+  .jvmPlatform(scalaVersions = Seq(scalaV), settings = javafxModule)
+
+// B-UI6: the JavaFX budgets (17.2), the program of spikes/b-ui6-baseline on this port. Run through `bench/b-ui6.ps1`.
+lazy val javafxBench = projectMatrix
+  .in(file("javafx-bench"))
+  .withId("javafx-bench")
+  .dependsOn(javafxControls)
+  .settings(name := "scala-ee-ui-javafx-bench", publish / skip := true)
+  .jvmPlatform(scalaVersions = Seq(scalaV))
+  .settings(benchClasspath := Def.uncached {
+    val conv = fileConverter.value
+    val cp   = (Runtime / fullClasspath).value.map(e => conv.toPath(e.data).toFile)
+    val file = (ThisBuild / baseDirectory).value / "target" / "b-ui6" / "port.cp"
+    IO.write(file, cp.mkString(java.io.File.pathSeparator))
+    file
+  })
+
 lazy val coreJVM          = core.jvm(scalaV)
 lazy val testkitJVM        = testkit.jvm(scalaV)
 lazy val conformanceJVM    = conformance.jvm(scalaV)
@@ -338,6 +420,7 @@ lazy val scanCheck   = taskKey[Unit]("5.3, 18.4: the class-file scan of the core
 lazy val sampleCheck  = taskKey[Unit]("22.4: the sample's check program on the JVM and Node.js")
 lazy val markupCheck  = taskKey[Unit]("B-UI3 for the statements and a whole document: S1's corpus on this kernel, compared with 1.1.7's markup")
 lazy val markupBench  = taskKey[Unit]("A-UI4 on Node.js: S1's server-render benchmark on this kernel")
+lazy val benchClasspath = taskKey[File]("B-UI6: writes the bench's class path to target/b-ui6/port.cp, for bench/b-ui6.ps1")
 lazy val tier1Check   = taskKey[Unit]("Tier 1 for the browser's string backend on Node.js (18.1); the DOM and the hydrating backend run in the Playwright suite")
 
 /** The entries of a corpus run, `scenario|step` with its markup, in order; a textarea's markup spans lines. */
@@ -381,7 +464,8 @@ lazy val root = project
     (core.projectRefs ++ testkit.projectRefs ++ conformance.projectRefs ++ sample.projectRefs ++ sampleProgram.projectRefs ++
       browser.projectRefs ++ ssr.projectRefs ++ markup.projectRefs ++ sampleWeb.projectRefs ++ browserTests.projectRefs ++
       browserBench.projectRefs ++ browserConformance.projectRefs ++ browserWebAuthn.projectRefs ++
-      browserRouter.projectRefs ++ browserViewport.projectRefs ++ browserControls.projectRefs ++ browserForms.projectRefs ++ browserTestkit.projectRefs)*
+      browserRouter.projectRefs ++ browserViewport.projectRefs ++ browserControls.projectRefs ++ browserForms.projectRefs ++ browserTestkit.projectRefs ++
+      javafx.projectRefs ++ javafxControls.projectRefs ++ javafxRichtext.projectRefs ++ javafxTerminal.projectRefs ++ javafxBench.projectRefs)*
   )
   .settings(
     name           := "scala-ee-ui",

@@ -1,0 +1,77 @@
+B-UI6 2026-12-07T13:05:11, java D:\Development\graalvm-25.3.4.1+1.1\bin\java.exe, affinity 0xFFFF
+Dez. 07, 2026 1:05:14 PM com.sun.javafx.application.PlatformImpl startup
+WARNUNG: Unsupported JavaFX configuration: classes were loaded from 'unnamed module @42dafa95'
+mount 10k labels             done after 74,4 s
+update 1k bound labels       done after 0,2 s
+update 1k + layout           done after 0,8 s
+table 10k scroll             done after 10,4 s
+[scala-jfx#1] processors=16 java=25.0.4.1
+[scala-jfx#1] mount 10k labels             median   178,553 ms  min   158,038  max 19685,203  (n=20)
+[scala-jfx#1] update 1k bound labels       median     0,323 ms  min     0,311  max     0,591  (n=200)
+[scala-jfx#1] update 1k + layout           median     3,537 ms  min     2,979  max    13,282  (n=100)
+[scala-jfx#1] table 10k scroll             median   627,512 ms  min   616,239  max   637,106  (n=10)
+Dez. 07, 2026 1:06:44 PM com.sun.javafx.application.PlatformImpl startup
+WARNUNG: Unsupported JavaFX configuration: classes were loaded from 'unnamed module @3f49dace'
+mount 10k labels             done after 7,0 s
+update 1k bound labels       done after 0,3 s
+update 1k + layout           done after 0,8 s
+table 10k scroll             done after 10,3 s
+[port#1] processors=16 java=25.0.4.1
+[port#1] mount 10k labels             median   172,653 ms  min   147,466  max   194,426  (n=20)
+[port#1] update 1k bound labels       median     0,468 ms  min     0,444  max     0,899  (n=200)
+[port#1] update 1k + layout           median     3,424 ms  min     3,000  max     6,118  (n=100)
+[port#1] table 10k scroll             median   626,634 ms  min   619,980  max   641,728  (n=10)
+Dez. 07, 2026 1:07:04 PM com.sun.javafx.application.PlatformImpl startup
+WARNUNG: Unsupported JavaFX configuration: classes were loaded from 'unnamed module @3f49dace'
+mount 10k labels             done after 6,9 s
+update 1k bound labels       done after 0,3 s
+update 1k + layout           done after 0,8 s
+table 10k scroll             done after 10,3 s
+[port#2] processors=16 java=25.0.4.1
+[port#2] mount 10k labels             median   167,807 ms  min   153,236  max   197,748  (n=20)
+[port#2] update 1k bound labels       median     0,461 ms  min     0,448  max     0,593  (n=200)
+[port#2] update 1k + layout           median     3,659 ms  min     3,083  max     7,191  (n=100)
+[port#2] table 10k scroll             median   624,054 ms  min   615,382  max   637,190  (n=10)
+Dez. 07, 2026 1:07:23 PM com.sun.javafx.application.PlatformImpl startup
+WARNUNG: Unsupported JavaFX configuration: classes were loaded from 'unnamed module @42dafa95'
+mount 10k labels             done after 7,0 s
+update 1k bound labels       done after 0,2 s
+update 1k + layout           done after 0,7 s
+table 10k scroll             done after 10,4 s
+[scala-jfx#2] processors=16 java=25.0.4.1
+[scala-jfx#2] mount 10k labels             median   171,345 ms  min   156,263  max   193,657  (n=20)
+[scala-jfx#2] update 1k bound labels       median     0,380 ms  min     0,368  max     0,667  (n=200)
+[scala-jfx#2] update 1k + layout           median     3,339 ms  min     2,959  max     7,886  (n=100)
+[scala-jfx#2] table 10k scroll             median   623,196 ms  min   616,858  max   634,596  (n=10)
+Dez. 07, 2026 1:07:42 PM com.sun.javafx.application.PlatformImpl startup
+WARNUNG: Unsupported JavaFX configuration: classes were loaded from 'unnamed module @42dafa95'
+mount 10k labels             done after 6,9 s
+update 1k bound labels       done after 0,2 s
+update 1k + layout           done after 0,7 s
+table 10k scroll             done after 10,4 s
+[scala-jfx#3] processors=16 java=25.0.4.1
+[scala-jfx#3] mount 10k labels             median   172,896 ms  min   144,921  max   198,045  (n=20)
+[scala-jfx#3] update 1k bound labels       median     0,380 ms  min     0,369  max     0,723  (n=200)
+[scala-jfx#3] update 1k + layout           median     3,456 ms  min     2,884  max     6,210  (n=100)
+[scala-jfx#3] table 10k scroll             median   626,729 ms  min   615,316  max   634,648  (n=10)
+Dez. 07, 2026 1:08:02 PM com.sun.javafx.application.PlatformImpl startup
+WARNUNG: Unsupported JavaFX configuration: classes were loaded from 'unnamed module @3f49dace'
+mount 10k labels             done after 7,1 s
+update 1k bound labels       done after 0,2 s
+update 1k + layout           done after 0,7 s
+table 10k scroll             done after 10,5 s
+[port#3] processors=16 java=25.0.4.1
+[port#3] mount 10k labels             median   172,583 ms  min   147,160  max   216,343  (n=20)
+[port#3] update 1k bound labels       median     0,431 ms  min     0,426  max     0,587  (n=200)
+[port#3] update 1k + layout           median     3,447 ms  min     3,079  max     9,496  (n=100)
+[port#3] table 10k scroll             median   639,827 ms  min   621,315  max   659,446  (n=10)
+[scala-jfx#1] jcommander first window 336 ms  working set 125.5 MiB  private 160 MiB
+[port#1] jcommander first window 353 ms  working set 124.8 MiB  private 159.9 MiB
+[port#2] jcommander first window 218 ms  working set 125.6 MiB  private 160.4 MiB
+[scala-jfx#2] jcommander first window 210 ms  working set 125.2 MiB  private 159.7 MiB
+[scala-jfx#3] jcommander first window 203 ms  working set 125.3 MiB  private 160.4 MiB
+[port#3] jcommander first window 207 ms  working set 125.5 MiB  private 159.9 MiB
+[port#4] jcommander first window 202 ms  working set 125.6 MiB  private 160.3 MiB
+[scala-jfx#4] jcommander first window 200 ms  working set 125 MiB  private 160.1 MiB
+[scala-jfx#5] jcommander first window 205 ms  working set 125.2 MiB  private 159.8 MiB
+[port#5] jcommander first window 218 ms  working set 125.5 MiB  private 160.4 MiB

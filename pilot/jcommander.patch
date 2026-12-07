@@ -1,0 +1,1289 @@
+diff -ruN '--exclude=target' '--exclude=.bsp' '--exclude=.sbt' '--exclude=project/target' '--exclude=project/project' jcommander-baseline/build.sbt jcommander/build.sbt
+--- jcommander-baseline/build.sbt	2026-12-05 17:17:22.789591300 +0100
++++ jcommander/build.sbt	2026-12-07 12:40:07.048551700 +0100
+@@ -6,8 +6,8 @@
+ 
+ lazy val openJfxVersion         = "26.0.2"
+ lazy val scalaEeCdiVersion      = "1.0.0-SNAPSHOT"
+-lazy val scalaEePropertyVersion = "0.1.0-SNAPSHOT"
+-lazy val scalaJfxVersion        = "0.1.0-SNAPSHOT"
++lazy val scalaEePropertyVersion = "1.0.0-SNAPSHOT"
++lazy val scalaEeUiVersion       = "1.0.0-SNAPSHOT"
+ lazy val scalaTestVersion       = "3.2.20"
+ lazy val commonsCompressVersion = "1.28.0"
+ lazy val xzVersion              = "1.10"
+@@ -250,8 +250,8 @@
+     name                     := "jcommander-ui",
+     Test / parallelExecution := false,
+     libraryDependencies ++= Seq(
+-      "com.anjunar"   %% "scala-jfx-controls"       % scalaJfxVersion,
+-      "com.anjunar"   %% "scala-jfx-terminal"       % scalaJfxVersion,
++      "com.anjunar"   %% "scala-ee-ui-javafx-controls" % scalaEeUiVersion,
++      "com.anjunar"   %% "scala-ee-ui-javafx-terminal" % scalaEeUiVersion,
+       "com.anjunar"   %% "scala-ee-property-javafx" % scalaEePropertyVersion,
+       "org.scalatest" %% "scalatest-funsuite"       % scalaTestVersion % Test
+     ) ++ openJfxDependencies
+@@ -266,7 +266,7 @@
+     name                     := "jcommander-viewer",
+     Test / parallelExecution := false,
+     libraryDependencies ++= Seq(
+-      "com.anjunar"         %% "scala-jfx-richtext"  % scalaJfxVersion,
++      "com.anjunar"         %% "scala-ee-ui-javafx-richtext" % scalaEeUiVersion,
+       "org.commonmark"       % "commonmark"          % "0.24.0",
+       "org.jsoup"            % "jsoup"               % "1.18.3",
+       "org.snakeyaml"        % "snakeyaml-engine"    % "2.9",
+diff -ruN '--exclude=target' '--exclude=.bsp' '--exclude=.sbt' '--exclude=project/target' '--exclude=project/project' jcommander-baseline/modules/app/src/main/scala/com/anjunar/jcommander/app/Main.scala jcommander/modules/app/src/main/scala/com/anjunar/jcommander/app/Main.scala
+--- jcommander-baseline/modules/app/src/main/scala/com/anjunar/jcommander/app/Main.scala	2026-12-05 17:15:08.679278400 +0100
++++ jcommander/modules/app/src/main/scala/com/anjunar/jcommander/app/Main.scala	2026-12-07 12:47:40.274909100 +0100
+@@ -6,8 +6,10 @@
+ import com.anjunar.jcommander.spi.Interaction
+ import com.anjunar.jcommander.state.{StartupConfig, StateStore}
+ import com.anjunar.jcommander.ui.{CommanderServices, CommanderWindow, CommanderWindows, ViewRenderers}
+-import com.anjunar.scala.jfx.core.component.FxRuntime
+-import com.anjunar.scala.jfx.core.stage.WindowHeaderBar
++import com.anjunar.scalaee.ui.javafx.component.FxRuntime
++import com.anjunar.scalaee.ui.javafx.fx.FxEnvironment
++import com.anjunar.jcommander.ui.i18n.Languages
++import com.anjunar.scalaee.ui.javafx.stage.WindowHeaderBar
+ import com.anjunar.scalaee.cdi.se.SeContainerInitializer
+ 
+ object Main:
+@@ -26,7 +28,12 @@
+       val jobs = container.select[JobManager].get
+       var integration: AutoCloseable = () => ()
+       try
+-        FxRuntime.launch("JCommander", stageStyle = WindowHeaderBar.stageStyle) {
++        // The tree's language is the window's (Scala EE UI 9.1): one managed runtime in the root's environment.
++        FxRuntime.launch(
++          "JCommander",
++          stageStyle = WindowHeaderBar.stageStyle,
++          environment = FxEnvironment(i18n = Languages.createRuntime(None))
++        ) {
+           store.initializeFrom(config)
+           val workspace = container.select[Workspace].get
+           workspace.ensureInitialized(startup.initialLocations)
+diff -ruN '--exclude=target' '--exclude=.bsp' '--exclude=.sbt' '--exclude=project/target' '--exclude=project/project' jcommander-baseline/modules/app/src/test/scala/com/anjunar/jcommander/app/UiTextsSpec.scala jcommander/modules/app/src/test/scala/com/anjunar/jcommander/app/UiTextsSpec.scala
+--- jcommander-baseline/modules/app/src/test/scala/com/anjunar/jcommander/app/UiTextsSpec.scala	2026-12-05 18:13:56.132371900 +0100
++++ jcommander/modules/app/src/test/scala/com/anjunar/jcommander/app/UiTextsSpec.scala	2026-12-07 12:49:52.547004300 +0100
+@@ -1,5 +1,6 @@
+ package com.anjunar.jcommander.app
+ 
++import com.anjunar.scalaee.ui.i18n.{I18nLocale, I18nRuntime, RuntimeMessage}
+ import java.nio.file.Files
+ import scala.util.Using
+ 
+@@ -10,7 +11,7 @@
+ import com.anjunar.jcommander.presentation.ModifiedRange
+ import com.anjunar.jcommander.state.StartupConfig
+ import com.anjunar.jcommander.ui.i18n.{German, Languages, Texts}
+-import com.anjunar.scala.jfx.core.i18n.{I18nLocale, I18nRuntime, RuntimeMessage}
++import com.anjunar.jcommander.ui.i18n.RuntimeTexts.resolveNow
+ import com.anjunar.scalaee.cdi.se.SeContainerInitializer
+ 
+ final class UiTextsSpec extends AnyFunSuite:
+diff -ruN '--exclude=target' '--exclude=.bsp' '--exclude=.sbt' '--exclude=project/target' '--exclude=project/project' jcommander-baseline/modules/ui/src/main/scala/com/anjunar/jcommander/ui/CommanderIcons.scala jcommander/modules/ui/src/main/scala/com/anjunar/jcommander/ui/CommanderIcons.scala
+--- jcommander-baseline/modules/ui/src/main/scala/com/anjunar/jcommander/ui/CommanderIcons.scala	2026-12-05 19:49:09.704935200 +0100
++++ jcommander/modules/ui/src/main/scala/com/anjunar/jcommander/ui/CommanderIcons.scala	2026-12-07 12:44:42.030917800 +0100
+@@ -1,22 +1,22 @@
+ package com.anjunar.jcommander.ui
+ 
++import com.anjunar.scalaee.ui.component.AbstractComponent
++import com.anjunar.scalaee.ui.javafx.text.FxTextValue
+ import javafx.scene.Node
+ import javafx.scene.shape.{Circle as FxCircle, Polygon as FxPolygon, Polyline as FxPolyline, Rectangle as FxRectangle}
+ 
+ import com.anjunar.jcommander.presentation.IconKey
+-import com.anjunar.scala.jfx.control.text.Label
+-import com.anjunar.scala.jfx.control.text.Label.label
+-import com.anjunar.scala.jfx.core.component.AbstractComponent
+-import com.anjunar.scala.jfx.core.dsl.NodeDsl.mouseTransparent
+-import com.anjunar.scala.jfx.core.dsl.RegionDsl.{maxHeight, maxWidth, minHeight, minWidth, prefHeight, prefWidth}
+-import com.anjunar.scala.jfx.core.dsl.StyleClassDsl.addClass
+-import com.anjunar.scala.jfx.core.graphics.Circle.circle
+-import com.anjunar.scala.jfx.core.graphics.Polygon.polygon
+-import com.anjunar.scala.jfx.core.graphics.Polyline.polyline
+-import com.anjunar.scala.jfx.core.graphics.Rectangle.{arcHeight, arcWidth, rectangle}
+-import com.anjunar.scala.jfx.core.layout.Pane
+-import com.anjunar.scala.jfx.core.layout.Pane.pane
+-import com.anjunar.scala.jfx.core.text.TextValue
++import com.anjunar.scalaee.ui.javafx.control.text.Label
++import com.anjunar.scalaee.ui.javafx.control.text.Label.label
++import com.anjunar.scalaee.ui.javafx.dsl.NodeDsl.mouseTransparent
++import com.anjunar.scalaee.ui.javafx.dsl.RegionDsl.{maxHeight, maxWidth, minHeight, minWidth, prefHeight, prefWidth}
++import com.anjunar.scalaee.ui.javafx.dsl.StyleClassDsl.addClass
++import com.anjunar.scalaee.ui.javafx.graphics.Circle.circle
++import com.anjunar.scalaee.ui.javafx.graphics.Polygon.polygon
++import com.anjunar.scalaee.ui.javafx.graphics.Polyline.polyline
++import com.anjunar.scalaee.ui.javafx.graphics.Rectangle.{arcHeight, arcWidth, rectangle}
++import com.anjunar.scalaee.ui.javafx.layout.Pane
++import com.anjunar.scalaee.ui.javafx.layout.Pane.pane
+ 
+ /** Line icons of the design. Each glyph is described once and drawn either inside the DSL
+   * ([[icon]]) or as a plain JavaFX node ([[fxNode]]) for cell renderers and plain JavaFX dialogs.
+@@ -123,7 +123,7 @@
+     }
+ 
+   /** Key cap as used in the command bar, menus and dialogs ("F5", "Alt+F7"). */
+-  def keycap[T](text: T)(using AbstractComponent, TextValue[T]): Label =
++  def keycap[T](text: T)(using AbstractComponent, FxTextValue[T]): Label =
+     label(text) {
+       addClass("keycap")
+       minWidth = javafx.scene.layout.Region.USE_PREF_SIZE
+diff -ruN '--exclude=target' '--exclude=.bsp' '--exclude=.sbt' '--exclude=project/target' '--exclude=project/project' jcommander-baseline/modules/ui/src/main/scala/com/anjunar/jcommander/ui/CommanderWindow.scala jcommander/modules/ui/src/main/scala/com/anjunar/jcommander/ui/CommanderWindow.scala
+--- jcommander-baseline/modules/ui/src/main/scala/com/anjunar/jcommander/ui/CommanderWindow.scala	2026-12-05 19:15:10.108207300 +0100
++++ jcommander/modules/ui/src/main/scala/com/anjunar/jcommander/ui/CommanderWindow.scala	2026-12-07 12:47:40.275909000 +0100
+@@ -1,7 +1,10 @@
+ package com.anjunar.jcommander.ui
+ 
++import com.anjunar.scalaee.ui.component.{AbstractComponent, AbstractCustomComponent}
++import com.anjunar.scalaee.ui.context.Context
++import com.anjunar.scalaee.ui.i18n.{I18nRuntime, RuntimeMessage, i18n, i18nc}
++import com.anjunar.scalaee.ui.javafx.fx.ownFx
+ import javafx.application.Platform
+-import javafx.beans.property.ReadOnlyStringWrapper
+ import javafx.beans.value.ObservableValue
+ import javafx.geometry.{Orientation, Pos}
+ import javafx.scene.{Node, Scene}
+@@ -15,39 +18,36 @@
+ import com.anjunar.jcommander.spi.Interaction
+ import com.anjunar.jcommander.state.{LayoutNode, PanelLayout, SplitLayout, SplitOrientation, StateStore, WindowState}
+ import com.anjunar.jcommander.ui.CommanderIcons.{icon, keycap}
+-import com.anjunar.jcommander.ui.bridge.ComponentBridge.given
++import com.anjunar.scalaee.ui.javafx.fx.FxBridgeScope.given
+ import com.anjunar.jcommander.ui.i18n.{Languages, Texts}
+-import com.anjunar.scala.jfx.control.Action
+-import com.anjunar.scala.jfx.control.ControlDsl.{contentDisplay, graphic}
+-import com.anjunar.scala.jfx.control.button.Button.button
+-import com.anjunar.scala.jfx.control.container.SplitPane.*
+-import com.anjunar.scala.jfx.control.container.TabPane.*
+-import com.anjunar.scala.jfx.control.input.Tooltip.tooltip
+-import com.anjunar.scala.jfx.control.menu.Menu.menu
+-import com.anjunar.scala.jfx.control.menu.MenuBar.menuBar
+-import com.anjunar.scala.jfx.control.menu.MenuItem.{menuItem, shortcutHint}
+-import com.anjunar.scala.jfx.control.menu.SeparatorMenuItem.separatorMenuItem
+-import com.anjunar.scala.jfx.control.menu.CheckMenuItem.checkMenuItem
+-import com.anjunar.scala.jfx.control.text.Label.label
+-import com.anjunar.scala.jfx.core.component.{AbstractComponent, AbstractCustomComponent}
+-import com.anjunar.scala.jfx.core.di.Context
+-import com.anjunar.scala.jfx.core.dsl.DslLayer.render
+-import com.anjunar.scala.jfx.core.dsl.EventDsl.{onAction, onFilter, onSceneKeyEventFilter, onSceneKeyFilter, sceneModifiers}
+-import com.anjunar.scala.jfx.core.dsl.LayoutConstraintsDsl.{hgrow, stackAlignment, vgrow}
+-import com.anjunar.scala.jfx.core.dsl.LayoutDsl.{alignment, orientation, spacing}
+-import com.anjunar.scala.jfx.core.dsl.NodeDsl.{focusTraversable, id, pickOnBounds, visibleAndManaged}
+-import com.anjunar.scala.jfx.core.dsl.PseudoClassDsl.pseudoClass
+-import com.anjunar.scala.jfx.core.dsl.RegionDsl.{maxHeight, maxWidth, minHeight, minWidth}
+-import com.anjunar.scala.jfx.core.dsl.StyleClassDsl.addClass
+-import com.anjunar.scala.jfx.core.i18n.{I18nRuntime, RuntimeMessage, i18n, i18nc}
+-import com.anjunar.scala.jfx.core.input.{KeyChord, KeyModifiers}
+-import com.anjunar.scala.jfx.core.layout.HBox.hbox
+-import com.anjunar.scala.jfx.core.layout.Region.region
+-import com.anjunar.scala.jfx.core.layout.StackPane.stackPane
+-import com.anjunar.scala.jfx.core.layout.VBox.vbox
+-import com.anjunar.scala.jfx.core.stage.{SceneComponent, StageComponent}
+-import com.anjunar.scala.jfx.core.stage.WindowHeader.{headerEnd, headerStart, windowHeader}
+-import com.anjunar.scala.jfx.core.statement.DynamicComponentRenderer.dynamic
++import com.anjunar.scalaee.ui.javafx.control.Action
++import com.anjunar.scalaee.ui.javafx.control.ControlDsl.{contentDisplay, graphic}
++import com.anjunar.scalaee.ui.javafx.control.button.Button.button
++import com.anjunar.scalaee.ui.javafx.control.container.SplitPane.*
++import com.anjunar.scalaee.ui.javafx.control.container.TabPane.*
++import com.anjunar.scalaee.ui.javafx.control.input.Tooltip.tooltip
++import com.anjunar.scalaee.ui.javafx.control.menu.Menu.menu
++import com.anjunar.scalaee.ui.javafx.control.menu.MenuBar.menuBar
++import com.anjunar.scalaee.ui.javafx.control.menu.MenuItem.{menuItem, shortcutHint}
++import com.anjunar.scalaee.ui.javafx.control.menu.SeparatorMenuItem.separatorMenuItem
++import com.anjunar.scalaee.ui.javafx.control.menu.CheckMenuItem.checkMenuItem
++import com.anjunar.scalaee.ui.javafx.control.text.Label.label
++import com.anjunar.scalaee.ui.dsl.DslLayer.render
++import com.anjunar.scalaee.ui.javafx.dsl.EventDsl.{onAction, onFilter, onSceneKeyEventFilter, onSceneKeyFilter, sceneModifiers}
++import com.anjunar.scalaee.ui.javafx.dsl.LayoutConstraintsDsl.{hgrow, stackAlignment, vgrow}
++import com.anjunar.scalaee.ui.javafx.dsl.LayoutDsl.{alignment, orientation, spacing}
++import com.anjunar.scalaee.ui.javafx.dsl.NodeDsl.{focusTraversable, id, pickOnBounds, visibleAndManaged}
++import com.anjunar.scalaee.ui.javafx.dsl.PseudoClassDsl.pseudoClass
++import com.anjunar.scalaee.ui.javafx.dsl.RegionDsl.{maxHeight, maxWidth, minHeight, minWidth}
++import com.anjunar.scalaee.ui.javafx.dsl.StyleClassDsl.addClass
++import com.anjunar.scalaee.ui.javafx.input.{KeyChord, KeyModifiers}
++import com.anjunar.scalaee.ui.javafx.layout.HBox.hbox
++import com.anjunar.scalaee.ui.javafx.layout.Region.region
++import com.anjunar.scalaee.ui.javafx.layout.StackPane.stackPane
++import com.anjunar.scalaee.ui.javafx.layout.VBox.vbox
++import com.anjunar.scalaee.ui.javafx.stage.{SceneComponent, StageComponent}
++import com.anjunar.scalaee.ui.javafx.stage.WindowHeader.{headerEnd, headerStart, windowHeader}
++import com.anjunar.scalaee.ui.javafx.statement.DynamicComponentRenderer.dynamic
+ import com.anjunar.scalaee.property.{Property, ReadOnlyProperty, computed}
+ import com.anjunar.scalaee.property.javafx.*
+ 
+@@ -65,9 +65,11 @@
+     val title = Texts.command(id).text
+     val label =
+       if showShortcut then
+-        keymap.primaryShortcut(id).asObservable.flatMap {
+-          case Some(key) => title.map(name => s"$name    $key")
+-          case None      => title
++        val shortcut = keymap.primaryShortcut(id)
++        computed {
++          shortcut() match
++            case Some(key) => s"${title()}    $key"
++            case None      => title()
+         }
+       else title
+     Action.enabled(label, commands.enabled(id).asObservableBoolean) {
+@@ -167,7 +169,7 @@
+       val isLight = lightness(theme)
+       SceneComponent.stylesheets = isLight.map[Seq[String]](lightNow => if lightNow then Seq(base, light) else Seq(base))
+       // The system window buttons pick their colours from the scene fill (-jc-canvas of the theme).
+-      sceneComponent.addSubscription(isLight.subscribe(lightNow => SceneComponent.fill = canvas(lightNow)))
++      sceneComponent.ownFx(isLight.subscribe(lightNow => SceneComponent.fill = canvas(lightNow)))
+     }
+ 
+ private object CommanderContext:
+@@ -187,14 +189,16 @@
+ 
+   override def compose(): Unit =
+     val general = store.state.settings.get.general.get
+-    given I18nRuntime = Languages.createRuntime(Some(general.locale.get))
++    // The runtime of the tree's environment, set to the saved language (Scala EE UI 9.1).
++    given I18nRuntime = environment.i18n
++    environment.i18n.setLocale(Languages.localeFor(general.locale.get))
+     given AbstractComponent = this
+     CommanderContext.services.provide(services)
+     CommanderContext.language.provide(summon[I18nRuntime])
+     val language = summon[I18nRuntime]
+-    addSubscription(general.locale.asObservable.subscribe(code => language.setLocale(Languages.localeFor(code))))
++    this.ownFx(general.locale.asObservable.subscribe(code => language.setLocale(Languages.localeFor(code))))
+     val registration = services.windows.register(this)
+-    addSubscription(() => registration.close())
++    this.ownFx(() => registration.close())
+     StageComponent.onWindowFocus(focused => if focused then services.windows.focus(this))
+ 
+     val sceneComponent = SceneComponent.enclosing(this).get
+@@ -202,8 +206,8 @@
+     if primary then
+       StageComponent.onWindowCloseRequest(() => confirmQuit())
+       val quit = workspace.onQuitRequested(() => if confirmQuit() then Platform.exit())
+-      addSubscription(() => quit.close())
+-      addSubscription(workspace.windows.asObservableList.subscribe(() => syncFurtherWindows()))
++      this.ownFx(() => quit.close())
++      this.ownFx(workspace.windows.asObservableList.subscribe(() => syncFurtherWindows()))
+       syncFurtherWindows()
+     CommanderTheme.follow(general.theme.asObservable)
+ 
+@@ -234,9 +238,10 @@
+             renderLayout(state.layout.asObservable)
+           }
+           // A blank line keeps the status line its height while there is no notice.
+-          val status = workspace.notice.asObservable.flatMap {
+-            case Some(message) => Texts.of(message).text
+-            case None          => fixed(" ")
++          val status = computed {
++            workspace.notice() match
++              case Some(message) => Texts.of(message).text()
++              case None          => " "
+           }
+           label(status) { id = "status-line" }
+           JobPanel.render(services.jobs)
+@@ -303,9 +308,10 @@
+           keymap.functionBarSlot(keys.ctrl, keys.alt, keys.shift, keys.meta, slot)()
+         }
+         val active = computed { bound().exists(command => commands.enabled(command)()) }
+-        val title = bound.asObservable.flatMap {
+-          case Some(command) => Texts.bar(command).text
+-          case None          => fixed("")
++        val title = computed {
++          bound() match
++            case Some(command) => Texts.bar(command).text()
++            case None          => ""
+         }
+         val run = Action.enabled(title, active.asObservableBoolean) {
+           bound.get.foreach(commands.execute)
+@@ -341,7 +347,6 @@
+       services.commandItems(ids*)
+     }
+ 
+-  private def fixed(text: String): ObservableValue[String] = new ReadOnlyStringWrapper(text).getReadOnlyProperty
+ 
+   private def confirmQuit(): Boolean =
+     if !services.jobs.active.get then true
+@@ -366,9 +371,9 @@
+     StageComponent.bindStageHeight(height)(using stageComponent)
+     StageComponent.bindStageMaximized(maximized)(using stageComponent)
+     Seq(x, y, width, height).foreach { metric =>
+-      addSubscription(metric.subscribe((_, _) => store.scheduleSave()))
++      this.ownFx(metric.subscribe((_, _) => store.scheduleSave()))
+     }
+-    addSubscription(maximized.subscribe((_, _) => store.scheduleSave()))
++    this.ownFx(maximized.subscribe((_, _) => store.scheduleSave()))
+ 
+   private def keyContexts(event: KeyEvent): Seq[String] =
+     event.getTarget match
+@@ -409,13 +414,13 @@
+     }
+     wanted.filterNot(further.contains).foreach { window =>
+       val bounds = window.bounds.get
+-      val stage = com.anjunar.scala.jfx.core.component.FxRuntime.openStage(
++      val stage = com.anjunar.scalaee.ui.javafx.component.FxRuntime.openStage(
+         "JCommander",
+         bounds.width.get,
+         bounds.height.get,
+-        stageStyle = com.anjunar.scala.jfx.core.stage.WindowHeaderBar.stageStyle
++        stageStyle = com.anjunar.scalaee.ui.javafx.stage.WindowHeaderBar.stageStyle
+       ) {
+-        com.anjunar.scala.jfx.core.dsl.DslLayer.child(new CommanderWindow(window, services, primary = false))(())
++        com.anjunar.scalaee.ui.dsl.DslLayer.child(new CommanderWindow(window, services, primary = false))(())
+       }
+       further.put(window, stage)
+     }
+@@ -436,7 +441,7 @@
+   override def compose(): Unit =
+     given AbstractComponent = this
+     val store = CommanderContext.services.inject.get.store
+-    addSubscription(state.ratio.asObservable.subscribe((_, _) => store.scheduleSave()))
++    this.ownFx(state.ratio.asObservable.subscribe((_, _) => store.scheduleSave()))
+     render(this) {
+       splitPane {
+         addClass("layout-split")
+@@ -459,7 +464,7 @@
+     val panel = services.workspace.panelFor(state)
+     val tabsModel = panel.tabs.asObservableList
+     val selection = panel.activeIndex.asFxIntegerProperty
+-    addSubscription(selection.subscribe((_, _) => services.store.scheduleSave()))
++    this.ownFx(selection.subscribe((_, _) => services.store.scheduleSave()))
+     render(this) {
+       vbox {
+         addClass("file-panel")
+@@ -477,7 +482,7 @@
+             bindSelectedTabIndex(selection)
+             onTabReorder(panel.moveTab)
+           } { tab => (entry, tabsPane) ?=>
+-            val title = tab.view.caption.asObservable.flatMap(caption => Texts.of(caption).text)
++            val title = computed(Texts.of(tab.view.caption()).text())
+             tabItem(title) {
+               tabClosable = tab.closable.asObservableBoolean
+               onTabClose(() => panel.closeTab(tab))
+diff -ruN '--exclude=target' '--exclude=.bsp' '--exclude=.sbt' '--exclude=project/target' '--exclude=project/project' jcommander-baseline/modules/ui/src/main/scala/com/anjunar/jcommander/ui/CommanderWindows.scala jcommander/modules/ui/src/main/scala/com/anjunar/jcommander/ui/CommanderWindows.scala
+--- jcommander-baseline/modules/ui/src/main/scala/com/anjunar/jcommander/ui/CommanderWindows.scala	2026-12-05 16:05:00.512876200 +0100
++++ jcommander/modules/ui/src/main/scala/com/anjunar/jcommander/ui/CommanderWindows.scala	2026-12-07 12:40:01.376834800 +0100
+@@ -1,8 +1,8 @@
+ package com.anjunar.jcommander.ui
+ 
++import com.anjunar.scalaee.ui.component.AbstractComponent
+ import scala.collection.mutable
+ 
+-import com.anjunar.scala.jfx.core.component.AbstractComponent
+ import com.anjunar.scalaee.cdi.inject.Singleton
+ 
+ /** The open commander windows (§7.1): owners of viewer, editor and further windows. The most
+diff -ruN '--exclude=target' '--exclude=.bsp' '--exclude=.sbt' '--exclude=project/target' '--exclude=project/project' jcommander-baseline/modules/ui/src/main/scala/com/anjunar/jcommander/ui/FileListDragAndDrop.scala jcommander/modules/ui/src/main/scala/com/anjunar/jcommander/ui/FileListDragAndDrop.scala
+--- jcommander-baseline/modules/ui/src/main/scala/com/anjunar/jcommander/ui/FileListDragAndDrop.scala	2026-12-05 14:29:05.118017500 +0100
++++ jcommander/modules/ui/src/main/scala/com/anjunar/jcommander/ui/FileListDragAndDrop.scala	2026-12-07 12:40:01.377833700 +0100
+@@ -1,5 +1,6 @@
+ package com.anjunar.jcommander.ui
+ 
++import com.anjunar.scalaee.ui.javafx.fx.ownFx
+ import java.util.UUID
+ import scala.annotation.tailrec
+ 
+@@ -12,10 +13,10 @@
+ import com.anjunar.jcommander.core.{CommandRegistry, PanelHandle, TransferInput}
+ import com.anjunar.jcommander.domain.{EntryKind, Location}
+ import com.anjunar.jcommander.presentation.{FileListModel, FileRow}
+-import com.anjunar.scala.jfx.control.data.TableView
+-import com.anjunar.scala.jfx.core.dsl.DragAndDrop.{dragSource, dropTarget}
+-import com.anjunar.scala.jfx.core.dsl.EventDsl.on
+-import com.anjunar.scala.jfx.core.dsl.PseudoClassDsl.pseudoClass
++import com.anjunar.scalaee.ui.javafx.control.data.TableView
++import com.anjunar.scalaee.ui.javafx.dsl.DragAndDrop.{dragSource, dropTarget}
++import com.anjunar.scalaee.ui.javafx.dsl.EventDsl.on
++import com.anjunar.scalaee.ui.javafx.dsl.PseudoClassDsl.pseudoClass
+ 
+ private[ui] object FileListDragAndDrop:
+   private val origin = UUID.randomUUID().toString
+@@ -88,7 +89,7 @@
+     on(DragEvent.DRAG_EXITED)(_ => highlight(DropSpot.Nowhere))
+     on(DragEvent.DRAG_DONE)(_ => highlight(DropSpot.Nowhere))
+     // Rows are recycled cells: on disposal only they still need their marker removed.
+-    table.addSubscription(() => if highlighted.isInstanceOf[DropSpot.Row] then highlight(DropSpot.Nowhere))
++    table.ownFx(() => if highlighted.isInstanceOf[DropSpot.Row] then highlight(DropSpot.Nowhere))
+ 
+   @tailrec
+   private def pickedRow(node: Node | Null): Option[TableRow[FileRow]] = node match
+diff -ruN '--exclude=target' '--exclude=.bsp' '--exclude=.sbt' '--exclude=project/target' '--exclude=project/project' jcommander-baseline/modules/ui/src/main/scala/com/anjunar/jcommander/ui/FileListRenderer.scala jcommander/modules/ui/src/main/scala/com/anjunar/jcommander/ui/FileListRenderer.scala
+--- jcommander-baseline/modules/ui/src/main/scala/com/anjunar/jcommander/ui/FileListRenderer.scala	2026-12-05 19:09:28.771640400 +0100
++++ jcommander/modules/ui/src/main/scala/com/anjunar/jcommander/ui/FileListRenderer.scala	2026-12-07 12:48:14.998625300 +0100
+@@ -1,5 +1,8 @@
+ package com.anjunar.jcommander.ui
+ 
++import com.anjunar.scalaee.ui.component.{AbstractComponent, AbstractCustomComponent}
++import com.anjunar.scalaee.ui.i18n.{I18n, I18nRuntime, i18n}
++import com.anjunar.scalaee.ui.javafx.fx.ownFx
+ import javafx.application.Platform
+ import javafx.geometry.Pos
+ import javafx.scene.control.ContentDisplay
+@@ -9,30 +12,29 @@
+ import com.anjunar.jcommander.domain.{Location, RootRef, SortKey, VfsPath}
+ import com.anjunar.jcommander.presentation.{FileListModel, FileRow}
+ import com.anjunar.jcommander.ui.CommanderIcons.icon
+-import com.anjunar.jcommander.ui.bridge.ComponentBridge.given
++import com.anjunar.scalaee.ui.javafx.fx.FxBridgeScope.given
+ import com.anjunar.jcommander.ui.i18n.Texts
+-import com.anjunar.scala.jfx.control.Action
+-import com.anjunar.scala.jfx.control.ControlDsl.{contentDisplay, graphic, promptText}
+-import com.anjunar.scala.jfx.control.button.Button.button
+-import com.anjunar.scala.jfx.control.input.ProgressBar.progressBar
+-import com.anjunar.scala.jfx.control.input.Tooltip.tooltip
+-import com.anjunar.scala.jfx.control.data.{ColumnSort, TableView}
+-import com.anjunar.scala.jfx.control.data.TableView.*
+-import com.anjunar.scala.jfx.control.menu.ContextMenu.contextMenu
+-import com.anjunar.scala.jfx.control.text.Label.label
+-import com.anjunar.scala.jfx.control.text.TextField.{keepEndVisible, textField}
+-import com.anjunar.scala.jfx.core.component.{AbstractComponent, AbstractCustomComponent}
+-import com.anjunar.scala.jfx.core.dsl.DslLayer.render
+-import com.anjunar.scala.jfx.core.statement.DynamicComponentRenderer.dynamic
+-import com.anjunar.scala.jfx.core.dsl.EventDsl.{onAction, onFocusChange}
+-import com.anjunar.scala.jfx.core.dsl.LayoutConstraintsDsl.{hgrow, vgrow}
+-import com.anjunar.scala.jfx.core.dsl.LayoutDsl.{alignment, spacing}
+-import com.anjunar.scala.jfx.core.dsl.NodeDsl.{accessibleText, focusTraversable, requestFocus, visibleAndManaged}
+-import com.anjunar.scala.jfx.core.dsl.RegionDsl.maxWidth
+-import com.anjunar.scala.jfx.core.dsl.StyleClassDsl.addClass
+-import com.anjunar.scala.jfx.core.i18n.{I18n, I18nRuntime, i18n}
+-import com.anjunar.scala.jfx.core.layout.HBox.hbox
+-import com.anjunar.scala.jfx.core.layout.VBox.vbox
++import com.anjunar.jcommander.ui.i18n.RuntimeTexts.resolveNow
++import com.anjunar.scalaee.ui.javafx.control.Action
++import com.anjunar.scalaee.ui.javafx.control.ControlDsl.{contentDisplay, graphic, promptText}
++import com.anjunar.scalaee.ui.javafx.control.button.Button.button
++import com.anjunar.scalaee.ui.javafx.control.input.ProgressBar.progressBar
++import com.anjunar.scalaee.ui.javafx.control.input.Tooltip.tooltip
++import com.anjunar.scalaee.ui.javafx.control.data.{ColumnSort, TableView}
++import com.anjunar.scalaee.ui.javafx.control.data.TableView.*
++import com.anjunar.scalaee.ui.javafx.control.menu.ContextMenu.contextMenu
++import com.anjunar.scalaee.ui.javafx.control.text.Label.label
++import com.anjunar.scalaee.ui.javafx.control.text.TextField.{keepEndVisible, textField}
++import com.anjunar.scalaee.ui.dsl.DslLayer.render
++import com.anjunar.scalaee.ui.javafx.statement.DynamicComponentRenderer.dynamic
++import com.anjunar.scalaee.ui.javafx.dsl.EventDsl.{onAction, onFocusChange}
++import com.anjunar.scalaee.ui.javafx.dsl.LayoutConstraintsDsl.{hgrow, vgrow}
++import com.anjunar.scalaee.ui.javafx.dsl.LayoutDsl.{alignment, spacing}
++import com.anjunar.scalaee.ui.javafx.dsl.NodeDsl.{accessibleText, focusTraversable, requestFocus, visibleAndManaged}
++import com.anjunar.scalaee.ui.javafx.dsl.RegionDsl.maxWidth
++import com.anjunar.scalaee.ui.javafx.dsl.StyleClassDsl.addClass
++import com.anjunar.scalaee.ui.javafx.layout.HBox.hbox
++import com.anjunar.scalaee.ui.javafx.layout.VBox.vbox
+ import com.anjunar.scalaee.cdi.inject.Singleton
+ import com.anjunar.scalaee.cdi.inject.Instance
+ import com.anjunar.scalaee.property.computed
+@@ -83,17 +85,18 @@
+               spacing = 6.0
+               alignment = Pos.CENTER_LEFT
+               icon(CommanderIcons.drive)()
+-              label(model.location.asObservable.flatMap { location =>
++              label(computed {
++                val location = model.location()
+                 location.root match
+-                  case RootRef.Virtual(kind, _) => Texts.virtualRoot(kind).text
+-                  case _                        => I18n.literal(FileListRenderer.rootLabel(location)).text
++                  case RootRef.Virtual(kind, _) => Texts.virtualRoot(kind).text()
++                  case _                        => I18n.literal(FileListRenderer.rootLabel(location)).text()
+               })()
+               icon(CommanderIcons.chevronDown) { addClass("chevron") }
+             }
+           }
+           tooltip(Texts.command("panel.roots.active"))()
+           // The root picker opens as a popover below this button (design "Helles Theme").
+-          drive.addSubscription(anchors.register(panel.panelId, drive))
++          drive.ownFx(anchors.register(panel.panelId, drive))
+           onAction { _ =>
+             panel.activate()
+             services.commands.execute("panel.roots.active")
+@@ -134,14 +137,13 @@
+         visibleAndManaged = model.loading.asObservable
+       }
+ 
+-      val summaryText = model.summary.asObservable.flatMap(summary => Texts.of(summary).text)
++      val summaryText = computed(Texts.of(model.summary()).text())
+       val loadedCount = computed { model.rows().asSeq.count(row => !row.isParentLink) }
+-      val loadingText = loadedCount.asObservable.flatMap { count =>
+-        if count > 0 then i18n"Loading… $count entries so far".text else i18n"Loading…".text
+-      }
+-      val renderMessage = model.loading.asObservable.flatMap { loading =>
+-          if loading then loadingText else summaryText
++      val loadingText = computed {
++        val count = loadedCount()
++        if count > 0 then i18n"Loading… $count entries so far".text() else i18n"Loading…".text()
+       }
++      val renderMessage = computed(if model.loading() then loadingText() else summaryText())
+ 
+       val language = summon[I18nRuntime]
+       // The icon style is read when the table is built; a change rebuilds it.
+@@ -218,7 +220,7 @@
+           if !table.isDisposed && panel.isActive.get && panel.activeView.get.contains(model) then
+             requestFocus()
+         }
+-      table.addSubscription(panel.focusPulse.asObservable.subscribe((_, _) => focusTable()))
++      table.ownFx(panel.focusPulse.asObservable.subscribe((_, _) => focusTable()))
+       focusTable()
+     }
+ 
+diff -ruN '--exclude=target' '--exclude=.bsp' '--exclude=.sbt' '--exclude=project/target' '--exclude=project/project' jcommander-baseline/modules/ui/src/main/scala/com/anjunar/jcommander/ui/FxInteraction.scala jcommander/modules/ui/src/main/scala/com/anjunar/jcommander/ui/FxInteraction.scala
+--- jcommander-baseline/modules/ui/src/main/scala/com/anjunar/jcommander/ui/FxInteraction.scala	2026-12-05 19:49:33.356972300 +0100
++++ jcommander/modules/ui/src/main/scala/com/anjunar/jcommander/ui/FxInteraction.scala	2026-12-07 12:47:40.467915800 +0100
+@@ -1,5 +1,6 @@
+ package com.anjunar.jcommander.ui
+ 
++import com.anjunar.scalaee.ui.i18n.{I18nRuntime, RuntimeMessage, i18n}
+ import java.time.ZoneId
+ import java.time.format.{DateTimeFormatter, FormatStyle}
+ import java.util.Locale
+@@ -50,10 +51,10 @@
+ import com.anjunar.jcommander.state.RemoteProfile
+ import com.anjunar.jcommander.state.StateStore
+ import com.anjunar.jcommander.ui.i18n.{Languages, Texts}
+-import com.anjunar.scala.jfx.control.dialog.DialogHeader
+-import com.anjunar.scala.jfx.core.i18n.{I18nRuntime, RuntimeMessage, i18n}
+-import com.anjunar.scala.jfx.core.i18n.I18n.named
+-import com.anjunar.scala.jfx.core.stage.{PopoverPlacement, PopoverWindow, WindowHeaderBar}
++import com.anjunar.jcommander.ui.i18n.RuntimeTexts.{resolveNow, text}
++import com.anjunar.scalaee.ui.javafx.control.dialog.DialogHeader
++import com.anjunar.scalaee.ui.i18n.I18n.named
++import com.anjunar.scalaee.ui.javafx.stage.{PopoverPlacement, PopoverWindow, WindowHeaderBar}
+ import com.anjunar.scalaee.cdi.inject.Singleton
+ 
+ /** Frame shared by all JavaFX dialogs: the window header with the title instead of the native title
+@@ -83,7 +84,7 @@
+     Languages.createRuntime(Some(store.state.settings.get.general.get.locale.get))
+ 
+   private def javaLocale(using rt: I18nRuntime): Locale =
+-    Languages.javaLocale(rt.locale.getValue)
++    Languages.javaLocale(rt.locale.get)
+ 
+   private def prepare[A](dialog: Dialog[A], title: String): Dialog[A] =
+     DialogChrome.prepare(dialog, title)
+diff -ruN '--exclude=target' '--exclude=.bsp' '--exclude=.sbt' '--exclude=project/target' '--exclude=project/project' jcommander-baseline/modules/ui/src/main/scala/com/anjunar/jcommander/ui/JobPanel.scala jcommander/modules/ui/src/main/scala/com/anjunar/jcommander/ui/JobPanel.scala
+--- jcommander-baseline/modules/ui/src/main/scala/com/anjunar/jcommander/ui/JobPanel.scala	2026-12-05 17:49:34.243367900 +0100
++++ jcommander/modules/ui/src/main/scala/com/anjunar/jcommander/ui/JobPanel.scala	2026-12-07 12:46:22.691612500 +0100
+@@ -1,5 +1,7 @@
+ package com.anjunar.jcommander.ui
+ 
++import com.anjunar.scalaee.ui.component.AbstractComponent
++import com.anjunar.scalaee.ui.i18n.{I18nRuntime, RuntimeMessage, i18n}
+ import java.util.Locale
+ import javafx.beans.value.ObservableValue
+ import javafx.geometry.Pos
+@@ -8,28 +10,26 @@
+ import com.anjunar.jcommander.core.{JobManager, JobState, OperationJob, SearchJob}
+ import com.anjunar.jcommander.domain.{OperationProgress, OperationRequest}
+ import com.anjunar.jcommander.presentation.RowFormatting
+-import com.anjunar.jcommander.ui.bridge.ComponentBridge.given
++import com.anjunar.scalaee.ui.javafx.fx.FxBridgeScope.given
+ import com.anjunar.jcommander.ui.i18n.{Languages, Texts}
+-import com.anjunar.scala.jfx.control.Action
+-import com.anjunar.scala.jfx.control.button.Button.button
+-import com.anjunar.scala.jfx.control.container.ScrollPane.{fitToWidth, scrollPane}
+-import com.anjunar.scala.jfx.control.input.ProgressBar.progressBar
+-import com.anjunar.scala.jfx.control.input.ProgressIndicator.progress
+-import com.anjunar.scala.jfx.control.text.Label.label
+-import com.anjunar.scala.jfx.core.component.AbstractComponent
+-import com.anjunar.scala.jfx.core.dsl.LayoutConstraintsDsl.{hgrow, vgrow}
+-import com.anjunar.scala.jfx.core.dsl.LayoutDsl.alignment
+-import com.anjunar.scala.jfx.core.dsl.NodeDsl.{focusTraversable, id, visibleAndManaged}
+-import com.anjunar.scala.jfx.core.dsl.PseudoClassDsl.pseudoClass
+-import com.anjunar.scala.jfx.core.dsl.RegionDsl.{maxHeight, maxWidth}
+-import com.anjunar.scala.jfx.core.dsl.StyleClassDsl.addClass
+-import com.anjunar.scala.jfx.core.i18n.{I18nRuntime, RuntimeMessage, i18n}
+-import com.anjunar.scala.jfx.core.i18n.I18n.named
+-import com.anjunar.scala.jfx.core.layout.HBox
+-import com.anjunar.scala.jfx.core.layout.HBox.hbox
+-import com.anjunar.scala.jfx.core.layout.Region.region
+-import com.anjunar.scala.jfx.core.layout.VBox.vbox
+-import com.anjunar.scala.jfx.core.statement.Foreach.foreach
++import com.anjunar.scalaee.ui.javafx.control.Action
++import com.anjunar.scalaee.ui.javafx.control.button.Button.button
++import com.anjunar.scalaee.ui.javafx.control.container.ScrollPane.{fitToWidth, scrollPane}
++import com.anjunar.scalaee.ui.javafx.control.input.ProgressBar.progressBar
++import com.anjunar.scalaee.ui.javafx.control.input.ProgressIndicator.progress
++import com.anjunar.scalaee.ui.javafx.control.text.Label.label
++import com.anjunar.scalaee.ui.javafx.dsl.LayoutConstraintsDsl.{hgrow, vgrow}
++import com.anjunar.scalaee.ui.javafx.dsl.LayoutDsl.alignment
++import com.anjunar.scalaee.ui.javafx.dsl.NodeDsl.{focusTraversable, id, visibleAndManaged}
++import com.anjunar.scalaee.ui.javafx.dsl.PseudoClassDsl.pseudoClass
++import com.anjunar.scalaee.ui.javafx.dsl.RegionDsl.{maxHeight, maxWidth}
++import com.anjunar.scalaee.ui.javafx.dsl.StyleClassDsl.addClass
++import com.anjunar.scalaee.ui.i18n.I18n.named
++import com.anjunar.scalaee.ui.javafx.layout.HBox
++import com.anjunar.scalaee.ui.javafx.layout.HBox.hbox
++import com.anjunar.scalaee.ui.javafx.layout.Region.region
++import com.anjunar.scalaee.ui.javafx.layout.VBox.vbox
++import com.anjunar.scalaee.ui.javafx.statement.Foreach.foreach
+ import com.anjunar.scalaee.property.computed
+ import com.anjunar.scalaee.property.javafx.*
+ 
+@@ -109,15 +109,14 @@
+ 
+       val meter = new RateMeter
+       val snapshot = computed { (job.state(), job.progress()) }
+-      val metrics = snapshot.asObservable.flatMap { (status, value) =>
+-        language.locale.flatMap { current =>
+-          val base = metricsText(value, Languages.javaLocale(current)).text
+-          meter.remaining(value, status == JobState.Running) match
+-            case Some(seconds) =>
+-              val time = formatDuration(seconds)
+-              base.flatMap(head => i18n"$time left".text.map(tail => s"$head · $tail"))
+-            case None => base
+-        }
++      val metrics = computed {
++        val (status, value) = snapshot()
++        val base            = metricsText(value, Languages.javaLocale(language.locale())).text()
++        meter.remaining(value, status == JobState.Running) match
++          case Some(seconds) =>
++            val time = formatDuration(seconds)
++            s"$base · ${i18n"$time left".text()}"
++          case None => base
+       }
+       vbox {
+         addClass("job-gauge")
+@@ -130,24 +129,22 @@
+         label(metrics) { addClass("job-metrics") }
+       }
+ 
+-      val status = job.error.asObservable.flatMap {
+-        case Some(error) => Texts.of(error.toMessage).text
+-        case None =>
+-          snapshot.asObservable.flatMap { (value, progress) =>
+-            val stateText = Texts.jobState(value).text
++      val status = computed {
++        job.error() match
++          case Some(error) => Texts.of(error.toMessage).text()
++          case None =>
++            val (value, progress) = snapshot()
++            val stateText         = Texts.jobState(value).text()
+             if progress.skipped > 0 then
+               val count = progress.skipped
+-              stateText.flatMap(head => i18n"skipped $count".text.map(tail => s"$head · $tail"))
++              s"$stateText · ${i18n"skipped $count".text()}"
+             else stateText
+-          }
+       }
+       label(status) { addClass("job-state") }
+ 
+       val pausable = computed { Set(JobState.Scanning, JobState.Running, JobState.Paused).contains(job.state()) }
+       val cancellable = computed { job.state().active }
+-      val pauseText = state.flatMap { value =>
+-        (if value == JobState.Paused then i18n"Resume" else i18n"Pause").text
+-      }
++      val pauseText = computed((if job.state() == JobState.Paused then i18n"Resume" else i18n"Pause").text())
+       // Fixed-width action area keeps the meters of all rows aligned.
+       hbox {
+         addClass("job-actions")
+@@ -181,15 +178,17 @@
+           progress = state.map[Double](value => if value.active then -1.0 else 1.0)
+         }
+         val counts = computed { (job.hits().size, job.folders()) }
+-        val metrics = counts.asObservable.flatMap { (hits, folders) =>
+-          i18n"$hits hits · $folders folders".text
++        val metrics = computed {
++          val (hits, folders) = counts()
++          i18n"$hits hits · $folders folders".text()
+         }
+         label(metrics) { addClass("job-metrics") }
+       }
+ 
+-      val status = job.error.asObservable.flatMap {
+-        case Some(error) => Texts.of(error.toMessage).text
+-        case None        => state.flatMap(value => Texts.jobState(value).text)
++      val status = computed {
++        job.error() match
++          case Some(error) => Texts.of(error.toMessage).text()
++          case None        => Texts.jobState(job.state()).text()
+       }
+       label(status) { addClass("job-state") }
+ 
+diff -ruN '--exclude=target' '--exclude=.bsp' '--exclude=.sbt' '--exclude=project/target' '--exclude=project/project' jcommander-baseline/modules/ui/src/main/scala/com/anjunar/jcommander/ui/MoreRenderers.scala jcommander/modules/ui/src/main/scala/com/anjunar/jcommander/ui/MoreRenderers.scala
+--- jcommander-baseline/modules/ui/src/main/scala/com/anjunar/jcommander/ui/MoreRenderers.scala	2026-12-05 19:11:44.756479000 +0100
++++ jcommander/modules/ui/src/main/scala/com/anjunar/jcommander/ui/MoreRenderers.scala	2026-12-07 12:46:26.439678300 +0100
+@@ -1,5 +1,8 @@
+ package com.anjunar.jcommander.ui
+ 
++import com.anjunar.scalaee.ui.component.{AbstractComponent, AbstractCustomComponent}
++import com.anjunar.scalaee.ui.i18n.{I18nRuntime, RuntimeMessage, i18n}
++import com.anjunar.scalaee.ui.javafx.fx.ownFx
+ import javafx.application.Platform
+ import javafx.geometry.{Orientation, Pos}
+ import javafx.scene.image.Image
+@@ -12,37 +15,36 @@
+ import com.anjunar.jcommander.presentation.*
+ import com.anjunar.jcommander.spi.Pty
+ import com.anjunar.jcommander.ui.CommanderIcons.icon
+-import com.anjunar.jcommander.ui.bridge.ComponentBridge.given
++import com.anjunar.scalaee.ui.javafx.fx.FxBridgeScope.given
+ import com.anjunar.jcommander.ui.i18n.Texts
+-import com.anjunar.scala.jfx.control.Action
+-import com.anjunar.scala.jfx.control.button.Button.button
+-import com.anjunar.scala.jfx.control.button.CheckBox.checkBox
+-import com.anjunar.scala.jfx.control.container.ScrollPane.{fitToWidth, scrollPane}
+-import com.anjunar.scala.jfx.control.data.IndexList
+-import com.anjunar.scala.jfx.control.data.ListView.{fixedCellSize, listView, revealIndex}
+-import com.anjunar.scala.jfx.control.data.TreeView.{lazyTreeView, reloadTreeItems, revealPath, selectedValue, treeTextCells}
+-import com.anjunar.scala.jfx.control.data.{LazyTreeSource, TreeView}
+-import com.anjunar.scala.jfx.control.input.ProgressBar.progressBar
+-import com.anjunar.scala.jfx.control.menu.ContextMenu.contextMenu
+-import com.anjunar.scala.jfx.control.text.Label.label
+-import com.anjunar.scala.jfx.core.component.{AbstractComponent, AbstractCustomComponent, NodeComponent}
+-import com.anjunar.scala.jfx.core.dsl.DslLayer.render
+-import com.anjunar.scala.jfx.core.dsl.EventDsl.{onClick, onFilter, onFocusChange}
+-import com.anjunar.scala.jfx.core.dsl.LayoutConstraintsDsl.{hgrow, vgrow}
+-import com.anjunar.scala.jfx.core.dsl.LayoutDsl.{alignment, orientation, spacing}
+-import com.anjunar.scala.jfx.core.dsl.NodeDsl.{focusTraversable, requestFocus, visibleAndManaged}
+-import com.anjunar.scala.jfx.core.dsl.PseudoClassDsl.pseudoClass
+-import com.anjunar.scala.jfx.core.dsl.RegionDsl.{maxWidth, minWidth, regionHeight, regionWidth}
+-import com.anjunar.scala.jfx.core.dsl.StyleClassDsl.addClass
+-import com.anjunar.scala.jfx.core.graphics.ImageView.{imageView, preserveRatio, preserveRatio_=}
+-import com.anjunar.scala.jfx.core.i18n.{I18nRuntime, RuntimeMessage, i18n}
+-import com.anjunar.scala.jfx.core.layout.HBox.hbox
+-import com.anjunar.scala.jfx.core.layout.Region.region
+-import com.anjunar.scala.jfx.core.layout.StackPane.stackPane
+-import com.anjunar.scala.jfx.core.layout.VBox.vbox
+-import com.anjunar.scala.jfx.core.statement.DynamicComponentRenderer.dynamic
+-import com.anjunar.scala.jfx.terminal.{TerminalPalette, TerminalView}
+-import com.anjunar.scala.jfx.terminal.TerminalView.terminalView
++import com.anjunar.scalaee.ui.javafx.control.Action
++import com.anjunar.scalaee.ui.javafx.control.button.Button.button
++import com.anjunar.scalaee.ui.javafx.control.button.CheckBox.checkBox
++import com.anjunar.scalaee.ui.javafx.control.container.ScrollPane.{fitToWidth, scrollPane}
++import com.anjunar.scalaee.ui.javafx.control.data.IndexList
++import com.anjunar.scalaee.ui.javafx.control.data.ListView.{fixedCellSize, listView, revealIndex}
++import com.anjunar.scalaee.ui.javafx.control.data.TreeView.{lazyTreeView, reloadTreeItems, revealPath, selectedValue, treeTextCells}
++import com.anjunar.scalaee.ui.javafx.control.data.{LazyTreeSource, TreeView}
++import com.anjunar.scalaee.ui.javafx.control.input.ProgressBar.progressBar
++import com.anjunar.scalaee.ui.javafx.control.menu.ContextMenu.contextMenu
++import com.anjunar.scalaee.ui.javafx.control.text.Label.label
++import com.anjunar.scalaee.ui.javafx.component.NodeComponent
++import com.anjunar.scalaee.ui.dsl.DslLayer.render
++import com.anjunar.scalaee.ui.javafx.dsl.EventDsl.{onClick, onFilter, onFocusChange}
++import com.anjunar.scalaee.ui.javafx.dsl.LayoutConstraintsDsl.{hgrow, vgrow}
++import com.anjunar.scalaee.ui.javafx.dsl.LayoutDsl.{alignment, orientation, spacing}
++import com.anjunar.scalaee.ui.javafx.dsl.NodeDsl.{focusTraversable, requestFocus, visibleAndManaged}
++import com.anjunar.scalaee.ui.javafx.dsl.PseudoClassDsl.pseudoClass
++import com.anjunar.scalaee.ui.javafx.dsl.RegionDsl.{maxWidth, minWidth, regionHeight, regionWidth}
++import com.anjunar.scalaee.ui.javafx.dsl.StyleClassDsl.addClass
++import com.anjunar.scalaee.ui.javafx.graphics.ImageView.{imageView, preserveRatio, preserveRatio_=}
++import com.anjunar.scalaee.ui.javafx.layout.HBox.hbox
++import com.anjunar.scalaee.ui.javafx.layout.Region.region
++import com.anjunar.scalaee.ui.javafx.layout.StackPane.stackPane
++import com.anjunar.scalaee.ui.javafx.layout.VBox.vbox
++import com.anjunar.scalaee.ui.javafx.statement.DynamicComponentRenderer.dynamic
++import com.anjunar.scalaee.ui.javafx.terminal.{TerminalPalette, TerminalView}
++import com.anjunar.scalaee.ui.javafx.terminal.TerminalView.terminalView
+ import com.anjunar.scalaee.cdi.inject.Singleton
+ import com.anjunar.scalaee.property.{Property, computed}
+ import com.anjunar.scalaee.property.javafx.*
+@@ -55,7 +57,7 @@
+       Platform.runLater { () =>
+         if !scope.isDisposed && panel.isActive.get && panel.activeView.get.contains(view) then requestFocus()
+       }
+-    scope.addSubscription(panel.focusPulse.asObservable.subscribe((_, _) => focusNow()))
++    scope.ownFx(panel.focusPulse.asObservable.subscribe((_, _) => focusNow()))
+     focusNow()
+ 
+   def notice(text: RuntimeMessage)(using AbstractComponent, I18nRuntime): Unit =
+@@ -95,7 +97,7 @@
+         visibleAndManaged = model.loading.asObservable
+       }
+       dynamic(model.root.asObservable.map[AbstractComponent](root => new FolderTreeBody(model, panel, services, language, root)))
+-      label(model.summary.asObservable.flatMap(message => Texts.of(message).text)) { addClass("panel-footer") }
++      label(computed(Texts.of(model.summary()).text())) { addClass("panel-footer") }
+     }
+ 
+ private final class FolderTreeBody(
+@@ -118,12 +120,12 @@
+         treeTextCells[FolderNode](_.label, _ => CommanderIcons.fxNode(CommanderIcons.folder))
+         val selected = selectedValue[FolderNode]
+         revealPath(model.pathTo(model.location.get))
+-        tree.addSubscription(selected.subscribe(next => next.foreach(model.select)))
+-        tree.addSubscription(model.location.asObservable.subscribe { location =>
++        tree.ownFx(selected.subscribe(next => next.foreach(model.select)))
++        tree.ownFx(model.location.asObservable.subscribe { location =>
+           if !selected.getValue.exists(_.location == location) then revealPath(model.pathTo(location))
+         })
+-        tree.addSubscription(model.revision.asObservable.subscribe((_, _) => reloadTreeItems[FolderNode](_ => true)))
+-        tree.addSubscription(model.changed.asObservable.subscribe { changed =>
++        tree.ownFx(model.revision.asObservable.subscribe((_, _) => reloadTreeItems[FolderNode](_ => true)))
++        tree.ownFx(model.changed.asObservable.subscribe { changed =>
+           changed.foreach(location => reloadTreeItems[FolderNode](_.location == location))
+         })
+         contextMenu {
+@@ -199,7 +201,7 @@
+     case "volume"      => i18n"Volume"
+     case "free"        => i18n"Free space"
+     case "error"       => i18n"Error"
+-    case other         => com.anjunar.scala.jfx.core.i18n.I18n.literal(other)
++    case other         => com.anjunar.scalaee.ui.i18n.I18n.literal(other)
+ 
+ // --- jobs (§7.2) ------------------------------------------------------------------------------------
+ 
+@@ -214,7 +216,7 @@
+       vgrow = Priority.ALWAYS
+       onClick(_ => panel.activate())
+       JobPanel.render(model.jobs, inTab = true)
+-      label(model.summary.asObservable.flatMap(message => Texts.of(message).text)) { addClass("panel-footer") }
++      label(computed(Texts.of(model.summary()).text())) { addClass("panel-footer") }
+     }
+ 
+ // --- terminal (§11) ---------------------------------------------------------------------------------
+@@ -275,7 +277,7 @@
+       terminalView { term ?=>
+         addClass("embedded-terminal")
+         vgrow = Priority.ALWAYS
+-        term.addSubscription(CommanderTheme.lightness(theme.asObservable).subscribe { light =>
++        term.ownFx(CommanderTheme.lightness(theme.asObservable).subscribe { light =>
+           term.setPalette(if light then TerminalPalette.Light else TerminalPalette.Dark)
+         })
+         term.attach(pty.output, pty.input, pty.interactive, (columns, rows) => pty.resize(columns, rows), () => model.exited())
+@@ -317,7 +319,7 @@
+     given AbstractComponent = this
+     given I18nRuntime = language
+     resize()
+-    addSubscription(model.rows.asObservableList.subscribe(() => resize()))
++    this.ownFx(model.rows.asObservableList.subscribe(() => resize()))
+     val cursorColumn = computed { model.cursorIndex() / math.max(1, perColumn()) }
+     render(this) {
+       listView[Integer](columns) { list ?=>
+@@ -325,7 +327,7 @@
+         addClass("brief-list")
+         orientation = Orientation.HORIZONTAL
+         vgrow = Priority.ALWAYS
+-        list.addSubscription(regionHeight.subscribe { (height: Number) =>
++        list.ownFx(regionHeight.subscribe { (height: Number) =>
+           val fitting = math.max(1, ((height.doubleValue - 20) / BriefList.RowHeight).toInt)
+           if fitting != perColumn.get then
+             perColumn.set(fitting)
+@@ -425,7 +427,7 @@
+     given AbstractComponent = this
+     given I18nRuntime = language
+     resize()
+-    addSubscription(model.rows.asObservableList.subscribe(() => resize()))
++    this.ownFx(model.rows.asObservableList.subscribe(() => resize()))
+     val cursorLine = computed { model.cursorIndex() / math.max(1, perRow()) }
+     render(this) {
+       listView[Integer](lines) { list ?=>
+@@ -433,7 +435,7 @@
+         addClass("thumbnail-grid")
+         vgrow = Priority.ALWAYS
+         fixedCellSize = ThumbnailGrid.TileHeight
+-        list.addSubscription(regionWidth.subscribe { (width: Number) =>
++        list.ownFx(regionWidth.subscribe { (width: Number) =>
+           val fitting = math.max(1, ((width.doubleValue - 24) / ThumbnailGrid.TileWidth).toInt)
+           if fitting != perRow.get then
+             perRow.set(fitting)
+diff -ruN '--exclude=target' '--exclude=.bsp' '--exclude=.sbt' '--exclude=project/target' '--exclude=project/project' jcommander-baseline/modules/ui/src/main/scala/com/anjunar/jcommander/ui/PanelAnchors.scala jcommander/modules/ui/src/main/scala/com/anjunar/jcommander/ui/PanelAnchors.scala
+--- jcommander-baseline/modules/ui/src/main/scala/com/anjunar/jcommander/ui/PanelAnchors.scala	2026-12-05 14:26:45.264117500 +0100
++++ jcommander/modules/ui/src/main/scala/com/anjunar/jcommander/ui/PanelAnchors.scala	2026-12-07 12:40:00.821967800 +0100
+@@ -2,7 +2,7 @@
+ 
+ import javafx.util.Subscription
+ 
+-import com.anjunar.scala.jfx.core.component.NodeComponent
++import com.anjunar.scalaee.ui.javafx.component.NodeComponent
+ import com.anjunar.scalaee.cdi.inject.Singleton
+ 
+ /** Drive buttons of the panels, so the root picker opens at the right panel even when a keyboard
+diff -ruN '--exclude=target' '--exclude=.bsp' '--exclude=.sbt' '--exclude=project/target' '--exclude=project/project' jcommander-baseline/modules/ui/src/main/scala/com/anjunar/jcommander/ui/SearchDialog.scala jcommander/modules/ui/src/main/scala/com/anjunar/jcommander/ui/SearchDialog.scala
+--- jcommander-baseline/modules/ui/src/main/scala/com/anjunar/jcommander/ui/SearchDialog.scala	2026-12-05 17:41:13.598518800 +0100
++++ jcommander/modules/ui/src/main/scala/com/anjunar/jcommander/ui/SearchDialog.scala	2026-12-07 12:47:40.471422900 +0100
+@@ -1,5 +1,7 @@
+ package com.anjunar.jcommander.ui
+ 
++import com.anjunar.scalaee.ui.javafx.fx.FxEnvironment
++import com.anjunar.scalaee.ui.i18n.{I18nRuntime, RuntimeMessage, i18n}
+ import javafx.application.Platform
+ import javafx.beans.property.ReadOnlyObjectWrapper
+ import javafx.beans.value.ObservableValue
+@@ -35,9 +37,8 @@
+ import com.anjunar.jcommander.presentation.{ModifiedRange, SearchModel, SearchRow, SizeUnit}
+ import com.anjunar.jcommander.state.StateStore
+ import com.anjunar.jcommander.ui.i18n.{Languages, Texts}
+-import com.anjunar.scala.jfx.control.button.SegmentedBar
+-import com.anjunar.scala.jfx.core.fx.UiErrorHandler
+-import com.anjunar.scala.jfx.core.i18n.{I18nRuntime, RuntimeMessage, i18n}
++import com.anjunar.jcommander.ui.i18n.RuntimeTexts.{resolveNow, text}
++import com.anjunar.scalaee.ui.javafx.control.button.SegmentedBar
+ import com.anjunar.scalaee.cdi.inject.Singleton
+ import com.anjunar.scalaee.property.{Property, ReadOnlyProperty, computed}
+ import com.anjunar.scalaee.property.javafx.*
+@@ -61,7 +62,7 @@
+ 
+   private def show(start: Location, panel: PanelHandle): Dialog[ButtonType] =
+     given I18nRuntime = Languages.createRuntime(Some(store.state.settings.get.general.get.locale.get))
+-    val scope = FxScope.manual(error => UiErrorHandler.Default.handle(error, "search dialog"))
++    val scope = FxScope.manual(error => FxEnvironment.defaultErrors.handle(error, "search dialog"))
+     given FxScope = scope
+     val model = new SearchModel(start, panel, searches, store)
+ 
+diff -ruN '--exclude=target' '--exclude=.bsp' '--exclude=.sbt' '--exclude=project/target' '--exclude=project/project' jcommander-baseline/modules/ui/src/main/scala/com/anjunar/jcommander/ui/bridge/ComponentBridge.scala jcommander/modules/ui/src/main/scala/com/anjunar/jcommander/ui/bridge/ComponentBridge.scala
+--- jcommander-baseline/modules/ui/src/main/scala/com/anjunar/jcommander/ui/bridge/ComponentBridge.scala	2026-12-05 10:53:13.304940600 +0100
++++ jcommander/modules/ui/src/main/scala/com/anjunar/jcommander/ui/bridge/ComponentBridge.scala	1970-01-01 01:00:00.000000000 +0100
+@@ -1,14 +0,0 @@
+-package com.anjunar.jcommander.ui.bridge
+-
+-import javafx.util.Subscription
+-
+-import com.anjunar.scala.jfx.core.component.AbstractComponent
+-import com.anjunar.scala.jfx.core.fx.{FxThreadGuard, UiErrorHandler}
+-import com.anjunar.scalaee.property.javafx.FxScope
+-
+-/** The 4-line glue layer connecting `scala-jfx` components to `scala-ee-property-javafx` (§15.1). */
+-object ComponentBridge:
+-  given componentScope(using c: AbstractComponent, errors: UiErrorHandler): FxScope with
+-    override def own(s: Subscription): Unit = c.addSubscription(s)
+-    override def checkThread(): Unit        = FxThreadGuard.requireFxThread("bridge")
+-    override def report(e: Throwable): Unit = errors.handle(e, "bridge")
+diff -ruN '--exclude=target' '--exclude=.bsp' '--exclude=.sbt' '--exclude=project/target' '--exclude=project/project' jcommander-baseline/modules/ui/src/main/scala/com/anjunar/jcommander/ui/i18n/German.scala jcommander/modules/ui/src/main/scala/com/anjunar/jcommander/ui/i18n/German.scala
+--- jcommander-baseline/modules/ui/src/main/scala/com/anjunar/jcommander/ui/i18n/German.scala	2026-12-05 19:49:41.338000900 +0100
++++ jcommander/modules/ui/src/main/scala/com/anjunar/jcommander/ui/i18n/German.scala	2026-12-07 12:40:01.381341900 +0100
+@@ -1,6 +1,6 @@
+ package com.anjunar.jcommander.ui.i18n
+ 
+-import com.anjunar.scala.jfx.core.i18n.{I18nLocale, RuntimeMessage, i18n, i18nc}
++import com.anjunar.scalaee.ui.i18n.{I18nLocale, RuntimeMessage, i18n, i18nc}
+ 
+ /** German UI texts: each English `i18n"..."` message with its translation.
+   * `{name}` in a translation stands for the placeholder `$name` of the English message;
+diff -ruN '--exclude=target' '--exclude=.bsp' '--exclude=.sbt' '--exclude=project/target' '--exclude=project/project' jcommander-baseline/modules/ui/src/main/scala/com/anjunar/jcommander/ui/i18n/Languages.scala jcommander/modules/ui/src/main/scala/com/anjunar/jcommander/ui/i18n/Languages.scala
+--- jcommander-baseline/modules/ui/src/main/scala/com/anjunar/jcommander/ui/i18n/Languages.scala	2026-12-05 14:39:44.233041500 +0100
++++ jcommander/modules/ui/src/main/scala/com/anjunar/jcommander/ui/i18n/Languages.scala	2026-12-07 12:40:01.382347700 +0100
+@@ -1,8 +1,8 @@
+ package com.anjunar.jcommander.ui.i18n
+ 
++import com.anjunar.scalaee.ui.i18n.{I18nConfig, I18nLocale, I18nResolver, I18nRuntime, MessageCatalog}
+ import java.util.Locale
+ 
+-import com.anjunar.scala.jfx.core.i18n.{I18nConfig, I18nLocale, I18nResolver, I18nRuntime, MessageCatalog}
+ 
+ /** The UI languages JCommander offers, and the runtime that switches between them. */
+ object Languages:
+diff -ruN '--exclude=target' '--exclude=.bsp' '--exclude=.sbt' '--exclude=project/target' '--exclude=project/project' jcommander-baseline/modules/ui/src/main/scala/com/anjunar/jcommander/ui/i18n/RuntimeTexts.scala jcommander/modules/ui/src/main/scala/com/anjunar/jcommander/ui/i18n/RuntimeTexts.scala
+--- jcommander-baseline/modules/ui/src/main/scala/com/anjunar/jcommander/ui/i18n/RuntimeTexts.scala	1970-01-01 01:00:00.000000000 +0100
++++ jcommander/modules/ui/src/main/scala/com/anjunar/jcommander/ui/i18n/RuntimeTexts.scala	2026-12-07 12:47:40.424802700 +0100
+@@ -0,0 +1,14 @@
++package com.anjunar.jcommander.ui.i18n
++
++import com.anjunar.scalaee.property.javafx.{asObservable, FxScope}
++import com.anjunar.scalaee.ui.i18n.{I18nRuntime, RuntimeMessage}
++import javafx.beans.value.ObservableValue
++
++/** Messages resolved in a runtime that the code names. Inside a component tree a message resolves through the component
++  * in scope, in its root's runtime (Scala EE UI 9.1); the plain JavaFX dialogs and the helpers they share hold the
++  * window's runtime as a given instead, as scala-jfx's i18n did everywhere.
++  */
++object RuntimeTexts:
++  extension (message: RuntimeMessage)(using runtime: I18nRuntime)
++    def resolveNow: String = runtime.resolveNow(message)
++    def text(using FxScope): ObservableValue[String] = runtime.text(message).asObservable
+diff -ruN '--exclude=target' '--exclude=.bsp' '--exclude=.sbt' '--exclude=project/target' '--exclude=project/project' jcommander-baseline/modules/ui/src/main/scala/com/anjunar/jcommander/ui/i18n/Texts.scala jcommander/modules/ui/src/main/scala/com/anjunar/jcommander/ui/i18n/Texts.scala
+--- jcommander-baseline/modules/ui/src/main/scala/com/anjunar/jcommander/ui/i18n/Texts.scala	2026-12-05 19:40:20.591572300 +0100
++++ jcommander/modules/ui/src/main/scala/com/anjunar/jcommander/ui/i18n/Texts.scala	2026-12-07 12:47:44.965610400 +0100
+@@ -1,10 +1,11 @@
+ package com.anjunar.jcommander.ui.i18n
+ 
++import com.anjunar.scalaee.ui.i18n.{I18n, I18nRuntime, RuntimeMessage, i18n, i18nc}
+ import com.anjunar.jcommander.core.JobState
+ import com.anjunar.jcommander.domain.{DecisionScope, Message, OperationAction, PlatformMode, VolumeKind}
+ import com.anjunar.jcommander.presentation.ModifiedRange
+-import com.anjunar.scala.jfx.core.i18n.{I18n, I18nRuntime, RuntimeMessage, i18n, i18nc}
+-import com.anjunar.scala.jfx.core.i18n.I18n.named
++import com.anjunar.scalaee.ui.i18n.I18n.named
++import com.anjunar.jcommander.ui.i18n.RuntimeTexts.resolveNow
+ 
+ /** UI texts that the UI does not write itself: messages from the domain and core modules (which know no
+   * JavaFX and send a key with arguments), command titles by command ID and the names of enum values.
+diff -ruN '--exclude=target' '--exclude=.bsp' '--exclude=.sbt' '--exclude=project/target' '--exclude=project/project' jcommander-baseline/modules/ui/src/main/scala/com/anjunar/jcommander/ui/i18n/Translation.scala jcommander/modules/ui/src/main/scala/com/anjunar/jcommander/ui/i18n/Translation.scala
+--- jcommander-baseline/modules/ui/src/main/scala/com/anjunar/jcommander/ui/i18n/Translation.scala	2026-12-05 18:29:50.738579100 +0100
++++ jcommander/modules/ui/src/main/scala/com/anjunar/jcommander/ui/i18n/Translation.scala	2026-12-07 12:40:01.385346900 +0100
+@@ -1,6 +1,6 @@
+ package com.anjunar.jcommander.ui.i18n
+ 
+-import com.anjunar.scala.jfx.core.i18n.{I18nLocale, RuntimeMessage, i18n, i18nc}
++import com.anjunar.scalaee.ui.i18n.{I18nLocale, RuntimeMessage, i18n, i18nc}
+ 
+ /** One UI language: the English `i18n"..."` messages with their translation.
+   *
+diff -ruN '--exclude=target' '--exclude=.bsp' '--exclude=.sbt' '--exclude=project/target' '--exclude=project/project' jcommander-baseline/modules/viewer/src/main/scala/com/anjunar/jcommander/viewer/QuickView.scala jcommander/modules/viewer/src/main/scala/com/anjunar/jcommander/viewer/QuickView.scala
+--- jcommander-baseline/modules/viewer/src/main/scala/com/anjunar/jcommander/viewer/QuickView.scala	2026-12-05 16:25:09.561515300 +0100
++++ jcommander/modules/viewer/src/main/scala/com/anjunar/jcommander/viewer/QuickView.scala	2026-12-07 12:44:41.984722900 +0100
+@@ -1,5 +1,8 @@
+ package com.anjunar.jcommander.viewer
+ 
++import com.anjunar.scalaee.ui.component.{AbstractComponent, AbstractCustomComponent}
++import com.anjunar.scalaee.ui.dsl.DslLayer
++import com.anjunar.scalaee.ui.i18n.{I18nRuntime, i18n}
+ import javafx.geometry.Pos
+ import javafx.scene.layout.Priority
+ 
+@@ -7,22 +10,19 @@
+ import com.anjunar.jcommander.domain.{Item, Location}
+ import com.anjunar.jcommander.presentation.QuickViewModel
+ import com.anjunar.jcommander.ui.{CommanderServices, ViewRenderer}
+-import com.anjunar.jcommander.ui.bridge.ComponentBridge.given
+-import com.anjunar.scala.jfx.control.text.Label.label
+-import com.anjunar.scala.jfx.core.component.{AbstractComponent, AbstractCustomComponent}
+-import com.anjunar.scala.jfx.core.dsl.DslLayer
+-import com.anjunar.scala.jfx.core.dsl.DslLayer.render
+-import com.anjunar.scala.jfx.core.dsl.EventDsl.onClick
+-import com.anjunar.scala.jfx.core.dsl.LayoutConstraintsDsl.{hgrow, vgrow}
+-import com.anjunar.scala.jfx.core.dsl.LayoutDsl.{alignment, spacing}
+-import com.anjunar.scala.jfx.core.dsl.RegionDsl.maxWidth
+-import com.anjunar.scala.jfx.core.dsl.StyleClassDsl.addClass
+-import com.anjunar.scala.jfx.core.i18n.{I18nRuntime, i18n}
+-import com.anjunar.scala.jfx.core.layout.HBox.hbox
+-import com.anjunar.scala.jfx.core.layout.Region.region
+-import com.anjunar.scala.jfx.core.layout.StackPane.stackPane
+-import com.anjunar.scala.jfx.core.layout.VBox.vbox
+-import com.anjunar.scala.jfx.core.statement.DynamicComponentRenderer.dynamic
++import com.anjunar.scalaee.ui.javafx.fx.FxBridgeScope.given
++import com.anjunar.scalaee.ui.javafx.control.text.Label.label
++import com.anjunar.scalaee.ui.dsl.DslLayer.render
++import com.anjunar.scalaee.ui.javafx.dsl.EventDsl.onClick
++import com.anjunar.scalaee.ui.javafx.dsl.LayoutConstraintsDsl.{hgrow, vgrow}
++import com.anjunar.scalaee.ui.javafx.dsl.LayoutDsl.{alignment, spacing}
++import com.anjunar.scalaee.ui.javafx.dsl.RegionDsl.maxWidth
++import com.anjunar.scalaee.ui.javafx.dsl.StyleClassDsl.addClass
++import com.anjunar.scalaee.ui.javafx.layout.HBox.hbox
++import com.anjunar.scalaee.ui.javafx.layout.Region.region
++import com.anjunar.scalaee.ui.javafx.layout.StackPane.stackPane
++import com.anjunar.scalaee.ui.javafx.layout.VBox.vbox
++import com.anjunar.scalaee.ui.javafx.statement.DynamicComponentRenderer.dynamic
+ import com.anjunar.scalaee.cdi.inject.Singleton
+ import com.anjunar.scalaee.property.javafx.*
+ 
+diff -ruN '--exclude=target' '--exclude=.bsp' '--exclude=.sbt' '--exclude=project/target' '--exclude=project/project' jcommander-baseline/modules/viewer/src/main/scala/com/anjunar/jcommander/viewer/ViewerModes.scala jcommander/modules/viewer/src/main/scala/com/anjunar/jcommander/viewer/ViewerModes.scala
+--- jcommander-baseline/modules/viewer/src/main/scala/com/anjunar/jcommander/viewer/ViewerModes.scala	2026-12-05 18:24:51.459259500 +0100
++++ jcommander/modules/viewer/src/main/scala/com/anjunar/jcommander/viewer/ViewerModes.scala	2026-12-07 12:49:05.720071300 +0100
+@@ -1,5 +1,7 @@
+ package com.anjunar.jcommander.viewer
+ 
++import com.anjunar.scalaee.ui.component.AbstractComponent
++import com.anjunar.scalaee.ui.i18n.{I18nRuntime, RuntimeMessage, i18n}
+ import java.io.ByteArrayInputStream
+ import java.util.Locale
+ import javafx.geometry.Pos
+@@ -9,10 +11,11 @@
+ import com.anjunar.jcommander.core.{ContentSource, Tasks}
+ import com.anjunar.jcommander.domain.{Cancel, CancelToken, VfsError, VfsException}
+ import com.anjunar.jcommander.presentation.RowFormatting
+-import com.anjunar.jcommander.ui.bridge.ComponentBridge.given
+-import com.anjunar.scala.jfx.control.container.ScrollPane.{fitToWidth, scrollPane}
+-import com.anjunar.scala.jfx.control.data.{IndexList, LazyTreeSource}
+-import com.anjunar.scala.jfx.control.data.TableView.{
++import com.anjunar.jcommander.ui.i18n.RuntimeTexts.resolveNow
++import com.anjunar.scalaee.ui.javafx.fx.FxBridgeScope.given
++import com.anjunar.scalaee.ui.javafx.control.container.ScrollPane.{fitToWidth, scrollPane}
++import com.anjunar.scalaee.ui.javafx.control.data.{IndexList, LazyTreeSource}
++import com.anjunar.scalaee.ui.javafx.control.data.TableView.{
+   bindCursorIndex,
+   columnPrefWidth,
+   columnStyleClass,
+@@ -21,22 +24,21 @@
+   tableView,
+   textColumn
+ }
+-import com.anjunar.scala.jfx.control.data.TreeView.{lazyTreeView, treeTextCells}
+-import com.anjunar.scala.jfx.control.text.Label.label
+-import com.anjunar.scala.jfx.core.component.{AbstractComponent, NodeComponent}
+-import com.anjunar.scala.jfx.core.dsl.LayoutConstraintsDsl.vgrow
+-import com.anjunar.scala.jfx.core.dsl.NodeDsl.requestFocusWhenShown
+-import com.anjunar.scala.jfx.core.dsl.RegionDsl.{regionHeight, regionWidth}
+-import com.anjunar.scala.jfx.core.dsl.StyleClassDsl.addClass
+-import com.anjunar.scala.jfx.core.fx.FxObservables
+-import com.anjunar.scala.jfx.core.graphics.ImageView.{fitHeight, fitWidth, imageView, preserveRatio}
+-import com.anjunar.scala.jfx.core.graphics.Text.text
+-import com.anjunar.scala.jfx.core.graphics.TextFlow.textFlow
+-import com.anjunar.scala.jfx.core.i18n.{I18nRuntime, RuntimeMessage, i18n}
+-import com.anjunar.scala.jfx.core.layout.StackPane.stackPane
+-import com.anjunar.scala.jfx.core.layout.VBox.vbox
+-import com.anjunar.scala.jfx.richtext.{CodeEditor, Syntax}
+-import com.anjunar.scala.jfx.richtext.CodeEditor.{codeEditable, codeEditor, lineNumbers, syntax}
++import com.anjunar.scalaee.ui.javafx.control.data.TreeView.{lazyTreeView, treeTextCells}
++import com.anjunar.scalaee.ui.javafx.control.text.Label.label
++import com.anjunar.scalaee.ui.javafx.component.NodeComponent
++import com.anjunar.scalaee.ui.javafx.dsl.LayoutConstraintsDsl.vgrow
++import com.anjunar.scalaee.ui.javafx.dsl.NodeDsl.requestFocusWhenShown
++import com.anjunar.scalaee.ui.javafx.dsl.RegionDsl.{regionHeight, regionWidth}
++import com.anjunar.scalaee.ui.javafx.dsl.StyleClassDsl.addClass
++import com.anjunar.scalaee.ui.javafx.fx.FxObservables
++import com.anjunar.scalaee.ui.javafx.graphics.ImageView.{fitHeight, fitWidth, imageView, preserveRatio}
++import com.anjunar.scalaee.ui.javafx.graphics.Text.text
++import com.anjunar.scalaee.ui.javafx.graphics.TextFlow.textFlow
++import com.anjunar.scalaee.ui.javafx.layout.StackPane.stackPane
++import com.anjunar.scalaee.ui.javafx.layout.VBox.vbox
++import com.anjunar.scalaee.ui.javafx.richtext.{CodeEditor, Syntax}
++import com.anjunar.scalaee.ui.javafx.richtext.CodeEditor.{codeEditable, codeEditor, lineNumbers, syntax}
+ import com.anjunar.scalaee.cdi.inject.Singleton
+ import com.anjunar.scalaee.property.Property
+ import com.anjunar.scalaee.property.javafx.*
+diff -ruN '--exclude=target' '--exclude=.bsp' '--exclude=.sbt' '--exclude=project/target' '--exclude=project/project' jcommander-baseline/modules/viewer/src/main/scala/com/anjunar/jcommander/viewer/ViewerPane.scala jcommander/modules/viewer/src/main/scala/com/anjunar/jcommander/viewer/ViewerPane.scala
+--- jcommander-baseline/modules/viewer/src/main/scala/com/anjunar/jcommander/viewer/ViewerPane.scala	2026-12-05 17:37:16.285544600 +0100
++++ jcommander/modules/viewer/src/main/scala/com/anjunar/jcommander/viewer/ViewerPane.scala	2026-12-07 12:48:59.665268400 +0100
+@@ -1,5 +1,8 @@
+ package com.anjunar.jcommander.viewer
+ 
++import com.anjunar.scalaee.ui.component.{AbstractComponent, AbstractCustomComponent}
++import com.anjunar.scalaee.ui.i18n.{I18nRuntime, i18n}
++import com.anjunar.scalaee.ui.javafx.fx.ownFx
+ import java.util.Locale
+ import javafx.scene.layout.Priority
+ import scala.util.control.NonFatal
+@@ -7,19 +10,17 @@
+ import com.anjunar.jcommander.core.{ContentService, ContentSource, Tasks}
+ import com.anjunar.jcommander.domain.{Cancel, CancelToken, Location, Message, VfsError, VfsException}
+ import com.anjunar.jcommander.state.StateStore
+-import com.anjunar.jcommander.ui.bridge.ComponentBridge.given
++import com.anjunar.scalaee.ui.javafx.fx.FxBridgeScope.given
+ import com.anjunar.jcommander.ui.i18n.{Languages, Texts}
+-import com.anjunar.scala.jfx.control.button.Segmented.{segment, segmented}
+-import com.anjunar.scala.jfx.control.input.ProgressIndicator.progressIndicator
+-import com.anjunar.scala.jfx.control.text.Label.label
+-import com.anjunar.scala.jfx.core.component.{AbstractComponent, AbstractCustomComponent}
+-import com.anjunar.scala.jfx.core.dsl.DslLayer.render
+-import com.anjunar.scala.jfx.core.dsl.LayoutConstraintsDsl.vgrow
+-import com.anjunar.scala.jfx.core.dsl.StyleClassDsl.addClass
+-import com.anjunar.scala.jfx.core.i18n.{I18nRuntime, i18n}
+-import com.anjunar.scala.jfx.core.layout.StackPane.stackPane
+-import com.anjunar.scala.jfx.core.layout.VBox.vbox
+-import com.anjunar.scala.jfx.core.statement.DynamicComponentRenderer.dynamic
++import com.anjunar.scalaee.ui.javafx.control.button.Segmented.{segment, segmented}
++import com.anjunar.scalaee.ui.javafx.control.input.ProgressIndicator.progressIndicator
++import com.anjunar.scalaee.ui.javafx.control.text.Label.label
++import com.anjunar.scalaee.ui.dsl.DslLayer.render
++import com.anjunar.scalaee.ui.javafx.dsl.LayoutConstraintsDsl.vgrow
++import com.anjunar.scalaee.ui.javafx.dsl.StyleClassDsl.addClass
++import com.anjunar.scalaee.ui.javafx.layout.StackPane.stackPane
++import com.anjunar.scalaee.ui.javafx.layout.VBox.vbox
++import com.anjunar.scalaee.ui.javafx.statement.DynamicComponentRenderer.dynamic
+ import com.anjunar.scalaee.cdi.inject.{Instance, Singleton}
+ import com.anjunar.scalaee.property.{Property, ReadOnlyProperty, computed}
+ import com.anjunar.scalaee.property.javafx.*
+@@ -77,7 +78,7 @@
+     ViewerLanguage.key.provide(summon[I18nRuntime])
+     load()
+     val modeChanges = mode.onChange((_, next) => next.foreach(switchTo))
+-    addSubscription(() => modeChanges.close())
++    this.ownFx(() => modeChanges.close())
+     render(this) {
+       vbox {
+         addClass("viewer-pane")
+@@ -219,7 +220,7 @@
+ 
+ /** Hands the language down to the components below a viewer pane, window or editor. */
+ object ViewerLanguage:
+-  val key = com.anjunar.scala.jfx.core.di.Context.create[I18nRuntime]("JCommander viewer language")
++  val key = com.anjunar.scalaee.ui.context.Context.create[I18nRuntime]("JCommander viewer language")
+ 
+ private final class ModeBar(list: Seq[ViewerMode], selected: Property[Option[ViewerMode]]) extends AbstractCustomComponent:
+   override def compose(): Unit =
+diff -ruN '--exclude=target' '--exclude=.bsp' '--exclude=.sbt' '--exclude=project/target' '--exclude=project/project' jcommander-baseline/modules/viewer/src/main/scala/com/anjunar/jcommander/viewer/ViewerWindows.scala jcommander/modules/viewer/src/main/scala/com/anjunar/jcommander/viewer/ViewerWindows.scala
+--- jcommander-baseline/modules/viewer/src/main/scala/com/anjunar/jcommander/viewer/ViewerWindows.scala	2026-12-05 17:36:48.394537400 +0100
++++ jcommander/modules/viewer/src/main/scala/com/anjunar/jcommander/viewer/ViewerWindows.scala	2026-12-07 12:48:59.740625600 +0100
+@@ -1,5 +1,10 @@
+ package com.anjunar.jcommander.viewer
+ 
++import com.anjunar.scalaee.ui.component.{AbstractComponent, AbstractCustomComponent}
++import com.anjunar.scalaee.ui.dsl.DslLayer
++import com.anjunar.scalaee.ui.i18n.{I18nRuntime, i18n, i18nc}
++import com.anjunar.scalaee.ui.javafx.fx.ownFx
++import com.anjunar.scalaee.ui.javafx.text.FxTextValue
+ import java.util.Locale
+ import javafx.geometry.{Orientation, Pos}
+ import javafx.scene.input.{KeyCode, KeyEvent}
+@@ -12,40 +17,38 @@
+ import com.anjunar.jcommander.domain.{Cancel, Location, Message, VfsError}
+ import com.anjunar.jcommander.spi.Interaction
+ import com.anjunar.jcommander.ui.{CommanderIcons, CommanderTheme, CommanderWindows}
+-import com.anjunar.jcommander.ui.bridge.ComponentBridge.given
++import com.anjunar.scalaee.ui.javafx.fx.FxBridgeScope.given
+ import com.anjunar.jcommander.ui.i18n.Texts
+-import com.anjunar.scala.jfx.control.Action
+-import com.anjunar.scala.jfx.control.ControlDsl.{bindSelected, bindValue, contentDisplay, graphic, promptText}
+-import com.anjunar.scala.jfx.control.button.Button.button
+-import com.anjunar.scala.jfx.control.button.CheckBox.checkBox
+-import com.anjunar.scala.jfx.control.button.ToggleButton.toggleButton
+-import com.anjunar.scala.jfx.control.input.ChoiceBox.{choiceBox, choiceConverter}
+-import com.anjunar.scala.jfx.control.input.Separator.separator
+-import com.anjunar.scala.jfx.control.input.Tooltip.tooltip
+-import com.anjunar.scala.jfx.control.text.Label.label
+-import com.anjunar.scala.jfx.control.text.TextField
+-import com.anjunar.scala.jfx.control.text.TextField.textField
+-import com.anjunar.scala.jfx.core.component.{AbstractComponent, AbstractCustomComponent, FxRuntime}
+-import com.anjunar.scala.jfx.core.dsl.DslLayer
+-import com.anjunar.scala.jfx.core.dsl.DslLayer.render
+-import com.anjunar.scala.jfx.core.dsl.EventDsl.{onAction, onSceneKeyFilter}
+-import com.anjunar.scala.jfx.core.dsl.LayoutConstraintsDsl.{hgrow, vgrow}
+-import com.anjunar.scala.jfx.core.dsl.LayoutDsl.{alignment, spacing}
+-import com.anjunar.scala.jfx.core.dsl.NodeDsl.{focusTraversable, requestFocus}
+-import com.anjunar.scala.jfx.core.dsl.PseudoClassDsl.pseudoClass
+-import com.anjunar.scala.jfx.core.dsl.RegionDsl.minWidth
+-import com.anjunar.scala.jfx.core.dsl.StyleClassDsl.addClass
+-import com.anjunar.scala.jfx.core.fx.FxObservables
+-import com.anjunar.scala.jfx.core.i18n.{I18nRuntime, i18n, i18nc}
+-import com.anjunar.scala.jfx.core.layout.HBox.hbox
+-import com.anjunar.scala.jfx.core.layout.Region.region
+-import com.anjunar.scala.jfx.core.layout.VBox.vbox
+-import com.anjunar.scala.jfx.core.stage.{StageComponent, WindowHeaderBar}
+-import com.anjunar.scala.jfx.core.text.TextValue
+-import com.anjunar.scala.jfx.core.stage.WindowHeader.{headerEnd, headerStart, windowHeader}
+-import com.anjunar.scala.jfx.core.statement.DynamicComponentRenderer.dynamic
+-import com.anjunar.scala.jfx.richtext.{CodeEditor, Syntax}
+-import com.anjunar.scala.jfx.richtext.CodeEditor.{codeEditable, codeEditor, lineNumbers, syntax, wrapLines}
++import com.anjunar.jcommander.ui.i18n.RuntimeTexts.resolveNow
++import com.anjunar.scalaee.ui.javafx.control.Action
++import com.anjunar.scalaee.ui.javafx.control.ControlDsl.{bindSelected, bindValue, contentDisplay, graphic, promptText}
++import com.anjunar.scalaee.ui.javafx.control.button.Button.button
++import com.anjunar.scalaee.ui.javafx.control.button.CheckBox.checkBox
++import com.anjunar.scalaee.ui.javafx.control.button.ToggleButton.toggleButton
++import com.anjunar.scalaee.ui.javafx.control.input.ChoiceBox.{choiceBox, choiceConverter}
++import com.anjunar.scalaee.ui.javafx.control.input.Separator.separator
++import com.anjunar.scalaee.ui.javafx.control.input.Tooltip.tooltip
++import com.anjunar.scalaee.ui.javafx.control.text.Label.label
++import com.anjunar.scalaee.ui.javafx.control.text.TextField
++import com.anjunar.scalaee.ui.javafx.control.text.TextField.textField
++import com.anjunar.scalaee.ui.javafx.component.FxRuntime
++import com.anjunar.scalaee.ui.dsl.DslLayer.render
++import com.anjunar.scalaee.ui.javafx.dsl.EventDsl.{onAction, onSceneKeyFilter}
++import com.anjunar.scalaee.ui.javafx.dsl.LayoutConstraintsDsl.{hgrow, vgrow}
++import com.anjunar.scalaee.ui.javafx.dsl.LayoutDsl.{alignment, spacing}
++import com.anjunar.scalaee.ui.javafx.dsl.NodeDsl.{focusTraversable, requestFocus}
++import com.anjunar.scalaee.ui.javafx.dsl.PseudoClassDsl.pseudoClass
++import com.anjunar.scalaee.ui.javafx.dsl.RegionDsl.minWidth
++import com.anjunar.scalaee.ui.javafx.dsl.StyleClassDsl.addClass
++import com.anjunar.scalaee.ui.javafx.fx.FxObservables
++import com.anjunar.scalaee.ui.javafx.layout.HBox.hbox
++import com.anjunar.scalaee.ui.javafx.layout.Region.region
++import com.anjunar.scalaee.ui.javafx.layout.VBox.vbox
++import com.anjunar.scalaee.ui.javafx.stage.{StageComponent, WindowHeaderBar}
++import com.anjunar.scalaee.ui.javafx.stage.WindowHeader.{headerEnd, headerStart, windowHeader}
++import com.anjunar.scalaee.ui.javafx.statement.DynamicComponentRenderer.dynamic
++import com.anjunar.scalaee.ui.javafx.richtext.{CodeEditor, Syntax}
++import com.anjunar.scalaee.ui.javafx.richtext.CodeEditor.{codeEditable, codeEditor, lineNumbers, syntax, wrapLines}
+ import com.anjunar.scalaee.cdi.inject.Singleton
+ import com.anjunar.scalaee.property.{Property, computed}
+ import com.anjunar.scalaee.property.javafx.*
+@@ -90,7 +93,7 @@
+     }
+ 
+   /** A square arrow button; its label shows as tooltip. */
+-  def step[T](label: T, glyph: CommanderIcons.Glyph)(run: => Unit)(using AbstractComponent, TextValue[T]): Unit =
++  def step[T](label: T, glyph: CommanderIcons.Glyph)(run: => Unit)(using AbstractComponent, FxTextValue[T]): Unit =
+     button(Action(label)(run)) { b ?=>
+       addClass("step-button")
+       focusTraversable = false
+@@ -367,10 +370,10 @@
+           codeEditable = true
+           lineNumbers = true
+           wrapLines = wrap.asObservable.map[Boolean](identity)
+-          area.addSubscription(grammar.asObservable.subscribe((_, next) => syntax = next))
++          area.ownFx(grammar.asObservable.subscribe((_, next) => syntax = next))
+         }
+         editorRef = Some(area)
+-        addSubscription(wrap.asObservable.subscribe((_, _) => environment.store.scheduleSave()))
++        this.ownFx(wrap.asObservable.subscribe((_, _) => environment.store.scheduleSave()))
+         val position = computed { (loaded(), notice(), failure(), grammar()) }
+         label(position.asObservable.flatMap { (_, note, failed, syntaxNow) =>
+           area.caretLine.flatMap(line =>

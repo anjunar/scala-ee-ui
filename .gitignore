@@ -22,3 +22,7 @@ node_modules
 /u0/scalajs-ui-1.1.7-noforms/
 /u0/scalajs-ui-1.1.7-scala39/
 /u0/scala-reflect-1.1.5-scala39/
+
+# UI3's copies of JCommander: the unchanged baseline and the pilot; the pilot's change is pilot/jcommander.patch
+/pilot/jcommander/
+/pilot/jcommander-baseline/
