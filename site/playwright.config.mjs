@@ -15,7 +15,7 @@ export default defineConfig({
   projects: [
     // What the server sends: statuses, 1.1.7's markup (B-UI3), the downloads. No browser.
     { name: 'server', testMatch: /server\.spec\.mjs/ },
-    ...['chromium', 'firefox'].map(browserName => ({
+    ...['chromium', 'firefox', 'webkit'].map(browserName => ({
       name: browserName,
       testIgnore: /server\.spec\.mjs/,
       use: {

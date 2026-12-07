@@ -39,8 +39,9 @@ Portal, the Portal user token (`SONATYPE_CENTRAL_USERNAME` and `SONATYPE_CENTRAL
    the site and the sample need it.
 2. The checks green, as `docs/ui8/report.md` section 2 lists them: every suite with `testFull`, `tier0Check`,
    `tier1Check`, `scanCheck`, `sampleCheck`, `markupCheck`, `rulesCheck`, `siteCheck`, both Playwright suites.
-3. The repository's line endings decided (`docs/ui8/report.md`, F13): without a `.gitattributes`, a Windows checkout
-   renders the site's multi-line literals with CRLF.
+3. The repository's line endings: decided by the owner on 2026-12-07 (`docs/ui8/report.md`, F13), `.gitattributes`
+   with `* text=auto eol=lf` as in Scala EE CDI (`96649a9`). Both Playwright suites run in Chromium, Firefox and WebKit
+   since the same day (F14).
 
 ## 4. Releasing 1.0.0
 

@@ -51,8 +51,9 @@
 //   siteCheck    UI8: the site's Scala suite and link, its starter linked, its JavaFX snippet compiled; then site/test
 // The Playwright suite, with Tier 1 for the DOM and the hydrating backend: browser-testsJS/fastLinkJS, then in
 // npm/browser-tests
-//   node ..\..\node_modules\@playwright\test\cli.js test --project=chromium --project=firefox
-// (Firefox through $env:EMBER_FIREFOX_CHANNEL = 'moz-firefox').
+//   node ..\..\node_modules\@playwright\test\cli.js test
+// in Chromium, Firefox and WebKit (Firefox through $env:EMBER_FIREFOX_CHANNEL = 'moz-firefox'; WebKit is Playwright's
+// own build, `npx playwright install webkit`).
 
 import com.jsuereth.sbtpgp.PgpKeys.gpgCommand
 import org.scalajs.linker.interface.{ESVersion, ModuleKind}

@@ -1,0 +1,10 @@
+F13 and F14 of docs/ui8/report.md, after the owner's decision of 2026-12-07 ("alle mit ja beantwortet"):
+.gitattributes (* text=auto eol=lf, 96649a9), the working tree checked out again with LF; Playwright's WebKit 26.6
+(playwright webkit v2359, Playwright 1.63.0) installed. Linked again after the checkout: browser-testsJS/fastLinkJS,
+siteJS/fastLinkJS.
+
+npm/browser-tests, all projects (chromium, firefox through EMBER_FIREFOX_CHANNEL=moz-firefox, webkit):
+  123 passed (26.0s)      41 per browser; before: 82 in Chromium and Firefox
+
+site, all projects (server, chromium, firefox, webkit):
+  344 passed (1.3m)       before: 273 in server, Chromium and Firefox; WebKit adds 71
