@@ -1,0 +1,1490 @@
+--- anjunar-stack-baseline/build.sbt	2026-12-06 23:31:58.000000000 +0100
++++ anjunar-stack/build.sbt	2026-12-07 20:13:43.158255700 +0100
+@@ -3,6 +3,8 @@
+ version := StackBuild.projectVersion
+ scalaVersion := StackBuild.scalaRelease
+ exportJars := false
++// Scala EE UI's port (UI8): the rule set, from ~/.ivy2/local.
++ThisBuild / scalafixDependencies += "com.anjunar" %% "scala-ee-ui-rules" % "1.0.0-SNAPSHOT"
+ 
+ addCommandAlias("fmt", "scalafmtRepo")
+ addCommandAlias("fmtCheck", "architectureCheck; scalafmtCheckRepo")
+diff -ruN '--exclude=target' '--exclude=node_modules' '--exclude=.bsp' '--exclude=.metals' '--exclude=.bloop' '--exclude=.idea' '--exclude=*.class' anjunar-stack-baseline/project/build.properties anjunar-stack/project/build.properties
+--- anjunar-stack-baseline/project/build.properties	2026-12-06 23:31:58.000000000 +0100
++++ anjunar-stack/project/build.properties	2026-12-07 20:13:43.031453700 +0100
+@@ -1 +1 @@
+-sbt.version = 2.0.12
++sbt.version = 2.1.2
+diff -ruN '--exclude=target' '--exclude=node_modules' '--exclude=.bsp' '--exclude=.metals' '--exclude=.bloop' '--exclude=.idea' '--exclude=*.class' anjunar-stack-baseline/project/plugins.sbt anjunar-stack/project/plugins.sbt
+--- anjunar-stack-baseline/project/plugins.sbt	2026-12-06 23:31:58.000000000 +0100
++++ anjunar-stack/project/plugins.sbt	2026-12-07 20:13:43.074928000 +0100
+@@ -1,2 +1,7 @@
+-addSbtPlugin("org.scala-js" % "sbt-scalajs" % "1.22.0")
++addSbtPlugin("org.scala-js" % "sbt-scalajs" % "1.23.0")
+ addSbtPlugin("org.scalameta" % "sbt-scalafmt" % "2.6.2")
++// Scala EE UI's port (UI8): the rule set that moves scalajs-ui 1.1.x code to Scala EE UI runs through Scalafix.
++addSbtPlugin("ch.epfl.scala" % "sbt-scalafix" % "0.14.9")
++// Scala EE UI's port (UI8): the frontends' models are described for the JSON mapper and the typed forms; read only from
++// ~/.ivy2/local, as Scala EE UI reads it.
++addSbtPlugin("com.anjunar" % "sbt-scala-ee-reflection" % "1.0.1-SNAPSHOT")
+diff -ruN '--exclude=target' '--exclude=node_modules' '--exclude=.bsp' '--exclude=.metals' '--exclude=.bloop' '--exclude=.idea' '--exclude=*.class' anjunar-stack-baseline/build-support/Dependencies.scala anjunar-stack/build-support/Dependencies.scala
+--- anjunar-stack-baseline/build-support/Dependencies.scala	2026-12-06 23:31:58.000000000 +0100
++++ anjunar-stack/build-support/Dependencies.scala	2026-12-07 20:13:43.116061100 +0100
+@@ -10,15 +10,19 @@
+   val jsonMapperVersion = "1.2.0"
+   val jsonMapper = "com.anjunar" %% "json-mapper" % jsonMapperVersion
+ 
+-  val uiVersion = "1.1.7"
+-  val uiCore = "com.anjunar" %% "scalajs-ui-core" % uiVersion
+-  val uiControls = "com.anjunar" %% "scalajs-ui-controls" % uiVersion
+-  val uiRouter = "com.anjunar" %% "scalajs-ui-router" % uiVersion
+-  val uiEditor = "com.anjunar" %% "scalajs-ui-editor" % uiVersion
+-  val uiForms = "com.anjunar" %% "scalajs-ui-forms" % uiVersion
+-  val uiJson = "com.anjunar" %% "scalajs-ui-json" % uiVersion
+-  val uiViewport = "com.anjunar" %% "scalajs-ui-viewport" % uiVersion
+-  val uiWebAuthn = "com.anjunar" %% "scalajs-ui-webauthn" % uiVersion
++  // Scala EE UI's port (UI8): the frontends on Scala EE UI and the family's JSON mapper, from ~/.ivy2/local.
++  val uiVersion = "1.0.0-SNAPSHOT"
++  val uiCore = "com.anjunar" %% "scala-ee-ui-browser" % uiVersion
++  val uiControls = "com.anjunar" %% "scala-ee-ui-browser-controls" % uiVersion
++  val uiRouter = "com.anjunar" %% "scala-ee-ui-browser-router" % uiVersion
++  /** The editor moved to scalajs-ember (Q-U5); its port is 2.0.0-SNAPSHOT, published from Scala EE UI's pilot. */
++  val uiEditor = "com.anjunar" %% "scalajs-ember-control" % "2.0.0-SNAPSHOT"
++  val uiForms = "com.anjunar" %% "scala-ee-ui-browser-forms" % uiVersion
++  /** scalajs-ui-json is replaced by the family's mapper, the same one the server will use. */
++  val uiJson = "com.anjunar" %% "scala-ee-json-mapper" % uiVersion
++  val uiViewport = "com.anjunar" %% "scala-ee-ui-browser-viewport" % uiVersion
++  val uiWebAuthn = "com.anjunar" %% "scala-ee-ui-browser-webauthn" % uiVersion
++  val uiTestkit = "com.anjunar" %% "scala-ee-ui-browser-testkit" % uiVersion % Test
+ 
+   val schemaVersion = "1.2.1"
+   val schemaHibernate = "com.anjunar.hibernateddl" %% "schema-hibernate" % schemaVersion
+--- anjunar-stack-baseline/platform/build.sbt	2026-12-06 23:31:58.000000000 +0100
++++ anjunar-stack/platform/build.sbt	2026-12-07 20:13:43.198304900 +0100
+@@ -1,6 +1,8 @@
+ import Dependencies.*
+ 
+ import org.scalajs.sbtplugin.ScalaJSPlugin
++import com.anjunar.scalaee.reflection.sbt.ScalaEeReflectionPlugin
++import com.anjunar.scalaee.reflection.sbt.ScalaEeReflectionPlugin.autoImport.*
+ 
+ lazy val platformJvm = Project("platform-jvm", file("jvm")).settings(
+   libraryDependencies ++=
+@@ -47,6 +49,7 @@
+   )
+ 
+ lazy val platformFrontend = Project("platform-frontend", file("frontend"))
+-  .enablePlugins(ScalaJSPlugin)
++  .enablePlugins(ScalaJSPlugin, ScalaEeReflectionPlugin)
+   .settings(libraryDependencies ++= Seq(uiJson, uiCore, uiForms, uiViewport, uiRouter))
++  .settings(reflectionScope := ReflectionScope.Annotated)
+   .settings(FrontendSettings.settings)
+--- anjunar-stack-baseline/features/media/build.sbt	2026-12-06 23:31:58.000000000 +0100
++++ anjunar-stack/features/media/build.sbt	2026-12-07 20:13:43.277247600 +0100
+@@ -1,5 +1,7 @@
+ import Dependencies.*
+ import org.scalajs.sbtplugin.ScalaJSPlugin
++import com.anjunar.scalaee.reflection.sbt.ScalaEeReflectionPlugin
++import com.anjunar.scalaee.reflection.sbt.ScalaEeReflectionPlugin.autoImport.*
+ 
+ lazy val mediaDomain = Project("media-domain", file("domain"))
+   .dependsOn(LocalProject("platform-jvm"))
+@@ -10,6 +12,7 @@
+   .settings(libraryDependencies ++= jvmTestDependencies)
+ 
+ lazy val mediaFrontend = Project("media-frontend", file("frontend"))
+-  .enablePlugins(ScalaJSPlugin)
++  .enablePlugins(ScalaJSPlugin, ScalaEeReflectionPlugin)
+   .dependsOn(LocalProject("platform-frontend"))
+   .settings(FrontendSettings.settings)
++  .settings(reflectionScope := ReflectionScope.Annotated)
+diff -ruN '--exclude=target' '--exclude=node_modules' '--exclude=.bsp' '--exclude=.metals' '--exclude=.bloop' '--exclude=.idea' '--exclude=*.class' anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/ApplicationEvent.scala anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/ApplicationEvent.scala
+--- anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/ApplicationEvent.scala	2026-12-06 23:31:58.000000000 +0100
++++ anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/ApplicationEvent.scala	2026-12-07 21:08:44.466486100 +0100
+@@ -1,6 +1,6 @@
+ package com.anjunar.stack.frontend
+ 
+-import ui.core.state.Disposable
++import com.anjunar.scalaee.property.Subscription
+ 
+ /**
+  * Something that happened, with what an observer may want to know about it. `label` names the subject in a few words
+diff -ruN '--exclude=target' '--exclude=node_modules' '--exclude=.bsp' '--exclude=.metals' '--exclude=.bloop' '--exclude=.idea' '--exclude=*.class' anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/ApplicationEventType.scala anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/ApplicationEventType.scala
+--- anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/ApplicationEventType.scala	2026-12-06 23:31:58.000000000 +0100
++++ anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/ApplicationEventType.scala	2026-12-07 21:08:44.553335900 +0100
+@@ -1,6 +1,6 @@
+ package com.anjunar.stack.frontend
+ 
+-import ui.core.state.Disposable
++import com.anjunar.scalaee.property.Subscription
+ 
+ /**
+  * The name of something that happened in an application, e.g. `MUSIC_PLAY`. Any feature or site may make up its own:
+diff -ruN '--exclude=target' '--exclude=node_modules' '--exclude=.bsp' '--exclude=.metals' '--exclude=.bloop' '--exclude=.idea' '--exclude=*.class' anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/ApplicationEvents.scala anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/ApplicationEvents.scala
+--- anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/ApplicationEvents.scala	2026-12-06 23:31:58.000000000 +0100
++++ anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/ApplicationEvents.scala	2026-12-07 21:08:44.534315300 +0100
+@@ -1,6 +1,6 @@
+ package com.anjunar.stack.frontend
+ 
+-import ui.core.state.Disposable
++import com.anjunar.scalaee.property.Subscription
+ 
+ /**
+  * The application's event bus in the browser. Features publish what happened without knowing who listens; the
+@@ -25,9 +25,9 @@
+     metadata: Map[String, String | Double | Boolean] = Map.empty
+   ): Unit = publish(ApplicationEvent(eventType, label, metadata))
+ 
+-  def subscribe(listener: ApplicationEvent => Unit): Disposable = {
++  def subscribe(listener: ApplicationEvent => Unit): Subscription = {
+     listeners :+= listener
+-    Disposable {
++    Subscription.onClose {
+       listeners = listeners.filterNot(_ eq listener)
+     }
+   }
+diff -ruN '--exclude=target' '--exclude=node_modules' '--exclude=.bsp' '--exclude=.metals' '--exclude=.bloop' '--exclude=.idea' '--exclude=*.class' anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/ApplicationModule.scala anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/ApplicationModule.scala
+--- anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/ApplicationModule.scala	2026-12-06 23:31:58.000000000 +0100
++++ anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/ApplicationModule.scala	2026-12-07 21:09:05.606313000 +0100
+@@ -1,12 +1,10 @@
+ package com.anjunar.stack.frontend
+ 
+-import scala.annotation.meta.field
+-import ui.json.JsonProperty
++import com.anjunar.scalaee.json.mapper.annotation.JsonProperty
++import com.anjunar.scalaee.reflection.annotation.reflect
+ 
+ /** Common metadata is sufficient for modules whose data this client does not use. */
+-class ApplicationModule(
+-  @(JsonProperty @field)("@type")
+-  var moduleType: String = "",
+-  @(JsonProperty @field)("$links")
++@reflect class ApplicationModule(
++  @JsonProperty("$links")
+   var links: Seq[RestLink] = Nil
+ )
+diff -ruN '--exclude=target' '--exclude=node_modules' '--exclude=.bsp' '--exclude=.metals' '--exclude=.bloop' '--exclude=.idea' '--exclude=*.class' anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/ApplicationState.scala anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/ApplicationState.scala
+--- anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/ApplicationState.scala	2026-12-06 23:31:58.000000000 +0100
++++ anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/ApplicationState.scala	2026-12-07 21:08:44.616585600 +0100
+@@ -3,7 +3,9 @@
+ import scala.reflect.ClassTag
+ import scala.scalajs.js
+ import scala.util.Try
+-import ui.json.{JsonMapper, JsonSchema}
++import com.anjunar.scalaee.json.mapper.JsonMapper
++import com.anjunar.scalaee.reflection.TypeToken
++import com.anjunar.scalaee.json.js.JsJson
+ 
+ /** Common service-root contract; each client declares its annotated module hierarchy. */
+ trait ApplicationState {
+@@ -22,10 +24,10 @@
+ }
+ 
+ object ApplicationState {
+-  def fromJson[S <: ApplicationState](value: js.Any)(using JsonSchema[S]): Option[S] =
+-    Try(Option(JsonMapper.deserialize[S](value.asInstanceOf[js.Dynamic]))).toOption.flatten
++  def fromJson[S <: ApplicationState](value: js.Any)(using TypeToken[S]): Option[S] =
++    Try(Option(JsonMapper.permitAll.read[S](JsJson.fromJs(value.asInstanceOf[js.Dynamic])))).toOption.flatten
+ 
+-  def parse[S <: ApplicationState](json: String)(using JsonSchema[S]): Option[S] = Try(js.JSON.parse(json))
++  def parse[S <: ApplicationState](json: String)(using TypeToken[S]): Option[S] = Try(js.JSON.parse(json))
+     .toOption
+     .flatMap(fromJson[S])
+ }
+diff -ruN '--exclude=target' '--exclude=node_modules' '--exclude=.bsp' '--exclude=.metals' '--exclude=.bloop' '--exclude=.idea' '--exclude=*.class' anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/AsyncOperation.scala anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/AsyncOperation.scala
+--- anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/AsyncOperation.scala	2026-12-06 23:31:58.000000000 +0100
++++ anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/AsyncOperation.scala	2026-12-07 21:08:44.649121900 +0100
+@@ -3,7 +3,7 @@
+ import scala.concurrent.{ExecutionContext, Future}
+ import scala.util.{Failure, Success}
+ import scala.util.control.NonFatal
+-import ui.core.state.Property
++import com.anjunar.scalaee.property.Property
+ 
+ final class AsyncOperation {
+   private given ExecutionContext = ExecutionContext.global
+diff -ruN '--exclude=target' '--exclude=node_modules' '--exclude=.bsp' '--exclude=.metals' '--exclude=.bloop' '--exclude=.idea' '--exclude=*.class' anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/HttpFieldError.scala anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/HttpFieldError.scala
+--- anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/HttpFieldError.scala	2026-12-06 23:31:58.000000000 +0100
++++ anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/HttpFieldError.scala	2026-12-07 21:09:05.607312700 +0100
+@@ -1,3 +1,5 @@
+ package com.anjunar.stack.frontend
+ 
+-final class HttpFieldError(var message: String = "", var path: Seq[String] = Nil)
++import com.anjunar.scalaee.reflection.annotation.reflect
++
++@reflect final class HttpFieldError(var message: String = "", var path: Seq[String] = Nil)
+diff -ruN '--exclude=target' '--exclude=node_modules' '--exclude=.bsp' '--exclude=.metals' '--exclude=.bloop' '--exclude=.idea' '--exclude=*.class' anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/HttpJson.scala anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/HttpJson.scala
+--- anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/HttpJson.scala	2026-12-06 23:31:58.000000000 +0100
++++ anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/HttpJson.scala	2026-12-07 21:09:05.609589900 +0100
+@@ -4,7 +4,9 @@
+ import scala.scalajs.js
+ import scala.scalajs.js.JSConverters.*
+ import org.scalajs.dom
+-import ui.json.{JsonMapper, JsonSchema}
++import com.anjunar.scalaee.json.mapper.JsonMapper
++import com.anjunar.scalaee.reflection.TypeToken
++import com.anjunar.scalaee.json.js.JsJson
+ 
+ object HttpJson {
+   private given ExecutionContext = ExecutionContext.global
+@@ -13,13 +15,13 @@
+     request(path, "GET", signal = signal, locale = locale)
+ 
+   def getMapped[M](path: String, signal: Option[dom.AbortSignal] = None, locale: Option[String] = None)(using
+-    JsonSchema[M]
+-  ): Future[M] = get(path, signal, locale).map(value => JsonMapper.deserialize[M](value))
++    TypeToken[M]
++  ): Future[M] = get(path, signal, locale).map(value => JsonMapper.permitAll.read[M](JsJson.fromJs(value)))
+ 
+   /** Load a complete catalogue through the same bounded table endpoint used by paginated views. */
+   def getMappedPages[M](
+     path: String
+-  )(rowCount: M => Int, total: M => Int, append: (M, M) => Unit)(using JsonSchema[M]): Future[M] = {
++  )(rowCount: M => Int, total: M => Int, append: (M, M) => Unit)(using TypeToken[M]): Future[M] = {
+     val separator =
+       if (path.contains("?"))
+         "&"
+@@ -41,10 +43,8 @@
+ 
+   /** A response that is a JSON array of one model, e.g. a plain list endpoint. */
+   def getMappedList[M](path: String, signal: Option[dom.AbortSignal] = None, locale: Option[String] = None)(using
+-    schema: JsonSchema[M]
+-  ): Future[Seq[M]] = get(path, signal, locale).map(value =>
+-    JsonMapper(schema).deserializeArray(value.asInstanceOf[js.Array[js.Dynamic]], schema)
+-  )
++    TypeToken[M]
++  ): Future[Seq[M]] = get(path, signal, locale).map(value => JsonMapper.permitAll.read[Seq[M]](JsJson.fromJs(value)))
+ 
+   def requestMapped[M](
+     path: String,
+@@ -52,9 +52,9 @@
+     model: M,
+     expectedVersion: Option[Long] = None,
+     locale: Option[String] = None
+-  )(using JsonSchema[M]): Future[js.Dynamic] = {
+-    val payload = JsonMapper.serialize(model)
+-    // The mapper sends changed properties; an unchanged version is still required for optimistic locking.
++  )(using TypeToken[M]): Future[js.Dynamic] = {
++    val payload = JsJson.toJs(JsonMapper.permitAll.write(model)).asInstanceOf[js.Dynamic]
++    // The mapper writes the whole document, which the server merges; the version is added for optimistic locking.
+     expectedVersion.filter(_ >= 0L).foreach(version => payload.updateDynamic("version")(version.toDouble))
+     omitEmptyIds(payload)
+     request(path, method, payload, locale = locale)
+@@ -182,7 +182,7 @@
+       if (payload == null || js.isUndefined(payload) || js.typeOf(payload) != "object" || js.Array.isArray(payload))
+         new HttpProblem()
+       else {
+-        try JsonMapper.deserialize[HttpProblem](payload)
++        try JsonMapper.permitAll.read[HttpProblem](JsJson.fromJs(payload))
+         catch {
+           case _: Throwable =>
+             new HttpProblem()
+@@ -224,7 +224,7 @@
+         .toSeq
+         .flatMap { entry =>
+           try {
+-            val field = JsonMapper.deserialize[HttpFieldError](entry)
++            val field = JsonMapper.permitAll.read[HttpFieldError](JsJson.fromJs(entry))
+             Option(field.message)
+               .filter(_.nonEmpty)
+               .map { _ =>
+diff -ruN '--exclude=target' '--exclude=node_modules' '--exclude=.bsp' '--exclude=.metals' '--exclude=.bloop' '--exclude=.idea' '--exclude=*.class' anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/HttpProblem.scala anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/HttpProblem.scala
+--- anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/HttpProblem.scala	2026-12-06 23:31:58.000000000 +0100
++++ anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/HttpProblem.scala	2026-12-07 21:09:05.611095300 +0100
+@@ -1,4 +1,6 @@
+ package com.anjunar.stack.frontend
+ 
++import com.anjunar.scalaee.reflection.annotation.reflect
++
+ /** The readable part of an RFC 9457 problem detail, the error contract of every service answer. */
+-final class HttpProblem(var title: String = "", var detail: String = "")
++@reflect final class HttpProblem(var title: String = "", var detail: String = "")
+diff -ruN '--exclude=target' '--exclude=node_modules' '--exclude=.bsp' '--exclude=.metals' '--exclude=.bloop' '--exclude=.idea' '--exclude=*.class' anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/NewsletterInvitation.scala anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/NewsletterInvitation.scala
+--- anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/NewsletterInvitation.scala	2026-12-06 23:31:58.000000000 +0100
++++ anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/NewsletterInvitation.scala	2026-12-07 21:08:44.757095500 +0100
+@@ -1,6 +1,6 @@
+ package com.anjunar.stack.frontend
+ 
+-import ui.core.component.AbstractComponent
++import com.anjunar.scalaee.ui.component.AbstractComponent
+ 
+ import scala.concurrent.Future
+ 
+diff -ruN '--exclude=target' '--exclude=node_modules' '--exclude=.bsp' '--exclude=.metals' '--exclude=.bloop' '--exclude=.idea' '--exclude=*.class' anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/PurchaseAction.scala anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/PurchaseAction.scala
+--- anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/PurchaseAction.scala	2026-12-06 23:31:58.000000000 +0100
++++ anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/PurchaseAction.scala	2026-12-07 21:08:44.770563000 +0100
+@@ -1,6 +1,6 @@
+ package com.anjunar.stack.frontend
+ 
+-import ui.core.component.AbstractComponent
++import com.anjunar.scalaee.ui.component.AbstractComponent
+ 
+ import scala.concurrent.Future
+ 
+diff -ruN '--exclude=target' '--exclude=node_modules' '--exclude=.bsp' '--exclude=.metals' '--exclude=.bloop' '--exclude=.idea' '--exclude=*.class' anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/SearchTable.scala anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/SearchTable.scala
+--- anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/SearchTable.scala	2026-12-06 23:31:58.000000000 +0100
++++ anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/SearchTable.scala	2026-12-07 21:09:05.612104700 +0100
+@@ -1,12 +1,6 @@
+ package com.anjunar.stack.frontend
+ 
+-import ui.json.JsonSchema
++import com.anjunar.scalaee.reflection.annotation.reflect
+ 
+ /** Typed transport for REST tables whose rows are direct projections. */
+-final class SearchTable[M](var rows: Seq[M] = Nil, var size: Int = 0)
+-
+-object SearchTable {
+-  inline given schema[M](using row: JsonSchema[M]): JsonSchema[SearchTable[M]] = JsonSchema[SearchTable[M]](() =>
+-    new SearchTable[M]()
+-  ).withDependencies(row)
+-}
++@reflect final class SearchTable[M](var rows: Seq[M] = Nil, var size: Int = 0)
+diff -ruN '--exclude=target' '--exclude=node_modules' '--exclude=.bsp' '--exclude=.metals' '--exclude=.bloop' '--exclude=.idea' '--exclude=*.class' anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/SiteEvents.scala anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/SiteEvents.scala
+--- anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/SiteEvents.scala	2026-12-06 23:31:58.000000000 +0100
++++ anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/SiteEvents.scala	2026-12-07 21:08:44.788580800 +0100
+@@ -1,19 +1,19 @@
+ package com.anjunar.stack.frontend
+ 
+-import ui.core.state.Disposable
++import com.anjunar.scalaee.property.Subscription
+ 
+ object SiteEvents {
+   private var sessionListeners = Set.empty[() => Unit]
+   private var navigationListeners = Set.empty[() => Unit]
+ 
+-  def onSessionChanged(listener: () => Unit): Disposable = {
++  def onSessionChanged(listener: () => Unit): Subscription = {
+     sessionListeners += listener
+-    () => sessionListeners -= listener
++    Subscription.onClose { sessionListeners -= listener }
+   }
+ 
+-  def onNavigationChanged(listener: () => Unit): Disposable = {
++  def onNavigationChanged(listener: () => Unit): Subscription = {
+     navigationListeners += listener
+-    () => navigationListeners -= listener
++    Subscription.onClose { navigationListeners -= listener }
+   }
+ 
+   def navigationChanged(): Unit = navigationListeners.foreach(_())
+diff -ruN '--exclude=target' '--exclude=node_modules' '--exclude=.bsp' '--exclude=.metals' '--exclude=.bloop' '--exclude=.idea' '--exclude=*.class' anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/elements/ContextMenu.scala anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/elements/ContextMenu.scala
+--- anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/elements/ContextMenu.scala	2026-12-06 23:31:58.000000000 +0100
++++ anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/elements/ContextMenu.scala	2026-12-07 21:09:05.614208200 +0100
+@@ -5,16 +5,17 @@
+ import scala.scalajs.js
+ import scala.scalajs.js.Thenable.Implicits.*
+ import scala.scalajs.js.timers.{SetTimeoutHandle, clearTimeout, setTimeout}
+-import ui.core.component.AbstractComponent
+-import ui.core.dsl.AttributeDsl.{ariaLabel, role, setAttribute}
+-import ui.core.dsl.ClassDsl.{addClass, classes}
+-import ui.core.dsl.EventDsl.{on, onClick}
+-import ui.core.i18n.{I18nRuntime, RuntimeMessage, i18n}
+-import ui.core.layout.Button.{button, buttonType, disabled}
+-import ui.core.layout.Div.div
+-import ui.core.render.{Cursor, UiEvent}
+-import ui.core.state.{Disposable, Property, ReadOnlyProperty}
+-import ui.viewport.{Overlay, Viewport}
++import com.anjunar.scalaee.ui.component.AbstractComponent
++import com.anjunar.scalaee.ui.html.ElementComponent
++import com.anjunar.scalaee.ui.html.AttributeDsl.{ariaLabel, role, setAttribute}
++import com.anjunar.scalaee.ui.html.ClassDsl.{addClass, classes}
++import com.anjunar.scalaee.ui.html.EventDsl.{on, onClick}
++import com.anjunar.scalaee.ui.i18n.{I18nRuntime, RuntimeMessage, i18n}
++import com.anjunar.scalaee.ui.html.Button.{button, buttonType, disabled}
++import com.anjunar.scalaee.ui.html.Div.div
++import com.anjunar.scalaee.ui.browser.UiEvent
++import com.anjunar.scalaee.property.{Subscription, Property, ReadOnlyProperty}
++import com.anjunar.scalaee.ui.viewport.{Overlay, Viewport}
+ 
+ final case class ContextAction(
+   label: RuntimeMessage,
+@@ -34,7 +35,7 @@
+ object ContextMenu {
+ 
+   /** The actions of the element being rendered, gathered when its context menu opens. */
+-  def contextActions(actions: ReadOnlyProperty[Seq[ContextAction]])(using owner: AbstractComponent): Unit = {
++  def contextActions(actions: ReadOnlyProperty[Seq[ContextAction]])(using owner: ElementComponent): Unit = {
+     owner.onHandler("contextmenu")(event => gather(event, owner, actions))
+     owner.onHandler("pointerdown")(event => LongPress.start(event))
+   }
+@@ -175,8 +176,7 @@
+           new Viewport.OverlayConf(
+             anchor = Some(anchor),
+             body =
+-              (_: Overlay) ?=>
+-                (_: Cursor) ?=> {
++              (_: Overlay) ?=> {
+                   val popup = summon[Overlay]
+                   addClass("context-menu")
+                   setAttribute("id", id)
+@@ -211,8 +211,8 @@
+                   val blur: js.Function1[dom.Event, Unit] = _ => close(returnFocus = false)
+                   dom.document.addEventListener("pointerdown", outside, true)
+                   dom.window.addEventListener("blur", blur)
+-                  popup.addDisposable(
+-                    Disposable {
++                  popup.own(
++                    Subscription.onClose {
+                       dom.document.removeEventListener("pointerdown", outside, true)
+                       dom.window.removeEventListener("blur", blur)
+                     }
+diff -ruN '--exclude=target' '--exclude=node_modules' '--exclude=.bsp' '--exclude=.metals' '--exclude=.bloop' '--exclude=.idea' '--exclude=*.class' anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/elements/EditPages.scala anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/elements/EditPages.scala
+--- anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/elements/EditPages.scala	2026-12-06 23:31:58.000000000 +0100
++++ anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/elements/EditPages.scala	2026-12-07 21:09:05.688762600 +0100
+@@ -1,23 +1,23 @@
+ package com.anjunar.stack.frontend.elements
+ 
+ import org.scalajs.dom
+-import ui.core.component.AbstractComponent
+-import ui.core.document.{DocumentHead, HeadEntry}
+-import ui.core.dsl.ClassDsl.classes
+-import ui.core.dsl.EventDsl.onClick
+-import ui.core.i18n.{I18nRuntime, RuntimeMessage, i18n}
+-import ui.core.layout.Button.{button, buttonType}
+-import ui.core.layout.Div.div
+-import ui.core.layout.Heading.heading
+-import ui.core.layout.Section.section
+-import ui.core.layout.TextComponent.text
+-import ui.core.render.Cursor
+-import ui.core.state.Disposable
+-import ui.router.{Route, RouteContext, Router}
++import com.anjunar.scalaee.ui.component.AbstractComponent
++import com.anjunar.scalaee.ui.html.{DocumentHead, ElementComponent, HeadEntry}
++import com.anjunar.scalaee.ui.html.ClassDsl.classes
++import com.anjunar.scalaee.ui.html.EventDsl.onClick
++import com.anjunar.scalaee.ui.i18n.{I18nRuntime, RuntimeMessage, i18n}
++import com.anjunar.scalaee.ui.html.Button.{button, buttonType}
++import com.anjunar.scalaee.ui.html.Div.div
++import com.anjunar.scalaee.ui.html.Heading.heading
++import com.anjunar.scalaee.ui.html.Section.section
++import com.anjunar.scalaee.ui.html.TextComponent.text
++import com.anjunar.scalaee.property.Subscription
++import com.anjunar.scalaee.ui.router.{Route, RouteContext, Router}
+ 
+ import scala.concurrent.{ExecutionContext, Future}
+ import scala.scalajs.js
+ import scala.scalajs.js.timers.setTimeout
++import com.anjunar.scalaee.ui.browser.Rendering
+ 
+ /**
+  * Administration forms without a place on a page have an address of their own, e.g. /mail/templates/new; what a page
+@@ -64,7 +64,7 @@
+    */
+   def route[A](path: String, fallback: String)(load: RouteContext => Future[A])(
+     title: A => RuntimeMessage
+-  )(form: (A, EditPage) => AbstractComponent ?=> Cursor ?=> Unit)(using ExecutionContext): Route =
++  )(form: (A, EditPage) => AbstractComponent ?=> Unit)(using ExecutionContext): Route =
+     Route.view(path) { context =>
+       load(context).map { value =>
+         Route.component {
+@@ -77,8 +77,8 @@
+             )
+           section {
+             classes = "edit-page"
+-            if (summon[Cursor].isBrowser)
+-              belowHeader(summon[AbstractComponent])
++            if (Rendering.isBrowser)
++              belowHeader(summon[ElementComponent])
+             div {
+               classes = "edit-page__head"
+               button(i18n"Back") {
+@@ -104,7 +104,7 @@
+    * Tells the page's styles where a header that stays on screen ends (`--edit-page-top`), so that what sticks to the
+    * top of the page, such as the navigation of a form's sections, stays below it.
+    */
+-  private def belowHeader(page: AbstractComponent): Unit = dom
++  private def belowHeader(page: ElementComponent): Unit = dom
+     .window
+     .requestAnimationFrame(_ => page.setStyle("--edit-page-top", s"${EditWindows.headerBottom() + 16}px"))
+ 
+@@ -185,12 +185,12 @@
+ 
+   /** Puts the page back where the visitor left it, once it has loaded again. */
+   private def restoreAfterLoad(router: Router, scroll: Scroll): Unit = {
+-    var stop: Disposable = Disposable.empty
++    var stop: Subscription = Subscription.empty
+     stop = router
+       .loading
+-      .observeWithoutInitial { loading =>
++      .onChange { (_, loading) =>
+         if (!loading) {
+-          stop.dispose()
++          stop.close()
+           dom
+             .window
+             .requestAnimationFrame { _ =>
+@@ -203,7 +203,7 @@
+             }
+         }
+       }
+-    setTimeout(5000)(stop.dispose())
++    setTimeout(5000)(stop.close())
+   }
+ 
+   /** Only addresses of this site: a path, not another host. */
+diff -ruN '--exclude=target' '--exclude=node_modules' '--exclude=.bsp' '--exclude=.metals' '--exclude=.bloop' '--exclude=.idea' '--exclude=*.class' anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/elements/EditWindows.scala anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/elements/EditWindows.scala
+--- anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/elements/EditWindows.scala	2026-12-06 23:31:58.000000000 +0100
++++ anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/elements/EditWindows.scala	2026-12-07 21:08:44.932114000 +0100
+@@ -2,10 +2,10 @@
+ 
+ import com.anjunar.stack.frontend.AsyncOperation
+ import org.scalajs.dom
+-import ui.core.component.AbstractComponent
+-import ui.core.di.Context
+-import ui.core.i18n.{I18nRuntime, RuntimeMessage}
+-import ui.viewport.Viewport
++import com.anjunar.scalaee.ui.component.AbstractComponent
++import com.anjunar.scalaee.ui.context.Context
++import com.anjunar.scalaee.ui.i18n.{I18nRuntime, RuntimeMessage}
++import com.anjunar.scalaee.ui.viewport.Viewport
+ 
+ import scala.concurrent.ExecutionContext.Implicits.global
+ import scala.concurrent.Future
+diff -ruN '--exclude=target' '--exclude=node_modules' '--exclude=.bsp' '--exclude=.metals' '--exclude=.bloop' '--exclude=.idea' '--exclude=*.class' anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/elements/FormDisclosure.scala anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/elements/FormDisclosure.scala
+--- anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/elements/FormDisclosure.scala	2026-12-06 23:31:58.000000000 +0100
++++ anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/elements/FormDisclosure.scala	2026-12-07 21:08:44.951147300 +0100
+@@ -1,28 +1,29 @@
+ package com.anjunar.stack.frontend.elements
+ 
+-import ui.core.component.AbstractComponent
+-import ui.core.dsl.ClassDsl.classes
+-import ui.core.dsl.DslLayer.{child, render}
+-import ui.core.layout.Div.div
+-import ui.core.layout.TextComponent.text
+-import ui.core.render.Cursor
+-import ui.core.state.ReadOnlyProperty
++import com.anjunar.scalaee.ui.component.AbstractComponent
++import com.anjunar.scalaee.ui.html.ClassDsl.classes
++import com.anjunar.scalaee.ui.dsl.DslLayer.{child, render}
++import com.anjunar.scalaee.ui.html.Div.div
++import com.anjunar.scalaee.ui.html.TextComponent.text
++import com.anjunar.scalaee.property.ReadOnlyProperty
++import com.anjunar.scalaee.ui.browser.Rendering
++import com.anjunar.scalaee.ui.html.ElementComponent
+ 
+ /** A native, keyboard-accessible row whose mounted fields retain edits while it is closed. */
+ final class FormDisclosure(
+   title: ReadOnlyProperty[String],
+   initiallyOpen: Boolean,
+-  body: AbstractComponent ?=> Cursor ?=> Unit
+-) extends AbstractComponent {
++  body: AbstractComponent ?=> Unit
++) extends ElementComponent {
+   val tagName = "details"
+ 
+-  override def compose(cursor: Cursor): Unit =
+-    render(this, cursor) {
++  override def compose(): Unit =
++    render(this) {
+       classes = "form-disclosure"
+       if (initiallyOpen)
+         setAttribute("open", "")
+       child(
+-        new AbstractComponent {
++        new ElementComponent {
+           val tagName = "summary"
+         }
+       ) {
+@@ -35,13 +36,13 @@
+       }
+     }
+ 
+-  override def afterCompose(cursor: Cursor): Unit =
+-    if (cursor.isBrowser)
++  override def afterCompose(): Unit =
++    if (Rendering.isBrowser(using this))
+       FormErrorReveal.install(this, None)
+ }
+ 
+ object FormDisclosure {
+   def disclosure(title: ReadOnlyProperty[String], initiallyOpen: Boolean = false)(
+-    body: AbstractComponent ?=> Cursor ?=> Unit
+-  )(using AbstractComponent, Cursor): Unit = child(new FormDisclosure(title, initiallyOpen, body)) {}
++    body: AbstractComponent ?=> Unit
++  )(using AbstractComponent): Unit = child(new FormDisclosure(title, initiallyOpen, body)) {}
+ }
+diff -ruN '--exclude=target' '--exclude=node_modules' '--exclude=.bsp' '--exclude=.metals' '--exclude=.bloop' '--exclude=.idea' '--exclude=*.class' anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/elements/FormErrorReveal.scala anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/elements/FormErrorReveal.scala
+--- anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/elements/FormErrorReveal.scala	2026-12-06 23:31:58.000000000 +0100
++++ anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/elements/FormErrorReveal.scala	2026-12-07 21:09:05.618208200 +0100
+@@ -1,16 +1,17 @@
+ package com.anjunar.stack.frontend.elements
+ 
+ import org.scalajs.dom
+-import ui.core.component.AbstractComponent
++import com.anjunar.scalaee.ui.html.ElementComponent
+ import scala.scalajs.js
+ import scala.scalajs.js.timers.{clearTimeout, setTimeout}
++import com.anjunar.scalaee.property.Subscription
+ 
+ /** Reveal validation messages in hidden areas and folded rows; never rebuild or move form controls. */
+ private[elements] object FormErrorReveal {
+   private val errors =
+     ".ui-input-container__label.invalid, [aria-invalid='true'], .ui-input-container__errors, [class$='-field__error']"
+ 
+-  def install(component: AbstractComponent, sections: Option[FormSections]): Unit = {
++  def install(component: ElementComponent, sections: Option[FormSections]): Unit = {
+     val setup =
+       setTimeout(0) {
+         if (!component.isDisposed)
+@@ -70,7 +71,7 @@
+                   attributeFilter = js.Array("class", "aria-invalid")
+                 }
+               )
+-              component.addDisposable(() => observer.disconnect())
++              component.own(Subscription.onClose { observer.disconnect() })
+               // A second save must also reveal errors that were already present before changing areas.
+               val host = Option(own.closest(".edit-window, .structured-section-window")).getOrElse(root)
+               val clicked: js.Function1[dom.Event, Unit] =
+@@ -90,9 +91,9 @@
+                       ()
+                   }
+               host.addEventListener("click", clicked)
+-              component.addDisposable(() => host.removeEventListener("click", clicked))
++              component.own(Subscription.onClose { host.removeEventListener("click", clicked) })
+             }
+       }
+-    component.addDisposable(() => clearTimeout(setup))
++    component.own(Subscription.onClose { clearTimeout(setup) })
+   }
+ }
+diff -ruN '--exclude=target' '--exclude=node_modules' '--exclude=.bsp' '--exclude=.metals' '--exclude=.bloop' '--exclude=.idea' '--exclude=*.class' anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/elements/FormSections.scala anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/elements/FormSections.scala
+--- anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/elements/FormSections.scala	2026-12-06 23:31:58.000000000 +0100
++++ anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/elements/FormSections.scala	2026-12-07 21:09:05.619224500 +0100
+@@ -1,25 +1,26 @@
+ package com.anjunar.stack.frontend.elements
+ 
+ import org.scalajs.dom
+-import ui.core.component.AbstractComponent
+-import ui.core.dsl.AttributeDsl.*
+-import ui.core.dsl.ClassDsl.classes
+-import ui.core.dsl.DslLayer.{child, render}
+-import ui.core.dsl.EventDsl.onClick
+-import ui.core.i18n.{RuntimeMessage, i18n}
+-import ui.core.layout.Button.{button, buttonType}
+-import ui.core.render.Cursor
+-import ui.core.state.Property
++import com.anjunar.scalaee.ui.component.AbstractComponent
++import com.anjunar.scalaee.ui.html.AttributeDsl.*
++import com.anjunar.scalaee.ui.html.ClassDsl.classes
++import com.anjunar.scalaee.ui.dsl.DslLayer.{child, render}
++import com.anjunar.scalaee.ui.html.EventDsl.onClick
++import com.anjunar.scalaee.ui.i18n.{RuntimeMessage, i18n}
++import com.anjunar.scalaee.ui.html.Button.{button, buttonType}
++import com.anjunar.scalaee.property.Property
++import com.anjunar.scalaee.ui.browser.Rendering
++import com.anjunar.scalaee.ui.html.ElementComponent
+ 
+ /** Filters an editor into named areas without unmounting its fields or losing form bindings. */
+ final class FormSections(val areas: Seq[(String, RuntimeMessage)]) {
+   val selected: Property[String] = Property(areas.head._1)
+ 
+   /** Attach an area to an existing group in the form tree. Several groups may belong to the same area. */
+-  def bind(key: String)(using component: AbstractComponent): Unit = {
++  def bind(key: String)(using component: ElementComponent): Unit = {
+     component.addClass("form-section")
+     component.setAttribute("data-form-section", key)
+-    component.addDisposable(
++    component.own(
+       selected.observe { current =>
+         if (current == key)
+           component.removeAttribute("hidden")
+@@ -31,13 +32,13 @@
+ }
+ 
+ object FormSections {
+-  def navigation(sections: FormSections)(using AbstractComponent, Cursor): Unit = child(new Navigation(sections)) {}
++  def navigation(sections: FormSections)(using AbstractComponent): Unit = child(new Navigation(sections)) {}
+ 
+-  private final class Navigation(sections: FormSections) extends AbstractComponent {
++  private final class Navigation(sections: FormSections) extends ElementComponent {
+     val tagName = "nav"
+ 
+-    override def compose(cursor: Cursor): Unit =
+-      render(this, cursor) {
++    override def compose(): Unit =
++      render(this) {
+         classes = "form-sections"
+         ariaLabel = i18n"Form sections"
+         sections
+@@ -48,7 +49,7 @@
+               ariaPressed = sections.selected.map(_ == key)
+               onClick { _ =>
+                 sections.selected.set(key)
+-                if (cursor.isBrowser)
++                if (Rendering.isBrowser(using this))
+                   property[dom.Element]("parentElement").foreach { parent =>
+                     Option(parent.closest(".ui-window__container"))
+                       .orElse(Option(parent.closest("form")))
+@@ -64,8 +65,8 @@
+           }
+       }
+ 
+-    override def afterCompose(cursor: Cursor): Unit =
+-      if (cursor.isBrowser)
++    override def afterCompose(): Unit =
++      if (Rendering.isBrowser(using this))
+         FormErrorReveal.install(this, Some(sections))
+   }
+ }
+diff -ruN '--exclude=target' '--exclude=node_modules' '--exclude=.bsp' '--exclude=.metals' '--exclude=.bloop' '--exclude=.idea' '--exclude=*.class' anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/elements/LinkedText.scala anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/elements/LinkedText.scala
+--- anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/elements/LinkedText.scala	2026-12-06 23:31:58.000000000 +0100
++++ anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/elements/LinkedText.scala	2026-12-07 21:08:44.995202900 +0100
+@@ -1,10 +1,10 @@
+ package com.anjunar.stack.frontend.elements
+ 
+-import ui.core.component.AbstractComponent
+-import ui.core.dsl.DslLayer.render
+-import ui.core.layout.Anchor.{anchor, href, rel, target}
+-import ui.core.layout.TextComponent.text
+-import ui.core.render.Cursor
++import com.anjunar.scalaee.ui.component.AbstractComponent
++import com.anjunar.scalaee.ui.dsl.DslLayer.render
++import com.anjunar.scalaee.ui.html.Anchor.{anchor, href, rel, target}
++import com.anjunar.scalaee.ui.html.TextComponent.text
++import com.anjunar.scalaee.ui.html.ElementComponent
+ 
+ /**
+  * A short text an editor wrote with links in it, such as a consent beside its checkbox:
+@@ -12,11 +12,11 @@
+  * address and opens in a new tab, so that a form beside it keeps what was entered; anything else stays text as written.
+  * No other Markdown.
+  */
+-final class LinkedText(value: String) extends AbstractComponent {
++final class LinkedText(value: String) extends ElementComponent {
+   val tagName = "span"
+ 
+-  override def compose(cursor: Cursor): Unit =
+-    render(this, cursor) {
++  override def compose(): Unit =
++    render(this) {
+       LinkedText
+         .parts(value)
+         .foreach {
+diff -ruN '--exclude=target' '--exclude=node_modules' '--exclude=.bsp' '--exclude=.metals' '--exclude=.bloop' '--exclude=.idea' '--exclude=*.class' anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/elements/SaveButton.scala anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/elements/SaveButton.scala
+--- anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/elements/SaveButton.scala	2026-12-06 23:31:58.000000000 +0100
++++ anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/elements/SaveButton.scala	2026-12-07 21:08:45.012213200 +0100
+@@ -1,19 +1,19 @@
+ package com.anjunar.stack.frontend.elements
+ 
+-import ui.core.i18n.i18n
+-import ui.core.dsl.DslLayer.{child, render}
+-import ui.core.layout.Button
+-import ui.core.dsl.ClassDsl.classes
+-import ui.core.dsl.EventDsl.onClick
+-import ui.core.i18n.I18nRuntime
+-import ui.core.layout.Button.{button, buttonType, disabled}
+-import ui.core.layout.Div.div
+-import ui.core.layout.Paragraph.paragraph
+-import ui.core.layout.TextComponent.text
+-import ui.core.render.Cursor
+-import ui.core.state.{Property, ReadOnlyProperty}
++import com.anjunar.scalaee.ui.i18n.i18n
++import com.anjunar.scalaee.ui.dsl.DslLayer.{child, render}
++import com.anjunar.scalaee.ui.html.Button
++import com.anjunar.scalaee.ui.html.ClassDsl.classes
++import com.anjunar.scalaee.ui.html.EventDsl.onClick
++import com.anjunar.scalaee.ui.i18n.I18nRuntime
++import com.anjunar.scalaee.ui.html.Button.{button, buttonType, disabled}
++import com.anjunar.scalaee.ui.html.Div.div
++import com.anjunar.scalaee.ui.html.Paragraph.paragraph
++import com.anjunar.scalaee.ui.html.TextComponent.text
++import com.anjunar.scalaee.property.{Property, ReadOnlyProperty}
+ import scala.concurrent.Future
+-import ui.core.component.AbstractComponent
++import com.anjunar.scalaee.ui.component.AbstractComponent
++import com.anjunar.scalaee.ui.html.ElementComponent
+ 
+ /** A button for consequential actions. The callback only runs after confirmation in a separate window. */
+ object SaveButton {
+@@ -43,7 +43,7 @@
+     question: ReadOnlyProperty[String],
+     classNames: Seq[String] = Seq.empty,
+     busy: ReadOnlyProperty[Boolean] = Property(false)
+-  )(confirmed: => Unit)(using owner: AbstractComponent, cursor: Cursor): Unit =
++  )(confirmed: => Unit)(using owner: AbstractComponent): Unit =
+     child(new ConfirmActionButton(label, question, classNames, busy, () => confirmed, owner)) {}
+ 
+   /** Owns the pending confirmation so repeated clicks cannot open multiple windows. */
+@@ -57,8 +57,8 @@
+   ) extends Button {
+     private var open = false
+ 
+-    override def compose(cursor: Cursor): Unit =
+-      render(this, cursor) {
++    override def compose(): Unit =
++      render(this) {
+         classes = classNames
+         buttonType("button")
+         disabled = busy
+@@ -78,12 +78,12 @@
+     busy: ReadOnlyProperty[Boolean],
+     confirmed: () => Unit,
+     close: () => Unit
+-  ) extends AbstractComponent {
++  ) extends ElementComponent {
+     val tagName = "div"
+     private var used = false
+ 
+-    override def compose(cursor: Cursor): Unit =
+-      render(this, cursor) {
++    override def compose(): Unit =
++      render(this) {
+         classes = Seq("edit-window", "edit-window--confirmation")
+         div {
+           classes = "edit-window__body"
+diff -ruN '--exclude=target' '--exclude=node_modules' '--exclude=.bsp' '--exclude=.metals' '--exclude=.bloop' '--exclude=.idea' '--exclude=*.class' anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/elements/SiteFields.scala anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/elements/SiteFields.scala
+--- anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/elements/SiteFields.scala	2026-12-06 23:31:58.000000000 +0100
++++ anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/elements/SiteFields.scala	2026-12-07 21:08:45.022219700 +0100
+@@ -1,18 +1,17 @@
+ package com.anjunar.stack.frontend.elements
+ 
+-import ui.forms.Input.{inputType, inputType_=}
+-import ui.core.layout.Label.{label as labelElement}
+-import ui.core.layout.Span.span
+-import ui.core.component.AbstractComponent
+-import ui.core.dsl.ClassDsl.classes
+-import ui.core.dsl.DslLayer.child
+-import ui.core.layout.Div.div
+-import ui.core.layout.Span
+-import ui.core.layout.TextComponent.text
+-import ui.core.render.Cursor
+-import ui.core.state.{Property, ReadOnlyProperty}
+-import ui.forms.{CheckboxInput, Input, SelectInput, SelectOption, TextAreaInput}
+-import ui.core.dsl.AttributeDsl.*
++import com.anjunar.scalaee.ui.forms.Input.{inputType, inputType_=}
++import com.anjunar.scalaee.ui.html.Label.{label as labelElement}
++import com.anjunar.scalaee.ui.html.Span.span
++import com.anjunar.scalaee.ui.component.AbstractComponent
++import com.anjunar.scalaee.ui.html.ClassDsl.classes
++import com.anjunar.scalaee.ui.dsl.DslLayer.child
++import com.anjunar.scalaee.ui.html.Div.div
++import com.anjunar.scalaee.ui.html.Span
++import com.anjunar.scalaee.ui.html.TextComponent.text
++import com.anjunar.scalaee.property.{Property, ReadOnlyProperty}
++import com.anjunar.scalaee.ui.forms.{CheckboxInput, Input, SelectInput, SelectOption, TextAreaInput}
++import com.anjunar.scalaee.ui.html.AttributeDsl.*
+ import com.anjunar.stack.frontend.HttpStatusException
+ 
+ /** Maps transport errors to form fields; markup belongs to the form component. */
+diff -ruN '--exclude=target' '--exclude=node_modules' '--exclude=.bsp' '--exclude=.metals' '--exclude=.bloop' '--exclude=.idea' '--exclude=*.class' anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/elements/SiteTexts.scala anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/elements/SiteTexts.scala
+--- anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/elements/SiteTexts.scala	2026-12-06 23:31:58.000000000 +0100
++++ anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/elements/SiteTexts.scala	2026-12-07 21:08:45.025736400 +0100
+@@ -1,8 +1,8 @@
+ package com.anjunar.stack.frontend.elements
+ 
+-import ui.core.component.AbstractComponent
+-import ui.core.i18n.{I18n, I18nRuntime, MessageKey}
+-import ui.core.state.{Property, ReadOnlyProperty}
++import com.anjunar.scalaee.ui.component.AbstractComponent
++import com.anjunar.scalaee.ui.i18n.{I18n, I18nRuntime, MessageKey}
++import com.anjunar.scalaee.property.{Property, ReadOnlyProperty}
+ 
+ /**
+  * Texts that reach the UI as plain strings, such as labels handed to a component or messages from the server. The key
+diff -ruN '--exclude=target' '--exclude=node_modules' '--exclude=.bsp' '--exclude=.metals' '--exclude=.bloop' '--exclude=.idea' '--exclude=*.class' anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/forms/FormFieldEditor.scala anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/forms/FormFieldEditor.scala
+--- anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/forms/FormFieldEditor.scala	2026-12-06 23:31:58.000000000 +0100
++++ anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/forms/FormFieldEditor.scala	2026-12-07 21:08:45.034249800 +0100
+@@ -1,14 +1,13 @@
+ package com.anjunar.stack.frontend.forms
+ 
+-import ui.core.component.AbstractComponent
+-import ui.core.i18n.{I18nRuntime, i18n}
+-import ui.core.render.Cursor
+-import ui.forms.CheckboxInput.checkboxInput
+-import ui.forms.Input.input
+-import ui.forms.InputContainer.inputContainer
+-import ui.forms.SelectInput.selectInput
+-import ui.forms.SelectOption
+-import ui.forms.TextAreaInput.textAreaInput
++import com.anjunar.scalaee.ui.component.AbstractComponent
++import com.anjunar.scalaee.ui.i18n.{I18nRuntime, i18n}
++import com.anjunar.scalaee.ui.forms.CheckboxInput.checkboxInput
++import com.anjunar.scalaee.ui.forms.Input.input
++import com.anjunar.scalaee.ui.forms.InputContainer.inputContainer
++import com.anjunar.scalaee.ui.forms.SelectInput.selectInput
++import com.anjunar.scalaee.ui.forms.SelectOption
++import com.anjunar.scalaee.ui.forms.TextAreaInput.textAreaInput
+ 
+ /**
+  * The inputs of one question inside the sub-form of a `FormFieldModel`: its words, key, kind, choices, whether it is
+@@ -16,7 +15,7 @@
+  */
+ object FormFieldEditor {
+ 
+-  def inputs(headings: Boolean = false)(using component: AbstractComponent, cursor: Cursor): Unit = {
++  def inputs(headings: Boolean = false)(using component: AbstractComponent): Unit = {
+     val runtime = I18nRuntime.require
+     inputContainer(i18n"Question") {
+       input("label") {}
+diff -ruN '--exclude=target' '--exclude=node_modules' '--exclude=.bsp' '--exclude=.metals' '--exclude=.bloop' '--exclude=.idea' '--exclude=*.class' anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/forms/FormFieldInputs.scala anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/forms/FormFieldInputs.scala
+--- anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/forms/FormFieldInputs.scala	2026-12-06 23:31:58.000000000 +0100
++++ anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/forms/FormFieldInputs.scala	2026-12-07 21:09:05.621218000 +0100
+@@ -1,26 +1,26 @@
+ package com.anjunar.stack.frontend.forms
+ 
+ import org.scalajs.dom
+-import ui.core.component.AbstractComponent
+-import ui.core.dsl.ClassDsl.classes
+-import ui.core.i18n.{I18nRuntime, i18n}
+-import ui.core.layout.Condition.when
+-import ui.core.layout.Div.div
+-import ui.core.layout.Fieldset
+-import ui.core.layout.Fieldset.fieldset
+-import ui.core.layout.Heading.heading
+-import ui.core.layout.Label.label as labelElement
+-import ui.core.layout.Legend.legend
+-import ui.core.layout.Span.span
+-import ui.core.layout.TextComponent.text
+-import ui.core.render.Cursor
+-import ui.core.state.{Property, ReadOnlyProperty}
+-import ui.forms.CheckboxInput.checkboxInput
+-import ui.forms.Input
+-import ui.forms.Input.{inputType, inputType_=}
+-import ui.forms.SelectInput.selectInput
+-import ui.forms.SelectOption
+-import ui.forms.TextAreaInput.textAreaInput
++import com.anjunar.scalaee.ui.component.AbstractComponent
++import com.anjunar.scalaee.ui.html.ClassDsl.classes
++import com.anjunar.scalaee.ui.i18n.{I18nRuntime, i18n}
++import com.anjunar.scalaee.ui.statement.when
++import com.anjunar.scalaee.ui.html.Div.div
++import com.anjunar.scalaee.ui.html.ElementComponent
++import com.anjunar.scalaee.ui.html.Fieldset
++import com.anjunar.scalaee.ui.html.Fieldset.fieldset
++import com.anjunar.scalaee.ui.html.Heading.heading
++import com.anjunar.scalaee.ui.html.Label.{label as labelElement}
++import com.anjunar.scalaee.ui.html.Legend.legend
++import com.anjunar.scalaee.ui.html.Span.span
++import com.anjunar.scalaee.ui.html.TextComponent.text
++import com.anjunar.scalaee.property.{Property, ReadOnlyProperty}
++import com.anjunar.scalaee.ui.forms.CheckboxInput.checkboxInput
++import com.anjunar.scalaee.ui.forms.Input
++import com.anjunar.scalaee.ui.forms.Input.{inputType, inputType_=}
++import com.anjunar.scalaee.ui.forms.SelectInput.selectInput
++import com.anjunar.scalaee.ui.forms.SelectOption
++import com.anjunar.scalaee.ui.forms.TextAreaInput.textAreaInput
+ 
+ import scala.scalajs.js
+ import scala.scalajs.js.timers.setTimeout
+@@ -69,7 +69,7 @@
+    * missing answer beside a question far above the button, where a visitor who just pressed it would see nothing happen.
+    * Call it once the errors are set; the messages are looked up by the classes `__error` and `__problem`.
+    */
+-  def showFirstError(prefix: String)(using component: AbstractComponent): Unit =
++  def showFirstError(prefix: String)(using component: ElementComponent): Unit =
+     setTimeout(0) {
+       if (!component.isDisposed)
+         component
+@@ -98,7 +98,7 @@
+     answers: Map[String, Property[String]],
+     prefix: String,
+     errorOf: String => ReadOnlyProperty[String]
+-  )(using component: AbstractComponent, cursor: Cursor): Unit = {
++  )(using component: AbstractComponent): Unit = {
+     val runtime = I18nRuntime.require
+     fields.foreach { field =>
+       if (!field.answered)
+@@ -137,8 +137,8 @@
+               div {
+                 classes = s"${prefix}__options"
+                 picks.foreach { (choice, picked) =>
+-                  group.addDisposable(
+-                    picked.observeWithoutInitial(_ => answer.set(picks.filter(_._2.get).map(_._1).mkString("\n")))
++                  group.own(
++                    picked.onChange((_, _) => answer.set(picks.filter(_._2.get).map(_._1).mkString("\n")))
+                   )
+                   labelElement {
+                     classes = s"${prefix}__option"
+diff -ruN '--exclude=target' '--exclude=node_modules' '--exclude=.bsp' '--exclude=.metals' '--exclude=.bloop' '--exclude=.idea' '--exclude=*.class' anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/forms/FormFieldModel.scala anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/forms/FormFieldModel.scala
+--- anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/forms/FormFieldModel.scala	2026-12-06 23:31:58.000000000 +0100
++++ anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/forms/FormFieldModel.scala	2026-12-07 21:08:45.063611100 +0100
+@@ -1,6 +1,6 @@
+ package com.anjunar.stack.frontend.forms
+ 
+-import ui.core.state.Property
++import com.anjunar.scalaee.property.Property
+ 
+ /**
+  * One question an editor defines for a form of the site, as the server's `FormField` describes it: a stable key, the
+diff -ruN '--exclude=target' '--exclude=node_modules' '--exclude=.bsp' '--exclude=.metals' '--exclude=.bloop' '--exclude=.idea' '--exclude=*.class' anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/forms/FormFieldsI18n.scala anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/forms/FormFieldsI18n.scala
+--- anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/forms/FormFieldsI18n.scala	2026-12-06 23:31:58.000000000 +0100
++++ anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/forms/FormFieldsI18n.scala	2026-12-07 21:08:45.068615900 +0100
+@@ -1,6 +1,6 @@
+ package com.anjunar.stack.frontend.forms
+ 
+-import ui.core.i18n.{CatalogEntry, I18n, I18nLocale, RuntimeMessage, i18n}
++import com.anjunar.scalaee.ui.i18n.{CatalogEntry, I18n, I18nLocale, RuntimeMessage, i18n}
+ 
+ /**
+  * German texts of forms: contact, questions, their answers, the consents a buyer or participant gives, the server's
+diff -ruN '--exclude=target' '--exclude=node_modules' '--exclude=.bsp' '--exclude=.metals' '--exclude=.bloop' '--exclude=.idea' '--exclude=*.class' anjunar-stack-baseline/platform/frontend/src/test/scala/com/anjunar/stack/frontend/AnnotatedApplicationState.scala anjunar-stack/platform/frontend/src/test/scala/com/anjunar/stack/frontend/AnnotatedApplicationState.scala
+--- anjunar-stack-baseline/platform/frontend/src/test/scala/com/anjunar/stack/frontend/AnnotatedApplicationState.scala	2026-12-06 23:31:58.000000000 +0100
++++ anjunar-stack/platform/frontend/src/test/scala/com/anjunar/stack/frontend/AnnotatedApplicationState.scala	2026-12-07 21:09:05.622722000 +0100
+@@ -1,13 +1,13 @@
+ package com.anjunar.stack.frontend
+ 
+-import ui.json.{JsonSubType, JsonSubTypes, JsonType}
++import com.anjunar.scalaee.json.mapper.annotation.JsonTypeName
++import com.anjunar.scalaee.reflection.annotation.reflect
+ 
+-final class AnnotatedApplicationState(var modules: Seq[AnnotatedApplicationState.Module] = Nil) extends ApplicationState
++@reflect final class AnnotatedApplicationState(var modules: Seq[AnnotatedApplicationState.Module] = Nil) extends ApplicationState
+ 
+ object AnnotatedApplicationState {
+-  @JsonSubTypes(new JsonSubType(classOf[KnownModule]))
+-  class Module extends ApplicationModule
++  @reflect class Module extends ApplicationModule
+ 
+-  @JsonType("known")
+-  final class KnownModule extends Module with KnownApplication
++  @JsonTypeName("known")
++  @reflect final class KnownModule extends Module with KnownApplication
+ }
+diff -ruN '--exclude=target' '--exclude=node_modules' '--exclude=.bsp' '--exclude=.metals' '--exclude=.bloop' '--exclude=.idea' '--exclude=*.class' anjunar-stack-baseline/platform/frontend/src/test/scala/com/anjunar/stack/frontend/HttpJsonPagesSpec.scala anjunar-stack/platform/frontend/src/test/scala/com/anjunar/stack/frontend/HttpJsonPagesSpec.scala
+--- anjunar-stack-baseline/platform/frontend/src/test/scala/com/anjunar/stack/frontend/HttpJsonPagesSpec.scala	2026-12-06 23:31:58.000000000 +0100
++++ anjunar-stack/platform/frontend/src/test/scala/com/anjunar/stack/frontend/HttpJsonPagesSpec.scala	2026-12-07 21:09:05.624722800 +0100
+@@ -6,6 +6,7 @@
+ import scala.scalajs.concurrent.JSExecutionContext
+ import scala.scalajs.js
+ import scala.collection.mutable.ArrayBuffer
++import com.anjunar.scalaee.reflection.annotation.reflect
+ 
+ final class HttpJsonPagesSpec extends AsyncFunSuite {
+   override implicit def executionContext: ExecutionContext = JSExecutionContext.queue
+@@ -69,4 +70,4 @@
+   }
+ }
+ 
+-final class CataloguePage(var rows: Seq[String] = Nil, var size: Int = 0)
++@reflect final class CataloguePage(var rows: Seq[String] = Nil, var size: Int = 0)
+diff -ruN '--exclude=target' '--exclude=node_modules' '--exclude=.bsp' '--exclude=.metals' '--exclude=.bloop' '--exclude=.idea' '--exclude=*.class' anjunar-stack-baseline/features/media/frontend/src/main/scala/com/anjunar/stack/media/frontend/ImageCropFormats.scala anjunar-stack/features/media/frontend/src/main/scala/com/anjunar/stack/media/frontend/ImageCropFormats.scala
+--- anjunar-stack-baseline/features/media/frontend/src/main/scala/com/anjunar/stack/media/frontend/ImageCropFormats.scala	2026-12-06 23:31:58.000000000 +0100
++++ anjunar-stack/features/media/frontend/src/main/scala/com/anjunar/stack/media/frontend/ImageCropFormats.scala	2026-12-07 21:09:05.647245000 +0100
+@@ -1,8 +1,8 @@
+ package com.anjunar.stack.media.frontend
+ 
+-import ui.core.component.AbstractComponent
+-import ui.core.di.Context
+-import ui.core.state.{Property, ReadOnlyProperty}
++import com.anjunar.scalaee.ui.component.AbstractComponent
++import com.anjunar.scalaee.ui.context.Context
++import com.anjunar.scalaee.property.{Property, ReadOnlyProperty, computed}
+ 
+ final case class ImageCropFormat(width: Int, height: Int) {
+   val ratio: Double = width.toDouble / height
+@@ -22,14 +22,14 @@
+     variant: ReadOnlyProperty[String] = Property("")
+   )(using AbstractComponent): ReadOnlyProperty[Option[ImageCropFormat]] = {
+     val formats = Value.inject.getOrElse(Map.empty)
+-    layout.flatMap(position =>
+-      variant.map(style =>
+-        Seq(s"$slot.$style.$position", s"$slot.$style", s"$slot.$position", slot)
+-          .iterator
+-          .flatMap(formats.get)
+-          .nextOption()
+-          .orElse(fallback)
+-      )
+-    )
++    computed {
++      val position = layout()
++      val style = variant()
++      Seq(s"$slot.$style.$position", s"$slot.$style", s"$slot.$position", slot)
++        .iterator
++        .flatMap(formats.get)
++        .nextOption()
++        .orElse(fallback)
++    }
+   }
+ }
+diff -ruN '--exclude=target' '--exclude=node_modules' '--exclude=.bsp' '--exclude=.metals' '--exclude=.bloop' '--exclude=.idea' '--exclude=*.class' anjunar-stack-baseline/features/media/frontend/src/main/scala/com/anjunar/stack/media/frontend/ImageUploadForm.scala anjunar-stack/features/media/frontend/src/main/scala/com/anjunar/stack/media/frontend/ImageUploadForm.scala
+--- anjunar-stack-baseline/features/media/frontend/src/main/scala/com/anjunar/stack/media/frontend/ImageUploadForm.scala	2026-12-06 23:31:58.000000000 +0100
++++ anjunar-stack/features/media/frontend/src/main/scala/com/anjunar/stack/media/frontend/ImageUploadForm.scala	2026-12-07 21:09:05.648244600 +0100
+@@ -1,25 +1,26 @@
+ package com.anjunar.stack.media.frontend
+ 
+ import org.scalajs.dom
+-import ui.core.component.AbstractComponent
+-import ui.core.dsl.AttributeDsl.{role, role_=}
+-import ui.core.dsl.ClassDsl.classes
+-import ui.core.dsl.DslLayer.{child, render}
+-import ui.core.dsl.EventDsl.on
+-import ui.core.i18n.{I18nRuntime, i18n}
+-import ui.core.layout.Button.{button, buttonType, disabled}
+-import ui.core.layout.Div.div
+-import ui.core.layout.Label.{label as labelElement}
+-import ui.core.layout.Paragraph.paragraph
+-import ui.core.layout.Span.span
+-import ui.core.layout.TextComponent.text
+-import ui.core.render.Cursor
+-import ui.core.state.Property
+-import ui.forms.Input.input
++import com.anjunar.scalaee.ui.component.AbstractComponent
++import com.anjunar.scalaee.ui.html.AttributeDsl.{role, role_=}
++import com.anjunar.scalaee.ui.html.ClassDsl.classes
++import com.anjunar.scalaee.ui.dsl.DslLayer.{child, render}
++import com.anjunar.scalaee.ui.html.EventDsl.on
++import com.anjunar.scalaee.ui.i18n.{I18nRuntime, i18n}
++import com.anjunar.scalaee.ui.html.Button.{button, buttonType, disabled}
++import com.anjunar.scalaee.ui.html.Div.div
++import com.anjunar.scalaee.ui.html.Label.{label as labelElement}
++import com.anjunar.scalaee.ui.html.Paragraph.paragraph
++import com.anjunar.scalaee.ui.html.Span.span
++import com.anjunar.scalaee.ui.html.TextComponent.text
++import com.anjunar.scalaee.property.{Property, computed}
++import com.anjunar.scalaee.ui.forms.Input.input
+ 
+ import scala.concurrent.Future
+ import scala.concurrent.ExecutionContext.Implicits.global
+ import scala.util.{Failure, Success}
++import com.anjunar.scalaee.ui.html.ElementComponent
++import com.anjunar.scalaee.property.Subscription
+ 
+ /** File and accessible description are confirmed together before any bytes are uploaded. */
+ final class ImageUploadForm(
+@@ -27,19 +28,19 @@
+   submit: (dom.File, String) => Future[Unit],
+   done: () => Unit,
+   cancel: () => Unit
+-) extends AbstractComponent {
++) extends ElementComponent {
+   val tagName = "form"
+ 
+-  override def compose(cursor: Cursor): Unit = {
++  override def compose(): Unit = {
+     val runtime = I18nRuntime.require(using this)
+     val selected = Property(initial)
+     val alternative = Property("")
+     val busy = Property(false)
+     val error = Property("")
+     var active = true
+-    addDisposable(() => active = false)
++    own(Subscription.onClose { active = false })
+ 
+-    render(this, cursor) {
++    render(this) {
+       classes = "edit-window image-upload-window"
+       on("submit") { event =>
+         event.raw match {
+@@ -86,14 +87,14 @@
+           text(i18n"Image file") {}
+           // A native file control must not mirror its browser-owned value through a string Input.
+           child(
+-            new AbstractComponent {
++            new ElementComponent {
+               val tagName = "input"
+             }
+           ) { fileField ?=>
+             fileField.setAttribute("type", "file")
+             fileField.setAttribute("name", "imageFile")
+             fileField.setAttribute("accept", "image/png,image/jpeg,image/webp,image/gif")
+-            fileField.addDisposable(busy.observe(value => fileField.setProperty("disabled", value)))
++            fileField.own(busy.observe(value => fileField.setProperty("disabled", value)))
+             fileField.onHandler("change") { event =>
+               event.raw match {
+                 case native: dom.Event =>
+@@ -118,7 +119,7 @@
+           classes = "image-upload-window__field"
+           text(i18n"Alternative text") {}
+           val field = input("imageAlternative", standalone = true) {}
+-          field.addDisposable(
++          field.own(
+             field
+               .valueProperty
+               .observe(value => {
+@@ -126,7 +127,7 @@
+                 error.set("")
+               })
+           )
+-          field.addDisposable(busy.observe(value => field.setProperty("disabled", value)))
++          field.own(busy.observe(value => field.setProperty("disabled", value)))
+         }
+         span {
+           classes = "edit-window__error";
+@@ -136,12 +137,12 @@
+         span {
+           role = "status";
+           text(
+-            busy.flatMap(value =>
+-              if (value)
+-                runtime.text(i18n"Uploading images...")
++            computed {
++              if (busy())
++                runtime.text(i18n"Uploading images...")()
+               else
+-                Property("")
+-            )
++                ""
++            }
+           ) {}
+         }
+       }
+@@ -166,5 +167,5 @@
+     submit: (dom.File, String) => Future[Unit],
+     done: () => Unit,
+     cancel: () => Unit
+-  )(using AbstractComponent, Cursor): ImageUploadForm = child(new ImageUploadForm(initial, submit, done, cancel)) {}
++  )(using AbstractComponent): ImageUploadForm = child(new ImageUploadForm(initial, submit, done, cancel)) {}
+ }
+diff -ruN '--exclude=target' '--exclude=node_modules' '--exclude=.bsp' '--exclude=.metals' '--exclude=.bloop' '--exclude=.idea' '--exclude=*.class' anjunar-stack-baseline/features/media/frontend/src/main/scala/com/anjunar/stack/media/frontend/Media.scala anjunar-stack/features/media/frontend/src/main/scala/com/anjunar/stack/media/frontend/Media.scala
+--- anjunar-stack-baseline/features/media/frontend/src/main/scala/com/anjunar/stack/media/frontend/Media.scala	2026-12-06 23:31:58.000000000 +0100
++++ anjunar-stack/features/media/frontend/src/main/scala/com/anjunar/stack/media/frontend/Media.scala	2026-12-07 21:09:05.650245300 +0100
+@@ -1,7 +1,8 @@
+ package com.anjunar.stack.media.frontend
+ 
+-import ui.core.state.Property
++import com.anjunar.scalaee.property.Property
++import com.anjunar.scalaee.reflection.annotation.reflect
+ 
+-final class Media extends Thumbnail {
++@reflect final class Media extends Thumbnail {
+   val thumbnail: Property[Thumbnail] = Property(null)
+ }
+diff -ruN '--exclude=target' '--exclude=node_modules' '--exclude=.bsp' '--exclude=.metals' '--exclude=.bloop' '--exclude=.idea' '--exclude=*.class' anjunar-stack-baseline/features/media/frontend/src/main/scala/com/anjunar/stack/media/frontend/MediaFormAdapter.scala anjunar-stack/features/media/frontend/src/main/scala/com/anjunar/stack/media/frontend/MediaFormAdapter.scala
+--- anjunar-stack-baseline/features/media/frontend/src/main/scala/com/anjunar/stack/media/frontend/MediaFormAdapter.scala	2026-12-06 23:31:58.000000000 +0100
++++ anjunar-stack/features/media/frontend/src/main/scala/com/anjunar/stack/media/frontend/MediaFormAdapter.scala	2026-12-07 21:08:45.350588300 +0100
+@@ -1,7 +1,7 @@
+ package com.anjunar.stack.media.frontend
+ 
+-import ui.forms.{Media as FormMedia, Thumbnail as FormThumbnail}
+-import ui.core.state.Property
++import com.anjunar.scalaee.ui.forms.{Media as FormMedia, Thumbnail as FormThumbnail}
++import com.anjunar.scalaee.property.Property
+ import java.util
+ 
+ object MediaFormAdapter {
+diff -ruN '--exclude=target' '--exclude=node_modules' '--exclude=.bsp' '--exclude=.metals' '--exclude=.bloop' '--exclude=.idea' '--exclude=*.class' anjunar-stack-baseline/features/media/frontend/src/main/scala/com/anjunar/stack/media/frontend/MediaFrontend.scala anjunar-stack/features/media/frontend/src/main/scala/com/anjunar/stack/media/frontend/MediaFrontend.scala
+--- anjunar-stack-baseline/features/media/frontend/src/main/scala/com/anjunar/stack/media/frontend/MediaFrontend.scala	2026-12-06 23:31:58.000000000 +0100
++++ anjunar-stack/features/media/frontend/src/main/scala/com/anjunar/stack/media/frontend/MediaFrontend.scala	2026-12-07 21:08:45.366609900 +0100
+@@ -5,7 +5,8 @@
+ import scala.scalajs.js
+ import scala.scalajs.js.JSConverters.*
+ import org.scalajs.dom
+-import ui.json.JsonMapper
++import com.anjunar.scalaee.json.mapper.JsonMapper
++import com.anjunar.scalaee.json.js.JsJson
+ 
+ final class HttpMediaService {
+   private given ExecutionContext = ExecutionContext.global
+@@ -14,7 +15,7 @@
+   /** Stores a newly cropped image, with its thumbnail, as a medium of its own; the form then refers to it by id. */
+   def store(media: Media): Future[UploadedMedia] = HttpJson
+     .requestMapped("/service/core/media", "POST", media)
+-    .map(JsonMapper.deserialize[UploadedMedia](_))
++    .map(value => JsonMapper.permitAll.read[UploadedMedia](JsJson.fromJs(value)))
+ 
+   def upload(
+     fileName: String,
+@@ -53,7 +54,7 @@
+               .asInstanceOf[js.Promise[String]]
+               .toFuture
+               .map { source =>
+-                JsonMapper.deserialize[UploadedMedia](js.JSON.parse(source))
++                JsonMapper.permitAll.read[UploadedMedia](JsJson.fromJs(js.JSON.parse(source)))
+               }
+         }
+     }
+diff -ruN '--exclude=target' '--exclude=node_modules' '--exclude=.bsp' '--exclude=.metals' '--exclude=.bloop' '--exclude=.idea' '--exclude=*.class' anjunar-stack-baseline/features/media/frontend/src/main/scala/com/anjunar/stack/media/frontend/MediaImageField.scala anjunar-stack/features/media/frontend/src/main/scala/com/anjunar/stack/media/frontend/MediaImageField.scala
+--- anjunar-stack-baseline/features/media/frontend/src/main/scala/com/anjunar/stack/media/frontend/MediaImageField.scala	2026-12-06 23:31:58.000000000 +0100
++++ anjunar-stack/features/media/frontend/src/main/scala/com/anjunar/stack/media/frontend/MediaImageField.scala	2026-12-07 21:09:05.651245200 +0100
+@@ -1,15 +1,15 @@
+ package com.anjunar.stack.media.frontend
+ 
+-import ui.core.component.AbstractComponent
+-import ui.core.dsl.AttributeDsl.*
+-import ui.core.dsl.ClassDsl.classes
+-import ui.core.dsl.DslLayer.{child, render}
+-import ui.core.i18n.{I18n, I18nRuntime, i18n}
+-import ui.core.layout.Paragraph.paragraph
+-import ui.core.layout.TextComponent.text
+-import ui.core.render.Cursor
+-import ui.core.state.{Property, ReadOnlyProperty}
+-import ui.forms.ImageCropper.{imageCropper, outputType, outputType_=, outputQuality, outputQuality_=, windowTitle, windowTitle_=, value as cropValue, value_= as cropValue_=}
++import com.anjunar.scalaee.ui.component.AbstractComponent
++import com.anjunar.scalaee.ui.html.AttributeDsl.*
++import com.anjunar.scalaee.ui.html.ClassDsl.classes
++import com.anjunar.scalaee.ui.dsl.DslLayer.{child, render}
++import com.anjunar.scalaee.ui.i18n.{I18n, I18nRuntime, i18n}
++import com.anjunar.scalaee.ui.html.Paragraph.paragraph
++import com.anjunar.scalaee.ui.html.TextComponent.text
++import com.anjunar.scalaee.property.{Property, ReadOnlyProperty, computed}
++import com.anjunar.scalaee.ui.forms.ImageCropper.{imageCropper, outputType, outputType_=, outputQuality, outputQuality_=, windowTitle, windowTitle_=, value as cropValue, value_= as cropValue_=}
++import com.anjunar.scalaee.ui.html.ElementComponent
+ 
+ /** One media field owns its crop dialog, format guidance and pending-upload feedback. */
+ final class MediaImageField(
+@@ -18,14 +18,14 @@
+   uploads: MediaUploads,
+   format: ReadOnlyProperty[Option[ImageCropFormat]],
+   quality: Double
+-) extends AbstractComponent {
++) extends ElementComponent {
+   val tagName = "div"
+ 
+-  override def compose(cursor: Cursor): Unit = {
++  override def compose(): Unit = {
+     val runtime = I18nRuntime.require(using this)
+     val original = picture.get
+     val initial = Option(original).map(MediaFormAdapter.toForm).orNull
+-    render(this, cursor) {
++    render(this) {
+       classes = "media-image-field"
+       val cropper =
+         imageCropper(name, standalone = true) {
+@@ -38,11 +38,13 @@
+       paragraph {
+         classes = "settings-field__hint"
+         text(
+-          format.flatMap {
+-            case Some(value) =>
+-              runtime.text(i18n"Select and confirm the image crop in ${I18n.named("format", value.label)} format.")
+-            case None =>
+-              runtime.text(i18n"Select and confirm the image crop before saving.")
++          computed {
++            format() match {
++              case Some(value) =>
++                runtime.text(i18n"Select and confirm the image crop in ${I18n.named("format", value.label)} format.")()
++              case None =>
++                runtime.text(i18n"Select and confirm the image crop before saving.")()
++            }
+           }
+         ) {}
+       }
+@@ -50,12 +52,12 @@
+         classes = "media-image-field__status"
+         role = "status"
+         text(
+-          pending.flatMap(value =>
+-            if (value)
+-              runtime.text(i18n"Confirm the crop and wait for the upload before saving.")
++          computed {
++            if (pending())
++              runtime.text(i18n"Confirm the crop and wait for the upload before saving.")()
+             else
+-              Property("")
+-          )
++              ""
++          }
+         ) {}
+       }
+     }
+@@ -69,6 +71,6 @@
+     uploads: MediaUploads,
+     format: ReadOnlyProperty[Option[ImageCropFormat]],
+     quality: Double = 0.88
+-  )(using AbstractComponent, Cursor): MediaImageField =
++  )(using AbstractComponent): MediaImageField =
+     child(new MediaImageField(name, picture, uploads, format, quality)) {}
+ }
+diff -ruN '--exclude=target' '--exclude=node_modules' '--exclude=.bsp' '--exclude=.metals' '--exclude=.bloop' '--exclude=.idea' '--exclude=*.class' anjunar-stack-baseline/features/media/frontend/src/main/scala/com/anjunar/stack/media/frontend/MediaUploads.scala anjunar-stack/features/media/frontend/src/main/scala/com/anjunar/stack/media/frontend/MediaUploads.scala
+--- anjunar-stack-baseline/features/media/frontend/src/main/scala/com/anjunar/stack/media/frontend/MediaUploads.scala	2026-12-06 23:31:58.000000000 +0100
++++ anjunar-stack/features/media/frontend/src/main/scala/com/anjunar/stack/media/frontend/MediaUploads.scala	2026-12-07 21:09:05.653482100 +0100
+@@ -1,11 +1,12 @@
+ package com.anjunar.stack.media.frontend
+ 
+ import com.anjunar.stack.frontend.OperationNotices
+-import ui.core.state.{Property, ReadOnlyProperty}
+-import ui.forms.{ImageCropper, Media as FormMedia}
++import com.anjunar.scalaee.property.{Property, ReadOnlyProperty, computed}
++import com.anjunar.scalaee.ui.forms.{ImageCropper, Media as FormMedia}
+ 
+ import scala.concurrent.ExecutionContext
+ import scala.util.{Failure, Success}
++import com.anjunar.scalaee.property.Subscription
+ 
+ /**
+  * Newly cropped images on their way to the server. Media are immutable and cached by their id, so a cropped image is
+@@ -17,7 +18,7 @@
+   private val unresolved = Property(0)
+ 
+   val busy: ReadOnlyProperty[Boolean] = running.map(_ > 0)
+-  val blocked: ReadOnlyProperty[Boolean] = busy.flatMap(uploading => unresolved.map(uploading || _ > 0))
++  val blocked: ReadOnlyProperty[Boolean] = computed(busy() || unresolved() > 0)
+ 
+   /** Binds a cropper to a media property: the untouched image keeps `original`, the last one cropped is uploaded. */
+   def bind(
+@@ -52,25 +53,25 @@
+           pending.set(next)
+         }
+       }
+-    cropper.addDisposable(
++    cropper.own(
+       format.observe { value =>
+         ImageCropper.aspectRatio_=(value.map(_.ratio))(using cropper)
+         cropper.setAttribute("data-crop-ratio", value.fold("free")(_.label))
+         updatePending()
+       }
+     )
+-    cropper.addDisposable(cropper.valueProperty.observe(_ => updatePending()))
+-    cropper.addDisposable(cropper.fileProperty.observe(_ => updatePending()))
+-    cropper.addDisposable(() => {
++    cropper.own(cropper.valueProperty.observe(_ => updatePending()))
++    cropper.own(cropper.fileProperty.observe(_ => updatePending()))
++    cropper.own(Subscription.onClose {
+       active = false
+       latest += 1
+       if (pending.get)
+         unresolved.set(unresolved.get - 1)
+     })
+-    cropper.addDisposable(
++    cropper.own(
+       cropper
+         .committedValueProperty
+-        .observeWithoutInitial { media =>
++        .onChange { (_, media) =>
+           latest += 1
+           val request = latest
+           val requestedFormat = format.get
+diff -ruN '--exclude=target' '--exclude=node_modules' '--exclude=.bsp' '--exclude=.metals' '--exclude=.bloop' '--exclude=.idea' '--exclude=*.class' anjunar-stack-baseline/features/media/frontend/src/main/scala/com/anjunar/stack/media/frontend/Thumbnail.scala anjunar-stack/features/media/frontend/src/main/scala/com/anjunar/stack/media/frontend/Thumbnail.scala
+--- anjunar-stack-baseline/features/media/frontend/src/main/scala/com/anjunar/stack/media/frontend/Thumbnail.scala	2026-12-06 23:31:58.000000000 +0100
++++ anjunar-stack/features/media/frontend/src/main/scala/com/anjunar/stack/media/frontend/Thumbnail.scala	2026-12-07 21:08:45.393664000 +0100
+@@ -1,11 +1,11 @@
+ package com.anjunar.stack.media.frontend
+ 
+-import scala.annotation.meta.field
+-import ui.core.state.Property
+-import ui.json.JsonId
++import com.anjunar.scalaee.property.Property
++import com.anjunar.scalaee.json.mapper.annotation.JsonId
++import com.anjunar.scalaee.reflection.annotation.reflect
+ 
+-class Thumbnail {
+-  @(JsonId @field)()
++@reflect class Thumbnail {
++  @JsonId
+   val id: Property[String] = Property("")
+   val name: Property[String] = Property("")
+   val contentType: Property[String] = Property("")
+diff -ruN '--exclude=target' '--exclude=node_modules' '--exclude=.bsp' '--exclude=.metals' '--exclude=.bloop' '--exclude=.idea' '--exclude=*.class' anjunar-stack-baseline/features/media/frontend/src/main/scala/com/anjunar/stack/media/frontend/UploadedMedia.scala anjunar-stack/features/media/frontend/src/main/scala/com/anjunar/stack/media/frontend/UploadedMedia.scala
+--- anjunar-stack-baseline/features/media/frontend/src/main/scala/com/anjunar/stack/media/frontend/UploadedMedia.scala	2026-12-06 23:31:58.000000000 +0100
++++ anjunar-stack/features/media/frontend/src/main/scala/com/anjunar/stack/media/frontend/UploadedMedia.scala	2026-12-07 21:09:05.654491100 +0100
+@@ -1,3 +1,5 @@
+ package com.anjunar.stack.media.frontend
+ 
+-final class UploadedMedia(var mediaId: String = "", var src: String = "")
++import com.anjunar.scalaee.reflection.annotation.reflect
++
++@reflect final class UploadedMedia(var mediaId: String = "", var src: String = "")
+diff -ruN '--exclude=target' '--exclude=node_modules' '--exclude=.bsp' '--exclude=.metals' '--exclude=.bloop' '--exclude=.idea' '--exclude=*.class' anjunar-stack-baseline/features/media/frontend/src/test/scala/com/anjunar/stack/media/frontend/ImageCropFormatsSpec.scala anjunar-stack/features/media/frontend/src/test/scala/com/anjunar/stack/media/frontend/ImageCropFormatsSpec.scala
+--- anjunar-stack-baseline/features/media/frontend/src/test/scala/com/anjunar/stack/media/frontend/ImageCropFormatsSpec.scala	2026-12-06 23:31:58.000000000 +0100
++++ anjunar-stack/features/media/frontend/src/test/scala/com/anjunar/stack/media/frontend/ImageCropFormatsSpec.scala	2026-12-07 21:08:45.481523000 +0100
+@@ -1,15 +1,15 @@
+ package com.anjunar.stack.media.frontend
+ 
+ import org.scalatest.funsuite.AnyFunSuite
+-import ui.core.component.AbstractComponent
+-import ui.core.render.Cursor
+-import ui.core.state.Property
++import com.anjunar.scalaee.ui.component.AbstractComponent
++import com.anjunar.scalaee.property.Property
++import com.anjunar.scalaee.ui.html.ElementComponent
+ 
+ class ImageCropFormatsSpec extends AnyFunSuite {
+   private def owner(): AbstractComponent =
+-    new AbstractComponent {
++    new ElementComponent {
+       val tagName = "div"
+-      override def compose(cursor: Cursor): Unit = ()
++      override def compose(): Unit = ()
+     }
+ 
+   test("the selected layout and variant reactively select their site's crop format") {

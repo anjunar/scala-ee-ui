@@ -45,8 +45,20 @@ abstract class ElementComponent
 
   private[ui] def nodeParent: NodeParent = host
 
+  /** `tagName`, checked where the node is made or claimed. The browser refuses an empty name and the server's string
+    * would be `<>`; 1.1.7's `tagName = ""` was a component without an element, which is `AbstractCustomComponent` now.
+    */
+  private[ui] final def elementName: String = {
+    if (tagName == null || tagName.isEmpty)
+      throw new IllegalStateException(
+        s"Component '${getClass.getSimpleName}' has an empty tagName: a component without an element of its own " +
+          "extends AbstractCustomComponent (1.1.7's tagName = \"\")."
+      )
+    tagName
+  }
+
   /** Only for a detached mount; otherwise the host creates the node (D1). */
-  override protected def create(): HostNode = RenderTree.nodeParent(this).newElement(tagName)
+  override protected def create(): HostNode = RenderTree.nodeParent(this).newElement(elementName)
 
   override private[ui] def onHostAttached(mountHost: ChildHost): Unit =
     if (!hostReady) {

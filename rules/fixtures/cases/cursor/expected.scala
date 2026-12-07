@@ -5,6 +5,7 @@ import com.anjunar.scalaee.ui.dsl.DslLayer.{child, render}
 import com.anjunar.scalaee.ui.html.Div.div
 import com.anjunar.scalaee.ui.browser.Rendering
 import com.anjunar.scalaee.ui.html.ElementComponent
+import com.anjunar.scalaee.ui.component.AbstractCustomComponent
 
 final class AppElement(val tagName: String) extends ElementComponent
 object AppElement {
@@ -62,4 +63,9 @@ final class Row extends ElementComponent {
   }
   def append(): Unit = Runtime.mount(new Label("e"), this)
   def before(cursor: Cursor): Unit = Runtime.mount(new Label("f"), cursor.before(host), Some(this))
+}
+
+// 1.1.7's virtual component: no element of its own.
+final class Fragment extends AbstractCustomComponent {
+  def label: String = "fragment"
 }

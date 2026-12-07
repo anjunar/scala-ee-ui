@@ -63,3 +63,9 @@ final class Row extends AbstractComponent {
   def append(): Unit = Runtime.mount(new Label("e"), Runtime.contentCursor(this), Some(this))
   def before(cursor: Cursor): Unit = Runtime.mount(new Label("f"), cursor.before(host), Some(this))
 }
+
+// 1.1.7's virtual component: no element of its own.
+final class Fragment extends AbstractComponent {
+  override val tagName: String = ""
+  def label: String = "fragment"
+}

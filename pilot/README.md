@@ -36,3 +36,102 @@ sbt --server "nativeImageSmoke"      # target\native\JCommander.exe; "smoke test
 The native library is built with cmake from the checkout's own tool folder; `CMAKE` must be set in the shell that
 starts the sbt server, and a restarted server needs it again. A run of the application needs `--config` with a file
 in a temp folder, so that the owner's own config is not touched; `bench/b-ui6.ps1` does that.
+
+# UI8's pilot: scalajs-ember on scala-ee-ui
+
+Phase UI8's ember step (docs/ui8/plan.md, step 6; Q-U5) is scalajs-ember's suites on this port, with scalajs-ui 1.1.7's
+editor (`scala/scalajs-ui-editor`) moved into ember as the module `scalajs-ember-control`. The checkout
+(`C:\Users\Patrick\IdeaProjects\scalajs-ember`) is only read; the pilot runs on two copies here.
+
+| Folder | What |
+|---|---|
+| `ember-baseline/` | ember 1.0.4, commit `85a0b74`, from `git archive`, unchanged, on scalajs-ui 1.x |
+| `ember/` | The same tree ported to scala-ee-ui 1.0.0-SNAPSHOT, version 2.0.0-SNAPSHOT, with `ember-control/` |
+| `ember.patch` | `diff -ruN ember-baseline ember`, sources only: what the port changes, `ember-control/` as new files |
+
+To make both again, in Git Bash in this folder:
+
+```sh
+mkdir ember-baseline ember
+git -C ../../scalajs-ember -c core.autocrlf=false archive 85a0b74 | tar -x -C ember-baseline
+git -C ../../scalajs-ember -c core.autocrlf=false archive 85a0b74 | tar -x -C ember
+cd ember && patch -p1 < ../ember.patch
+```
+
+The patch does not carry two things that are not sources: the browser harness's icon font
+(`ember-integration/browser/material.ttf`, the site's `site/src/main/webapp/src/material.ttf`) and the framework's
+component CSS in `ember-integration/browser/node_modules/@anjunar/scalajs-ui` (this repository's
+`node_modules/@anjunar/scalajs-ui`, 1.1.7, the package the harness's `package.json` now names). Copy both; the other
+`node_modules` are the checkout's.
+
+## How the port was made
+
+1. The rule set: `sbt --server "scalafix --no-cache ScalaEeUi"` over the copy, with `scala-ee-ui-rules` in
+   `scalafixDependencies` and Scala 3.9.0, sbt 2.1.2 in the build. 62 files changed by the rule, 153 reports.
+2. By hand: what the reports and the compiler named (docs/ui8/report.md counts it).
+3. `ember-control/`: 1.1.7's editor sources, `ui/editor` moved to `ember/editor/control` and its package clause
+   changed, then the rule, then by hand onto the forms of 2.0 (`FieldControl`, `checks`, `messages`).
+
+## Building and checking
+
+The port needs this repository's modules in `~/.ivy2/local` (`sbt --server publishLocal` in the root), and Scala EE
+Reflection's plug-in 1.0.1-SNAPSHOT there (the control's suites describe their form model). In `ember/`:
+
+```powershell
+sbt --server test                       # every module's suite; 1,390 on the baseline
+sbt --server "scalajs-ember-integration/fullLinkJS; scalajs-ember-profile-text/fullLinkJS; scalajs-ember-profile-markdown/fullLinkJS; scalajs-ember-profile-standard/fullLinkJS; scalajs-ember-integration/editorMetadata"
+cd ember-integration/browser
+$env:EMBER_FIREFOX_CHANNEL = "moz-firefox"; npm run verify
+```
+
+`sbt --server publishLocal` in `ember/` publishes 2.0.0-SNAPSHOT, which this repository's site reads for its editor
+page (`emberV` in `build.sbt`). The version is not 1.0.4 on purpose: a copy published under the release's version would
+shadow the release in `~/.ivy2/local` for every build on this machine.
+
+# UI8's pilot: the application's platform and media frontends
+
+Phase UI8's pilot in the application (docs/ui8/plan.md, step 7; ARCHITECTURE 22.1) is anjunar-stack's shared frontend
+(`platform/frontend`) and one feature's, media (`features/media/frontend`), on this port, with their suites as the
+acceptance. The checkout (`C:\Users\Patrick\IdeaProjects\anjunar-stack`) is only read; the pilot runs on two copies here.
+
+| Folder | What |
+|---|---|
+| `anjunar-stack-baseline/` | anjunar-stack, commit `7ea314cd`, from `git archive`, unchanged, on scalajs-ui 1.1.7 |
+| `anjunar-stack/` | The same tree; its build, the platform frontend and the media frontend ported to scala-ee-ui 1.0.0-SNAPSHOT |
+| `anjunar-stack.patch` | `diff -ruN` of the build files and the two frontends' `src` against the baseline: what the port changes |
+
+The copies keep the repository's name: the build refers to itself as `../anjunar-stack` (`build-support`). To make
+both again, in Git Bash in this folder:
+
+```sh
+mkdir anjunar-stack-baseline anjunar-stack
+git -C ../../anjunar-stack -c core.autocrlf=false archive 7ea314cd | tar -x -C anjunar-stack-baseline
+git -C ../../anjunar-stack -c core.autocrlf=false archive 7ea314cd | tar -x -C anjunar-stack
+cd anjunar-stack && patch -p1 < ../anjunar-stack.patch
+```
+
+Only the two frontends are ported: the other features' frontends and the application's still name scalajs-ui 1.x, so
+build and test only `platform-frontend` and `media-frontend` in the copy.
+
+## How the port was made
+
+1. The build: sbt 2.1.2, Scala.js 1.23.0, sbt-scalafix, Scala EE Reflection's plug-in (`ReflectionScope.Annotated`)
+   on both frontends; `build-support/Dependencies.scala` names this repository's modules, scalajs-ember-control
+   2.0.0-SNAPSHOT for the editor and the family's mapper (`scala-ee-json-mapper`) for scalajs-ui-json.
+2. The rule set: `sbt --server "platform-frontend/scalafix --no-cache ScalaEeUi; platform-frontend/Test/scalafix
+   --no-cache ScalaEeUi; media-frontend/scalafix --no-cache ScalaEeUi; media-frontend/Test/scalafix --no-cache
+   ScalaEeUi"`.
+3. By hand: what the reports and the compiler named (docs/ui8/report.md counts it).
+
+## Building and checking
+
+The port needs this repository's modules, scalajs-ember-control 2.0.0-SNAPSHOT, the family's mapper and Reflection's
+plug-in 1.0.1-SNAPSHOT in `~/.ivy2/local`. In `anjunar-stack/`:
+
+```powershell
+sbt --server "media-frontend/testFull; platform-frontend/testFull"
+```
+
+The platform's suite has 8 tests, the media's 2. One of the platform's fails until the family's mapper reads an
+unknown or missing `@type` as the declared class, as scalajs-ui-json did: ApplicationStateSpec's first test, the
+service root whose modules this client does not know (XR-UI11, docs/ui8/report.md).

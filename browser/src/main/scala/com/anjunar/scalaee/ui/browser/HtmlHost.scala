@@ -52,7 +52,7 @@ trait HtmlHost extends ChildHost {
     else
       child match {
         case element: ElementComponent =>
-          val node = stream.claimElement(element.tagName)
+          val node = stream.claimElement(element.elementName)
           element._stream = stream.sub(node)
           Some(new DomHostElement(node))
         case _: TextComponent =>
@@ -66,7 +66,7 @@ trait HtmlHost extends ChildHost {
 
   override private[ui] def createChild(child: AbstractComponent): HostNode | Null =
     child match {
-      case element: ElementComponent => nodeParent.newElement(element.tagName)
+      case element: ElementComponent => nodeParent.newElement(element.elementName)
       case text: TextComponent       => nodeParent.newText(text.getText)
       case other                     => other.createHostNode()
     }

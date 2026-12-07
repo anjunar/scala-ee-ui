@@ -10,8 +10,15 @@ Scalafix rule, `ScalaEeUi`, does it. What it cannot decide from the source alone
 * The dependencies: `scala-ee-ui-browser` for the core and the DOM, plus the modules you use (`-browser-router`,
   `-browser-viewport`, `-browser-controls`, `-browser-forms`, `-browser-webauthn`), and `scala-ee-ui-ssr` where the
   server renders. State is Scala EE Property; form checks are Scala EE Validation.
-* The editor (`ui.editor`) moved to scalajs-ember and returns with ember's port. A page that uses it stays on 1.1.x or
-  waits for it.
+* The editor (`ui.editor`) moved to scalajs-ember (Q-U5): it is ember's module `scalajs-ember-control`, package
+  `ember.editor.control`, on Scala EE UI. Its DSL and its value, Markdown, stay; the rule moves its imports. Its
+  Markdown codec uses regular expressions Scala.js supports from ES2018 on (`(?m)`), so a page with the editor links
+  with ES2018 or later, as 1.1.7's builds did (ES2021): under Scala.js's default, ES2015, the editor shows the
+  linker's message where its view belongs.
+* A typed form, `form(model)`, binds through the model's description: mark the model `@reflect` and enable Scala EE
+  Reflection's sbt plug-in (`ScalaEeReflectionPlugin`, `reflectionScope := ReflectionScope.Annotated`).
+* `scalajs-ui-json` is replaced by the family's mapper, `scala-ee-json-mapper`, the one the server uses: it binds the
+  classes Reflection describes, so the models are marked `@reflect` too, and a document is a `Json` tree.
 
 ## 2. Run the rule set
 
@@ -49,6 +56,13 @@ copy over an old target), run it with `--no-cache`, or it skips them: `sbt "scal
 | `ui.core.state` | `com.anjunar.scalaee.property` |
 | `ui.forms`, `ui.forms.validators` | `com.anjunar.scalaee.ui.forms`, `com.anjunar.scalaee.validation.constraints` |
 | `ui.control`, `ui.router`, `ui.viewport`, `ui.webauthn`, `ui.core.remote` | `com.anjunar.scalaee.ui.control`, `.router`, `.viewport`, `.webauthn`, `.control.data` |
+| `ui.editor`, `ui.editor.plugins` | `ember.editor.control`, `ember.editor.control.plugins` (scalajs-ember-control) |
+| `ui.json`'s `JsonId`, `JsonProperty`, `JsonIgnore`, `JsonType`, `JsonMapper` | `com.anjunar.scalaee.json.mapper.annotation`'s `JsonId`, `JsonProperty`, `JsonIgnore`, `JsonTypeName`; `com.anjunar.scalaee.json.mapper.JsonMapper` |
+| `ui.json.JsonSchema` | Reflection's `TypeToken` |
+| `@(JsonId @field)()`, `@(JsonProperty @field)("x")` | `@JsonId`, `@JsonProperty("x")`: the mapper reads a constructor `var`'s annotation as it is |
+| `JsonIgnore(serializable, deserializable)`, whose flags said what is mapped | `JsonIgnore(output, input)`, whose flags say what is ignored: each flag given is negated, `@JsonIgnore(deserializable = true)` is `@JsonIgnore(input = false)` |
+| `given JsonSchema[A] = JsonSchema.derived[A]`, `@JsonSubTypes(...)` | Removed: the mapper binds what Reflection describes and finds the subtypes in its registry. `A`, the listed subtypes and every class with one of the mapper's annotations get `@reflect` |
+| `JsonMapper.deserialize[M](value)` | `JsonMapper.permitAll.read[M](JsJson.fromJs(value))` |
 | `(using AbstractComponent, Cursor)` | `(using AbstractComponent)` |
 | `A ?=> Cursor ?=> Unit` | `A ?=> Unit` |
 | `compose(cursor: Cursor)`, `render(this, cursor)` | `compose()`, `render(this)` |
@@ -60,8 +74,10 @@ copy over an old target), run it with `--no-cache`, or it skips them: `sbt "scal
 | `Runtime.mount(c, cursor, Some(parent), Some(i))` | `Runtime.mount(c, parent, i)`: the kernel places a child itself |
 | `Disposable(f)` | `Subscription.onClose(f)`; where the file already has a `Subscription` of its own, the import keeps the old name, `Subscription as Disposable` |
 | A component that declares `tagName` | extends the browser's `ElementComponent`, which keeps the member |
+| A virtual component, `tagName = ""` | extends `AbstractCustomComponent`, which has no element of its own, as 1.1.7's had none; the member goes |
 | `observeWithoutInitial(f)` | `onChange((_, v) => f(v))` |
 | `addDisposable` | `own` |
+| `addDisposable(() => body)` | `own(Subscription.onClose { body })`: 1.x's `Disposable` was a function, Property's `Subscription` is not |
 | `subscribeBidirectional(a, b)` | `b.bindBidirectional(a)` |
 | `input("name")` in a typed form | `input(_.name)` |
 | Names that moved on their own (`HydrationBoundary`, `SsrTimeoutException`, `SsrHeadSink`, `DslLayer`, `when`, `foreach`, ...) | their new place |
@@ -86,14 +102,20 @@ Imports the rewrites need are added after the file's last import.
 | `I18nRuntime.provide` | A tree's runtime is its root's: give it to the environment at boot (`UiBrowser.environment(i18n)`, `UiServer.environment(i18n)`) and read it with `I18nRuntime.require` |
 | `I18nRuntime.managed` | It takes the initial locale now; a URL's is `Router.localeOf(url, routerConfig, i18nConfig)` |
 | A name that is gone | The report says why and what replaces it |
-| `ui.editor` | Moved to scalajs-ember (see section 1) |
+| `JsonMapper.serialize` | 1.1.x sent the changed properties only. The family's mapper writes the whole document: `JsJson.toJs(JsonMapper.permitAll.write(model))`, which a server that merges takes as it is: what did not change asks for nothing there. Sending only what changed is the mapper's tracking, `JsonMapper.track`, once it is built (json-mapper 12) |
+| `JsonSubTypes` | Mark each subtype it listed `@reflect`, where the rule could not (another file) |
+| Other calls of `JsonMapper`, a `JsonSchema` written out, `JsonProperty`'s `model` | `JsonMapper.permitAll`'s `read[T](json)` and `write(value)` with a `TypeToken[T]`; the class's description in place of the schema; the declared type in place of `model` |
 
 ## 5. After the rule
 
 Compile, and expect a short list of errors the rule could not see because they need types:
 
-* `host`, `setAttribute` and `removeAttribute` on a value typed `AbstractComponent`: only an `ElementComponent` has an
-  element. Type the value as `ElementComponent`, or read `hostNodeOption` where any component will do.
+* `host`, `addClass`, `setAttribute`, `removeAttribute`, `setStyle`, `setProperty`, `property` and `onHandler` on a
+  value typed `AbstractComponent`: only an `ElementComponent` has an element. Type the value as `ElementComponent`, the
+  helper's `(using component: AbstractComponent)` too; inside an element's body, such as `section { ... }`, the given
+  is that element. Read `hostNodeOption` where any component will do.
+* A lambda 1.x converted to a `Disposable`, such as `() => listeners -= listener` returned from a method that declares
+  `Disposable`: `Subscription.onClose { listeners -= listener }`.
 * `dispose()` on what is now Property's `Subscription`: it is `close()`. The rule reports every `dispose()` call; the
   ones on your own types stay.
 * A `HydrationBoundary`'s body takes the boundary as its component and no cursor: mount the replaceable content as the
@@ -102,6 +124,19 @@ Compile, and expect a short list of errors the rule could not see because they n
 * A guard flag around one's own write in an event handler: handlers run in a batch, so the flag is reset before the
   listeners see the write. Write, then `subscription.skipPending()`.
 * Holders where 1.x took an uncached view: use `Equality.never` where a listener must see every write.
+* `flatMap` on a holder: `computed { outer()() }`, as `holder.flatMap(v => f(v))` is `computed { f(holder())() }`.
+* A model the rule did not mark: every class a document is read into or written from is described, `@reflect`, or the
+  mapper reports `not-described` with its path when it meets it. A class reached through the signature of a described
+  one is described with it.
+* A property named `@type`: that is the mapper's type key, written where a position admits more than one class.
+* A control of your own (2.0, 8): its value is `value`, and a `FieldControl[V]` names its type in `valueToken`, by
+  which a form binds it by name. `validators` are `checks` (`Check(message)(invalid)`, a `RuntimeMessage` in the tree's
+  locale); what it shows is `messages`, derived from the server's violations, live validation and the checks while it
+  is dirty or `validate()` forced it, so the observers that called `validate()` go. Call `observeChecks()` in
+  `compose`, and register with `Form.FormContext.inject`, closing with `own(Subscription.onClose(...))`.
+* A suite that wrote its own test cursor: a render root cannot be written outside the framework. Mount on
+  `scala-ee-ui-browser-testkit` (`TestRender.mount`, `TestRoot`, `TestElement`, whose `fireClick()` answers whether
+  the handler prevented the default), or render to a string with `UiServer.renderToString()(component)`.
 * The services your pages called through `HttpJson`: declare them as JAX-RS interfaces and call them through
   `scala-ee-ui-rest` (`Calls.call`), so that a component owns the call and it ends with the component.
 

@@ -30,9 +30,11 @@ class ScalaEeUi extends SyntacticRule("ScalaEeUi") {
 
     patches += rewriteCursor(doc.tree, cursors, needed)
     patches += rewriteComponents(doc.tree, needed)
-    patches += rewriteState(doc.tree)
+    patches += rewriteState(doc.tree, needed, aliased)
     patches += rewriteForms(doc.tree)
-    patches += renameUses(doc.tree, renamed, aliased)
+    val json = rewriteJson(doc.tree, needed)
+    patches += json.patch
+    patches += renameUses(doc.tree, renamed, aliased, json.removed)
     patches += reportByHand(doc.tree)
 
     // What the rewrites need is imported after the file's last import at the top of the file.
@@ -68,7 +70,9 @@ class ScalaEeUi extends SyntacticRule("ScalaEeUi") {
     "ui.control"          -> "com.anjunar.scalaee.ui.control",
     "ui.router"           -> "com.anjunar.scalaee.ui.router",
     "ui.viewport"         -> "com.anjunar.scalaee.ui.viewport",
-    "ui.webauthn"         -> "com.anjunar.scalaee.ui.webauthn"
+    "ui.webauthn"         -> "com.anjunar.scalaee.ui.webauthn",
+    // The editor moved to scalajs-ember (Q-U5) as its module scalajs-ember-control, with Markdown as its value (UI8).
+    "ui.editor"           -> "ember.editor.control"
   )
 
   /** The names that went elsewhere than their package, or under another name. */
@@ -95,7 +99,15 @@ class ScalaEeUi extends SyntacticRule("ScalaEeUi") {
     "ui.core.state.Disposable"              -> "com.anjunar.scalaee.property.Subscription",
     "ui.core.state.CompositeDisposable"     -> "com.anjunar.scalaee.property.Subscriptions",
     "ui.forms.ValueControl"                 -> "com.anjunar.scalaee.ui.component.ValueControl",
-    "ui.forms.validators.EmailConstraint"   -> "com.anjunar.scalaee.validation.constraints.Email"
+    "ui.forms.validators.EmailConstraint"   -> "com.anjunar.scalaee.validation.constraints.Email",
+    // scalajs-ui-json is replaced by the family's mapper (2.0, 4.1 [D]; json-mapper 2.3): its annotations, and a type's
+    // description by Reflection where a JsonSchema restated it.
+    "ui.json.JsonId"                        -> "com.anjunar.scalaee.json.mapper.annotation.JsonId",
+    "ui.json.JsonProperty"                  -> "com.anjunar.scalaee.json.mapper.annotation.JsonProperty",
+    "ui.json.JsonIgnore"                    -> "com.anjunar.scalaee.json.mapper.annotation.JsonIgnore",
+    "ui.json.JsonType"                      -> "com.anjunar.scalaee.json.mapper.annotation.JsonTypeName",
+    "ui.json.JsonMapper"                    -> "com.anjunar.scalaee.json.mapper.JsonMapper",
+    "ui.json.JsonSchema"                    -> "com.anjunar.scalaee.reflection.TypeToken"
   )
 
   /** Objects of 1.1.7 whose members are top-level definitions of a package now: `import Condition.*` imports that
@@ -117,7 +129,9 @@ class ScalaEeUi extends SyntacticRule("ScalaEeUi") {
     "ui.core.render.Cursor"                  -> "the cursor left the signatures (7.6)",
     "ui.core.render.DomCursor"               -> "boot code: UiBrowser.boot (12.1)",
     "ui.core.render.HydratingCursor"         -> "boot code: UiBrowser.hydrate (12.1)",
-    "ui.core.render.DeferredHydrationCursor" -> "boot code: a hydration boundary (12.1)"
+    "ui.core.render.DeferredHydrationCursor" -> "boot code: a hydration boundary (12.1)",
+    "ui.json.JsonSubTypes"                   -> "the subtypes come from Reflection's registry (json-mapper 6.7)",
+    "ui.json.JsonSubType"                    -> "the subtypes come from Reflection's registry (json-mapper 6.7)"
   )
 
   /** Names with no counterpart: kept, and reported where they are imported. */
@@ -268,11 +282,7 @@ class ScalaEeUi extends SyntacticRule("ScalaEeUi") {
       case e @ (Importee.Name(_) | Importee.Rename(_, _)) =>
         val n = e match { case Importee.Name(x) => x.value; case Importee.Rename(x, _) => x.value; case _ => "" }
         withoutCounterpart.get(prefix + "." + n).map(why => byHand(e.pos, s"$prefix.$n has no counterpart: $why"))
-      case e if prefix.startsWith("ui.editor") =>
-        Some(byHand(e.pos, "the editor moved to scalajs-ember (Q-U5); it returns with ember's port"))
-    }.flatten ++ (if (prefix.startsWith("ui.editor"))
-                    Seq(byHand(importer.pos, "the editor moved to scalajs-ember (Q-U5); it returns with ember's port"))
-                  else Nil)
+    }.flatten
   }.distinct
 
   private def removeStatement(t: Tree)(implicit doc: SyntacticDocument): Patch = {
@@ -708,10 +718,19 @@ class ScalaEeUi extends SyntacticRule("ScalaEeUi") {
   // ---------------------------------------------------------------------------------------------------------------
   // Components with a tag (19.1)
 
-  private val ElementComponent = "com.anjunar.scalaee.ui.html.ElementComponent"
+  private val ElementComponent        = "com.anjunar.scalaee.ui.html.ElementComponent"
+  private val AbstractCustomComponent = "com.anjunar.scalaee.ui.component.AbstractCustomComponent"
 
-  private def rewriteComponents(tree: Tree, needed: scala.collection.mutable.Set[String]): Patch =
+  private def rewriteComponents(tree: Tree, needed: scala.collection.mutable.Set[String])(implicit
+    doc: SyntacticDocument
+  ): Patch =
     tree.collect {
+      // 1.1.7's virtual component, `tagName = ""` (`isVirtual`), had no element: its children went into its parent's.
+      // That is the core's AbstractCustomComponent, which 1.1.7's of the same name was too; the member goes.
+      case templ: Template if templ.inits.exists(i => i.tpe.syntax == "AbstractComponent") && templ.body.stats.exists(isEmptyTag) =>
+        val init = templ.inits.find(_.tpe.syntax == "AbstractComponent").get
+        needed += AbstractCustomComponent
+        Patch.replaceTree(init.tpe, "AbstractCustomComponent") + templ.body.stats.filter(isEmptyTag).map(removeStatement).asPatch
       case templ: Template if templ.inits.exists(i => i.tpe.syntax == "AbstractComponent") && declaresTag(templ) =>
         val init = templ.inits.find(_.tpe.syntax == "AbstractComponent").get
         needed += ElementComponent
@@ -723,6 +742,12 @@ class ScalaEeUi extends SyntacticRule("ScalaEeUi") {
         }
         Patch.replaceTree(init.tpe, "ElementComponent") + computed.asPatch
     }.asPatch
+
+  private def isEmptyTag(stat: Stat): Boolean = stat match {
+    case Defn.Val(_, List(Pat.Var(Term.Name("tagName"))), _, Lit.String(""))  => true
+    case Defn.Def.After_4_7_3(_, Term.Name("tagName"), _, _, Lit.String("")) => true
+    case _                                                                    => false
+  }
 
   private def declaresTag(templ: Template): Boolean = {
     val inBody = templ.body.stats.exists {
@@ -740,18 +765,59 @@ class ScalaEeUi extends SyntacticRule("ScalaEeUi") {
   // ---------------------------------------------------------------------------------------------------------------
   // State (2.0, 14.2)
 
-  private def rewriteState(tree: Tree)(implicit doc: SyntacticDocument): Patch =
+  private def isDisposableType(tpe: Type): Boolean = tpe match {
+    case Type.Name("Disposable")                 => true
+    case Type.Select(_, Type.Name("Disposable")) => true
+    case _                                       => false
+  }
+
+  /**
+   * A nullary lambda that was a clean-up, given directly or as a block's last statement, as `Subscription.onClose { body }`:
+   * in braces, since `onClose(a = b)` would read an assignment as a named argument.
+   */
+  private def cleanUp(result: Tree, needed: scala.collection.mutable.Set[String], aliased: Set[String])(implicit
+    doc: SyntacticDocument
+  ): Patch = result match {
+    case f @ Term.Function.After_4_6_0(Term.ParamClause(Nil, _), body) =>
+      val owner = if (aliased("Disposable")) "Disposable" else "Subscription"
+      if (owner == "Subscription") needed += "com.anjunar.scalaee.property.Subscription"
+      val block = body match {
+        case b: Term.Block => b.pos.text
+        case other         => s"{ ${other.pos.text} }"
+      }
+      Patch.replaceTree(f, s"$owner.onClose $block")
+    case b: Term.Block if b.stats.nonEmpty => cleanUp(b.stats.last, needed, aliased)
+    case _                                 => Patch.empty
+  }
+
+  private def rewriteState(tree: Tree, needed: scala.collection.mutable.Set[String], aliased: Set[String])(implicit
+    doc: SyntacticDocument
+  ): Patch =
     tree.collect {
-      // observeWithoutInitial(f) to onChange((_, v) => f(v))
-      case a @ Term.Apply.After_4_6_0(Term.Select(qual, Term.Name("observeWithoutInitial")), Term.ArgClause(List(arg), None)) =>
-        val handler = arg match {
-          case Term.Function.After_4_6_0(Term.ParamClause(List(p), _), body) =>
-            s"(_, ${p.name.value}) => ${body.pos.text}"
-          case Term.Block(List(Term.Function.After_4_6_0(Term.ParamClause(List(p), _), body))) =>
-            s"(_, ${p.name.value}) => ${body.pos.text}"
-          case other => s"(_, value) => ${other.pos.text}(value)"
+      // addDisposable(() => body): 1.1.7's Disposable was a function, Property's Subscription is not.
+      case Term.Apply.After_4_6_0(fun, Term.ArgClause(List(f @ Term.Function.After_4_6_0(Term.ParamClause(Nil, _), _)), None))
+          if lastName(fun) == "addDisposable" =>
+        cleanUp(f, needed, aliased)
+      // A lambda 1.1.7 converted to a Disposable where one is declared, `def on(l: () => Unit): Disposable = { …;
+      // () => body }` or `val d: Disposable = () => body`: the same clean-up, as the result the definition declares.
+      case Defn.Def.After_4_7_3(_, _, _, Some(tpe), body) if isDisposableType(tpe) => cleanUp(body, needed, aliased)
+      case Defn.Val(_, _, Some(tpe), rhs) if isDisposableType(tpe)                => cleanUp(rhs, needed, aliased)
+      case Defn.Var.After_4_7_2(_, _, Some(tpe), rhs) if isDisposableType(tpe)    => cleanUp(rhs, needed, aliased)
+      // observeWithoutInitial(f) to onChange((_, v) => f(v)). A lambda keeps its body as it is, braces and all: only the
+      // method's name and the parameter change, so that a body of several statements stays in its block.
+      case a @ Term.Apply.After_4_6_0(Term.Select(qual, n @ Term.Name("observeWithoutInitial")), Term.ArgClause(List(arg), None)) =>
+        def withOld(f: Term.Function, p: Term.Param): Patch = {
+          // `media => …` gets its parentheses, `(media: T) => …` keeps them; the type comes from onChange's signature.
+          val parenthesized = f.tokens.head.is[Token.LeftParen]
+          Patch.replaceTree(p, if (parenthesized) s"_, ${p.name.value}" else s"(_, ${p.name.value})")
         }
-        Patch.replaceTree(a, s"${qual.pos.text}.onChange($handler)")
+        arg match {
+          case f @ Term.Function.After_4_6_0(Term.ParamClause(List(p), _), _) =>
+            Patch.replaceTree(n, "onChange") + withOld(f, p)
+          case Term.Block(List(f @ Term.Function.After_4_6_0(Term.ParamClause(List(p), _), _))) =>
+            Patch.replaceTree(n, "onChange") + withOld(f, p)
+          case other => Patch.replaceTree(a, s"${qual.pos.text}.onChange((_, value) => ${other.pos.text}(value))")
+        }
       // addDisposable to own
       case n @ Term.Name("addDisposable") => Patch.replaceTree(n, "own")
       // subscribeBidirectional(a, b) to b.bindBidirectional(a)
@@ -821,6 +887,208 @@ class ScalaEeUi extends SyntacticRule("ScalaEeUi") {
   }
 
   // ---------------------------------------------------------------------------------------------------------------
+  // The frontend mapper (2.0, 4.1 [D]): scalajs-ui-json is replaced by the family's mapper, which binds the classes
+  // Reflection describes (json-mapper 6). Its annotations keep their meaning; what a JsonSchema restated, a class's
+  // description gives; a document is a Json tree, read from what JSON.parse built through JsJson.
+
+  private val ReflectAnnotation = "com.anjunar.scalaee.reflection.annotation.reflect"
+  private val JsJsonName        = "com.anjunar.scalaee.json.js.JsJson"
+
+  /** What the mapper's section changes, and the trees it removes, which the renames leave alone. */
+  private final case class JsonRewrite(patch: Patch, removed: Seq[Tree])
+
+  /** The names the file imports from `ui.json`, by their name in the file, with their name in 1.1.7. */
+  private def jsonImports(tree: Tree): Map[String, String] =
+    tree.collect { case importer: Importer if importer.ref.syntax == "ui.json" =>
+      importer.importees.collect {
+        case Importee.Name(n)          => n.value -> n.value
+        case Importee.Rename(n, alias) => alias.value -> n.value
+      }
+    }.flatten.toMap
+
+  private def rewriteJson(tree: Tree, needed: scala.collection.mutable.Set[String])(implicit
+    doc: SyntacticDocument
+  ): JsonRewrite = {
+    val imported = jsonImports(tree)
+    if (imported.isEmpty) JsonRewrite(Patch.empty, Nil)
+    else {
+      def annotationName(t: Type): Option[String] = t match {
+        case Type.Name(n)                   => imported.get(n)
+        case Type.Annotate(Type.Name(n), _) => imported.get(n)
+        case _                              => None
+      }
+      def isDerivedSchema(t: Term): Boolean = t match {
+        case Term.ApplyType.After_4_6_0(Term.Select(Term.Name(s), Term.Name("derived")), _) =>
+          imported.get(s).contains("JsonSchema")
+        case _ => false
+      }
+      def typeName(t: Type): String = t match {
+        case Type.Name(n)        => n
+        case Type.Select(_, n)   => n.value
+        case Type.Apply.After_4_6_0(f, _) => typeName(f)
+        case _                   => ""
+      }
+
+      // `given JsonSchema[A] = JsonSchema.derived[A]` restated what A's description gives: it goes, A is described.
+      val derivedGivens = tree.collect { case g: Defn.GivenAlias if isDerivedSchema(g.body) => g }
+      val derived = derivedGivens.flatMap(_.body.collect { case Term.ApplyType.After_4_6_0(_, Type.ArgClause(List(t))) => typeName(t) }).toSet
+      // `@JsonSubTypes(new JsonSubType(classOf[B]), …)`: the subtypes are found in Reflection's registry; each is described.
+      val subtypeLists = tree.collect { case a @ Mod.Annot(init) if annotationName(init.tpe).contains("JsonSubTypes") => a }
+      val listed = subtypeLists.flatMap(_.collect {
+        case Term.ApplyType.After_4_6_0(Term.Name("classOf"), Type.ArgClause(List(t))) => typeName(t)
+      }).toSet
+
+      val patches = Seq.newBuilder[Patch]
+      derivedGivens.foreach(g => patches += removeStatement(g))
+      subtypeLists.foreach { a =>
+        val names = a.collect { case Term.ApplyType.After_4_6_0(Term.Name("classOf"), Type.ArgClause(List(t))) => typeName(t) }
+        patches += removeStatement(a)
+        patches += byHand(
+          a.pos,
+          s"JsonSubTypes: the subtypes come from Reflection's registry; describe each, @reflect (json-mapper 6.7): " +
+            names.mkString(", ")
+        )
+      }
+
+      // The classes the mapper binds, where the file shows it: a class with one of the mapper's annotations on itself or
+      // on its own members, one a schema was derived for, a listed subtype. Each is described, `@reflect`, written after
+      // its annotations. A model the file does not show this way is described by hand (the guide's section 5).
+      def nearestClass(t: Tree): Option[Tree] = t.parent match {
+        case Some(c @ (_: Defn.Class | _: Defn.Trait | _: Defn.Object)) => Some(c)
+        case Some(p)                                                  => nearestClass(p)
+        case None                                                     => None
+      }
+      tree.collect {
+        case c: Defn.Class
+            if !c.mods.exists { case Mod.Annot(i) => typeName(i.tpe) == "reflect"; case _ => false } && (
+              derived(c.name.value) || listed(c.name.value) ||
+                c.collect { case a @ Mod.Annot(i) if annotationName(i.tpe).nonEmpty && nearestClass(a).exists(_ eq c) => a }.nonEmpty
+            ) =>
+          val at = c.mods.find(!_.is[Mod.Annot]).map(_.tokens.head).getOrElse(
+            c.tokens.find(_.is[Token.KwClass]).get
+          )
+          needed += ReflectAnnotation
+          patches += Patch.addLeft(at, "@reflect ")
+      }
+
+      // The member annotations: `@(JsonId @field)()` is `@JsonId`, the family binds a constructor var's annotation as it
+      // is (json-mapper A-J7). `JsonIgnore`'s flags said what is mapped; the family's say what is ignored.
+      var metaAnnotations = 0
+      var rewrittenMeta   = 0
+      tree.collect { case Type.Annotate(_, annots) if annots.exists(_.init.tpe.syntax == "field") => metaAnnotations += 1 }
+      tree.collect {
+        case a @ Mod.Annot(init) if annotationName(init.tpe).exists(n => n != "JsonSubTypes" && n != "JsonSubType") =>
+          val original = annotationName(init.tpe).get
+          init.tpe match {
+            case Type.Annotate(name, annots) =>
+              rewrittenMeta += 1
+              val toks  = a.tokens
+              val open  = toks.find(t => t.is[Token.LeftParen] && t.pos.end <= name.pos.start)
+              val close = toks.find(t => t.is[Token.RightParen] && t.pos.start >= annots.last.pos.end)
+              patches += Patch.removeTokens(open.toList ++ close.toList)
+              patches += Patch.removeTokens(toks.filter(t => t.pos.start >= name.pos.end && close.exists(c => t.pos.end <= c.pos.start)))
+            case _ => ()
+          }
+          // An empty argument clause goes: `@JsonId`.
+          init.argClauses.foreach { clause =>
+            if (clause.values.isEmpty) {
+              val end = init.tpe.pos.end
+              patches += Patch.removeTokens(a.tokens.filter(t => t.pos.start >= end && (t.is[Token.LeftParen] || t.is[Token.RightParen])))
+            }
+          }
+          if (original == "JsonIgnore") patches += ignoreFlags(init.argClauses.flatMap(_.values))
+          if (original == "JsonProperty") {
+            val args = init.argClauses.flatMap(_.values)
+            val model = args.exists {
+              case Term.Assign(Term.Name("model"), _)                => true
+              case Term.ApplyType.After_4_6_0(Term.Name("classOf"), _) => true
+              case _                                                 => false
+            } || args.size > 1
+            if (model)
+              patches += byHand(a.pos, "JsonProperty's model has no counterpart: the family binds the declared type (json-mapper 6.4)")
+          }
+      }
+      // `import scala.annotation.meta.field` goes when the mapper's annotations were its only use.
+      if (metaAnnotations > 0 && metaAnnotations == rewrittenMeta)
+        tree.collect {
+          case i @ Import(List(Importer(ref, List(Importee.Name(n)))))
+              if ref.syntax == "scala.annotation.meta" && n.value == "field" =>
+            patches += removeStatement(i)
+        }
+
+      // The mapper's calls: `deserialize[M](value)` reads the tree `JSON.parse` built; the rest is the developer's.
+      val mapperName = imported.collectFirst { case (local, "JsonMapper") => local }
+      mapperName.foreach { m =>
+        tree.collect {
+          case a @ Term.Apply.After_4_6_0(fun, Term.ArgClause(List(arg), None)) if selectOf(fun).exists(isCall(_, m, "deserialize")) =>
+            needed += JsJsonName
+            patches += Patch.replaceTree(selectOf(fun).get.name, "permitAll.read")
+            arg match {
+              // `deserialize[M](_)` was a function of the document; inside `fromJs(…)` the placeholder would be another's.
+              case p: Term.Placeholder =>
+                patches += Patch.addLeft(a, "value => ") + Patch.replaceTree(p, "JsJson.fromJs(value)")
+              case _ =>
+                patches += Patch.addLeft(arg, "JsJson.fromJs(") + Patch.addRight(arg, ")")
+            }
+          case s @ Term.Select(Term.Name(`m`), Term.Name("serialize")) =>
+            patches += byHand(
+              s.pos,
+              "JsonMapper.serialize sent the changed properties only; the family writes the whole document: " +
+                "JsJson.toJs(JsonMapper.permitAll.write(model)), which a merging server takes as it is (json-mapper 8.2); " +
+                "sending only what changed is the mapper's tracking (12)"
+            )
+          case s @ Term.Select(Term.Name(`m`), Term.Name(other)) if other != "deserialize" && other != "permitAll" =>
+            patches += byHand(s.pos, s"JsonMapper.$other: the family's JsonMapper.permitAll, read[T](json) and write(value) (json-mapper 15.1)")
+          case a @ Term.Apply.After_4_6_0(Term.Name(`m`), _) =>
+            patches += byHand(a.pos, "JsonMapper(schemas): the family's JsonMapper.permitAll binds every described class (json-mapper 15.1)")
+          case a @ Term.Apply.After_4_6_0(fun, Term.ArgClause(args, _)) if args.size > 1 && selectOf(fun).exists(isCall(_, m, "deserialize")) =>
+            patches += byHand(a.pos, "JsonMapper.deserialize with a descriptor: the family's read[T](json) with a TypeToken[T] (json-mapper 15.1)")
+        }
+      }
+      // A schema written out, not derived: the class's description takes its place.
+      imported.collectFirst { case (local, "JsonSchema") => local }.foreach { s =>
+        tree.collect {
+          case a @ Term.Apply.After_4_6_0(fun, _)
+              if (fun match {
+                case Term.Name(`s`)                                => true
+                case Term.ApplyType.After_4_6_0(Term.Name(`s`), _) => true
+                case _                                             => false
+              }) && !derivedGivens.exists(g => a.pos.start >= g.pos.start && a.pos.end <= g.pos.end) =>
+            patches += byHand(
+              a.pos,
+              "a JsonSchema written out: describe the class (@reflect); a TypeToken[T] takes the schema's place (json-mapper 6)"
+            )
+        }
+      }
+      JsonRewrite(patches.result().asPatch, derivedGivens ++ subtypeLists)
+    }
+  }
+
+  /** `JsonIgnore(serializable, deserializable)` said what is mapped, `JsonIgnore(output, input)` says what is ignored. */
+  private def ignoreFlags(args: Seq[Term]): Patch = {
+    def negated(v: Term): String = v match {
+      case Lit.Boolean(b) => (!b).toString
+      case other          => s"!(${other.syntax})"
+    }
+    args.zipWithIndex.map {
+      case (a @ Term.Assign(Term.Name("serializable"), v), _)   => Patch.replaceTree(a, s"output = ${negated(v)}")
+      case (a @ Term.Assign(Term.Name("deserializable"), v), _) => Patch.replaceTree(a, s"input = ${negated(v)}")
+      case (v, _)                                                => Patch.replaceTree(v, negated(v))
+    }.asPatch
+  }
+
+  private def selectOf(fun: Term): Option[Term.Select] = fun match {
+    case s: Term.Select                                   => Some(s)
+    case Term.ApplyType.After_4_6_0(s: Term.Select, _)    => Some(s)
+    case _                                                => None
+  }
+
+  private def isCall(s: Term.Select, owner: String, method: String): Boolean = s match {
+    case Term.Select(Term.Name(`owner`), Term.Name(`method`)) => true
+    case _                                                   => false
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
   // Forms (2.0, 14.2): input("name") to input(_.name)
 
   private val fieldFunctions =
@@ -850,10 +1118,11 @@ class ScalaEeUi extends SyntacticRule("ScalaEeUi") {
   // ---------------------------------------------------------------------------------------------------------------
   // Renamed names and the by-hand column
 
-  private def renameUses(tree: Tree, renamed: Map[String, String], aliased: Set[String]): Patch =
+  private def renameUses(tree: Tree, renamed: Map[String, String], aliased: Set[String], removed: Seq[Tree]): Patch =
     if (renamed.isEmpty) Patch.empty
     else
       tree.collect {
+        case n: Name if removed.exists(r => n.pos.start >= r.pos.start && n.pos.end <= r.pos.end) => Patch.empty
         // `Disposable(f)`: the companion's apply is another method of the new type. Under an alias (see
         // `shadowedRenames`) the alias stays: `Disposable.onClose(f)`.
         case n @ Term.Name(v)

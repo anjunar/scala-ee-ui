@@ -62,6 +62,9 @@ lazy val scalaV      = "3.9.0"
 lazy val familyV     = "1.0.0-SNAPSHOT"
 lazy val scalafixV   = "0.14.9"
 lazy val reflectionV = "1.0.1-SNAPSHOT" // UI8, XR-UI10: ADR-030 of Reflection
+// UI8: the site's editor page is scalajs-ember's editor control (Q-U5), from ember's port on Scala EE UI. The site is not
+// published, so this is the one place this build reads a library built on it; until ember releases it, from ~/.ivy2/local.
+lazy val emberV      = sys.props.getOrElse("site.ember.version", "2.0.0-SNAPSHOT")
 
 ThisBuild / organization  := "com.anjunar"
 ThisBuild / scalaVersion  := scalaV
@@ -207,11 +210,12 @@ lazy val browserWebAuthn = projectMatrix
 lazy val browserModule = Seq(libraryDependencies += "org.scalatest" %% "scalatest" % scalatestV % Test)
 
 // Browser nodes without a DOM for those suites (`TestRoot`, `TestElement`): 1.x's test cursors' nodes, without the cursor.
+// Published: a library's suites need it as well, since a render root of its own cannot be written outside `ui` (UI8).
 lazy val browserTestkit = projectMatrix
   .in(file("browser-testkit"))
   .withId("browser-testkit")
   .dependsOn(browser)
-  .settings(name := "scala-ee-ui-browser-testkit", publish / skip := true)
+  .settings(name := "scala-ee-ui-browser-testkit")
   .jsPlatform(scalaVersions = Seq(scalaV))
 
 lazy val browserRouter = projectMatrix
@@ -533,6 +537,7 @@ lazy val site = projectMatrix
     name            := "scala-ee-ui-site",
     publish / skip  := true,
     reflectionScope := ReflectionScope.Annotated,
+    libraryDependencies += "com.anjunar" %% "scalajs-ember-control" % emberV,
     // site/site.config.json is the one source of the deployment path and the site's metadata (the demo's generator).
     Compile / sourceGenerators += Def.task {
       SiteConfigGenerator(
@@ -565,10 +570,18 @@ lazy val site = projectMatrix
   )
   .jsPlatform(
     scalaVersions = Seq(scalaV),
+    // The demo's linker configuration (scalajs-ui 1.1.7's commonJsSettings): ES modules, ES2021, whose regular
+    // expressions the editor's Markdown codec needs (`(?m)` is ES2018 to Scala.js; under the default ES2015 the editor
+    // shows the linker's message in place of its view), and source maps relative to the folder each link writes, so
+    // that the published map names no path of the machine that built it.
     settings = browserModule ++ Seq(
-      scalaJSLinkerConfig ~= (_.withModuleKind(ModuleKind.ESModule)),
+      scalaJSLinkerConfig ~= (_.withModuleKind(ModuleKind.ESModule).withESFeatures(_.withESVersion(ESVersion.ES2021))),
       Compile / fastLinkJS / scalaJSLinkerOutputDirectory := (ThisBuild / baseDirectory).value / "site" / "target" / "vite" / "fastopt",
-      Compile / fullLinkJS / scalaJSLinkerOutputDirectory := (ThisBuild / baseDirectory).value / "site" / "target" / "vite" / "fullopt"
+      Compile / fullLinkJS / scalaJSLinkerOutputDirectory := (ThisBuild / baseDirectory).value / "site" / "target" / "vite" / "fullopt",
+      Compile / fastLinkJS / scalaJSLinkerConfig := (Compile / fastLinkJS / scalaJSLinkerConfig).value
+        .withRelativizeSourceMapBase(Some((Compile / fastLinkJS / scalaJSLinkerOutputDirectory).value.toURI)),
+      Compile / fullLinkJS / scalaJSLinkerConfig := (Compile / fullLinkJS / scalaJSLinkerConfig).value
+        .withRelativizeSourceMapBase(Some((Compile / fullLinkJS / scalaJSLinkerOutputDirectory).value.toURI))
     )
   )
 

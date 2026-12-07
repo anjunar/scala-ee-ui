@@ -121,6 +121,11 @@ object AppRoutes {
           ImageCropperPage.render()
         })
       },
+      Route.view("/editor") { context =>
+        Future.successful(Route.component {
+          EditorPage.render(context)
+        })
+      },
       Route.view("/tabs") { _ =>
         Future.successful(Route.component {
           TabsPage.render()

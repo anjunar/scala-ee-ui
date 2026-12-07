@@ -146,8 +146,8 @@ class AppSsrSpec extends AsyncFlatSpec with Matchers {
     }
   }
 
-  // The editor's page returns with scalajs-ember's port (Q-U5, 19.2; UI8 step 6), and these two with it.
-  ignore should "render the Markdown editor writable with external mode actions" in {
+  // The editor is scalajs-ember's module scalajs-ember-control (Q-U5, 19.2; UI8).
+  it should "render the Markdown editor writable with external mode actions" in {
     render("/editor").map { html =>
       html should include("data-scalajs-ui-editor-format=\"markdown\"")
       html should include(
@@ -159,7 +159,7 @@ class AppSsrSpec extends AsyncFlatSpec with Matchers {
     }
   }
 
-  ignore should "render the Markdown editor as a textarea for the editable query" in {
+  it should "render the Markdown editor as a textarea for the editable query" in {
     render("/editor?article.editor=editable").map { html =>
       html should include(
         "<textarea class=\"scalajs-ui-editor__markdown-textarea\" name=\"article\""

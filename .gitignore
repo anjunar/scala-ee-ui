@@ -29,6 +29,10 @@ node_modules
 # UI8's copies of scalajs-ember 1.0.4 (85a0b74, git archive): the unchanged baseline and the pilot; the change is pilot/ember.patch
 /pilot/ember/
 /pilot/ember-baseline/
+# UI8's copies of anjunar-stack (7ea314cd, git archive): the application's pilot; the change is pilot/anjunar-stack.patch.
+# The folder keeps the repository's name: its build refers to itself as ../anjunar-stack.
+/pilot/anjunar-stack/
+/pilot/anjunar-stack-baseline/
 rules/fixtures/work/
 site/target/
 site/dist/

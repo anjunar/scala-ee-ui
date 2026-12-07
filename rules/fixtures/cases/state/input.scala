@@ -1,6 +1,6 @@
 package app
 
-import ui.core.state.{CompositeDisposable, ListProperty, Property}
+import ui.core.state.{CompositeDisposable, Disposable, ListProperty, Property}
 
 final class Model {
   val name  = Property("")
@@ -8,8 +8,35 @@ final class Model {
   private val bag = new CompositeDisposable()
   name.observeWithoutInitial(value => println(value))
   name.observeWithoutInitial(println)
+  other.observeWithoutInitial { value =>
+    val trimmed = value.trim
+    println(trimmed)
+  }
+  other.observeWithoutInitial((value: String) => println(value))
   addDisposable(bag)
   subscribeBidirectional(name, other)
+  private var active = true
+  addDisposable(() => active = false)
+  name.addDisposable(() => {
+    active = false
+    println("closed")
+  })
+}
+
+object Events {
+  private var listeners = Set.empty[() => Unit]
+
+  def onChanged(listener: () => Unit): Disposable = {
+    listeners += listener
+    () => listeners -= listener
+  }
+
+  def onClosed(listener: () => Unit): Disposable = () => listener()
+
+  val closing: Disposable = () => {
+    listeners = Set.empty
+    println("closed")
+  }
 }
 
 object Lists {

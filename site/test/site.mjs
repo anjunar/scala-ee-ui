@@ -34,6 +34,7 @@ export const settling = {
   '/data-grid': { within: '.scalajs-ui-viewport__content', why: 'the route waits for its data (1.1.7)' },
   '/rendering': { within: '.scalajs-ui-viewport__content', why: 'the route waits for its data (1.1.7)' },
   '/virtual-list': { within: '.ui-virtual-list', why: 'the list drops the pager it renders for crawlers and trims to the window (1.1.7)' },
+  '/editor': { within: '.scalajs-ui-editor', why: 'the editor adds its rich surface and ribbon to the server\'s textarea (1.1.7)' },
 };
 
 /**
@@ -123,20 +124,22 @@ export function pageTokens(html, { anchors = true } = {}) {
 
 /**
  * Where a page differs from 1.1.7's on purpose. `anchors: false` compares a page without its comment anchors; `tokens`
- * names the tokens of 1.1.7's page, by their start, that may differ.
+ * names the tokens of 1.1.7's page, by their start, that may differ; `lineEndings: true` reads 1.1.7's page with LF.
  */
 export const intended = {
   '/overview': { tokens: ['The declarative Scala DSL', 'Die deklarative Scala-DSL'], why: 'its introduction names one kernel and JavaFX, not one runtime and TypeScript' },
   '/table': { tokens: ['Dragging the \\"Book\\"', 'The snap-to-grid policy replaces'], why: '1.1.7 showed a stray backslash before the quotes' },
   '/calendar': { tokens: ['<button class="ui-calendar__nav'], why: 'the German page translates the buttons\' labels, as the page asks; 1.1.7 kept them English before and after hydration' },
   '/carousel': { anchors: false, why: '1.x\'s unkeyed foreach over the slides is a dynamic in 2.0 (6.7, F29), so the anchors around the slides differ; elements and texts do not' },
+  '/editor': { lineEndings: true, tokens: ['Markdown: 389 characters'], why: 'the demo\'s Markdown is a multi-line literal, which takes its source file\'s line endings: 1.1.7\'s markup was rendered from U0\'s Windows checkout of 1.1.7, whose sources had CRLF (core.autocrlf), so its text had 13 carriage returns and counted 389 characters; the site\'s sources are LF (376). 1.1.7\'s text is compared with LF' },
 };
 
 /** The tokens in which a page differs from 1.1.7's, beyond what `intended` allows. */
 export function unexpectedDifferences(route, siteHtml, html117) {
   const allowed = intended[route] ?? {};
   const options = { anchors: allowed.anchors ?? true };
-  const site = pageTokens(siteHtml, options), old = pageTokens(html117, options);
+  const site = pageTokens(siteHtml, options);
+  const old = pageTokens(allowed.lineEndings ? html117.replace(/\r\n/g, '\n') : html117, options);
   const differences = [];
   for (let i = 0; i < Math.max(site.length, old.length); i++) {
     if (site[i] === old[i]) continue;

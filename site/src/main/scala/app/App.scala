@@ -109,8 +109,14 @@ class App(
         i18n"VirtualList",
         i18n"Variable-height visible ranges",
         "/virtual-list"
+      ),
+      // The editor is scalajs-ember's module scalajs-ember-control (Q-U5, 19.2; UI8).
+      NavEntry(
+        i18n"Editor",
+        i18n"Editor",
+        i18n"Markdown values and composable plugins",
+        "/editor"
       )
-      // The editor's page returns with scalajs-ember's port (Q-U5, 19.2).
     )
 
   private val routes =
