@@ -1,0 +1,167 @@
+# Getting started
+
+Scala EE UI writes a user interface once, in a Scala DSL, and runs it in the browser, on the server and in JavaFX. One
+kernel owns the components, their lifetime and their state; each platform adds its widgets and the way they are
+mounted. This guide builds the same counter for the browser and for JavaFX, then renders it on the server.
+
+What you need: JDK 25 (Scala 3.9 needs 17, OpenJFX 25 needs 23), sbt 2.1.2, Scala 3.9.0, and for the browser Scala.js 1.23.0
+and a browser or Node.js.
+
+> Until 1.0 is on Maven Central, publish this repository locally first: `sbt --server publishLocal` in its root.
+
+## 1. In the browser
+
+The site's starter is a complete sbt project: `site/starter/` in this repository, downloadable from the landing page.
+`sbt site-starterJS/fastLinkJS` in this repository builds it against the current sources, so it cannot drift.
+
+`project/build.properties`:
+
+```
+sbt.version=2.1.2
+```
+
+`project/plugins.sbt`:
+
+```scala
+addSbtPlugin("org.scala-js" % "sbt-scalajs" % "1.23.0")
+```
+
+`build.sbt`:
+
+```scala
+import org.scalajs.linker.interface.ModuleKind
+
+enablePlugins(ScalaJSPlugin)
+
+name                            := "ui-starter"
+scalaVersion                    := "3.9.0"
+scalaJSUseMainModuleInitializer := true
+scalaJSLinkerConfig ~= (_.withModuleKind(ModuleKind.ESModule))
+Compile / fastLinkJS / scalaJSLinkerOutputDirectory := baseDirectory.value / "public"
+libraryDependencies += "com.anjunar" %% "scala-ee-ui-browser" % "1.0.0"
+```
+
+`src/main/scala/example/Counter.scala`, the component:
+
+```scala
+package example
+
+import com.anjunar.scalaee.property.Property
+import com.anjunar.scalaee.ui.dsl.DslLayer.render
+import com.anjunar.scalaee.ui.html.Button.button
+import com.anjunar.scalaee.ui.html.ElementComponent
+import com.anjunar.scalaee.ui.html.EventDsl.onClick
+import com.anjunar.scalaee.ui.html.TextComponent.text
+import com.anjunar.scalaee.ui.html.VBox.vbox
+
+final class Counter extends ElementComponent {
+  val tagName = "div"
+
+  override def compose(): Unit =
+    render(this) {
+      val count = Property(0)
+      vbox {
+        text(count.map(n => s"Count: $n")) {}
+        button("Increment") { onClick(_ => count.set(count.get + 1)) }
+      }
+    }
+}
+```
+
+`src/main/scala/example/Main.scala` mounts it into the page:
+
+```scala
+package example
+
+import com.anjunar.scalaee.ui.browser.UiBrowser
+import org.scalajs.dom
+
+object Main {
+  def main(args: Array[String]): Unit =
+    UiBrowser.render(dom.document.getElementById("root"))(new Counter)
+}
+```
+
+`index.html` loads the linked module:
+
+```html
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Scala EE UI counter</title>
+<div id="root"></div>
+<script type="module" src="./public/main.js"></script>
+</html>
+```
+
+Run `sbt fastLinkJS`, serve the directory with any static server (an ES module is not loaded from `file:`), and open
+`index.html`. The label follows the property: `count.map(...)` is a holder, and `text` keeps the node in step with it
+for as long as the component lives.
+
+## 2. In JavaFX
+
+The same component, with JavaFX's widgets. Depend on `scala-ee-ui-javafx-controls` and on OpenJFX for your platform
+(the site's snippet is `site/snippets/javafx/`, compiled by `sbt site-snippets/compile`):
+
+```scala
+package example
+
+import com.anjunar.scalaee.property.Property
+import com.anjunar.scalaee.ui.dsl.DslLayer.render
+import com.anjunar.scalaee.ui.component.AbstractCustomComponent
+import com.anjunar.scalaee.ui.javafx.component.FxRuntime
+import com.anjunar.scalaee.ui.javafx.control.button.Button.button
+import com.anjunar.scalaee.ui.javafx.control.text.Label.label
+import com.anjunar.scalaee.ui.javafx.dsl.EventDsl.onAction
+import com.anjunar.scalaee.ui.javafx.dsl.LayoutDsl.spacing
+import com.anjunar.scalaee.ui.javafx.layout.VBox.vbox
+
+final class Counter extends AbstractCustomComponent {
+  override def compose(): Unit =
+    render(this) {
+      val count = Property(0)
+      vbox {
+        spacing = 12
+        label(count.map(n => s"Count: $n")) {}
+        button("Increment") { onAction(_ => count.set(count.get + 1)) }
+      }
+    }
+}
+
+object Main {
+  def main(args: Array[String]): Unit =
+    FxRuntime.launch("Counter", width = 360, height = 200, args = args)(new Counter)
+}
+```
+
+What changed: the imports, `label` for `text`, `onAction` for `onClick`, and `FxRuntime.launch` for `UiBrowser.render`.
+The state, the blocks and the component's shape did not. A view model that only uses `Property` and the core's
+statements is shared between both views unchanged; the sample in `sample/` does that (`sample/shared`, `sample/web`).
+
+## 3. On the server, then hydrated
+
+The browser module renders the same tree to HTML on Node.js and claims that markup in the browser instead of building
+it again. Server side (`scala-ee-ui-ssr`):
+
+```scala
+import com.anjunar.scalaee.ui.ssr.UiServer
+
+val html: String = UiServer.renderToString()(new Counter)
+```
+
+`renderToStringAsync` waits for the futures a tree starts (route loaders, remote data) before it writes, with a
+deadline. Browser side, the boot hydrates the document and falls back to a client render outside development builds:
+
+```scala
+UiBrowser.boot(dom.document)(new Page(url))(renderOnClient())
+```
+
+The documentation site (`site/`) is a complete example: `site/src/main/scala/app/Main.scala` exports `renderSsr` for
+its Node.js server and `boot` for the browser.
+
+## 4. Where to go next
+
+* [The concepts](concepts.md): components, the DSL, state, statements, context, lifetime, the environment.
+* [Migrating from scalajs-ui 1.1.x](migrating-from-scalajs-ui.md): the rule set `ScalaEeUi` and what it leaves to you.
+* [Migrating from scala-jfx](migrating-from-scala-jfx.md).
+* The site, run locally: `sbt siteJS/fastLinkJS`, then `npm run dev` in `site/` (`site/package.json`).
