@@ -4,9 +4,8 @@ import com.anjunar.scalaee.ui.ssr.{SsrRoot, UiServer}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import com.anjunar.scalaee.ui.component.{AbstractComponent, Runtime}
-import com.anjunar.scalaee.ui.dsl.DslLayer.render
 import com.anjunar.scalaee.property.Property
-import com.anjunar.scalaee.ui.forms.validators.NotBlankValidator
+import com.anjunar.scalaee.ui.i18n.I18n
 
 class NativeControlsSpec extends AnyFlatSpec with Matchers {
 
@@ -27,16 +26,16 @@ class NativeControlsSpec extends AnyFlatSpec with Matchers {
       new ControlRoot {
         override protected def content(using AbstractComponent): Unit = {
           form = Form.form(model) {
-            text = Input.input("name") {}
-            area = TextAreaInput.textAreaInput("notes") {}
+            text = Input.input(_.name) {}
+            area = TextAreaInput.textAreaInput(_.notes) {}
             select = SelectInput.selectInput(
-              "kind",
+              _.kind,
               Seq(
                 SelectOption("CLUB", Property("Club")),
                 SelectOption("FESTIVAL", Property("Festival"))
               )
             ) {}
-            check = CheckboxInput.checkboxInput("published") {}
+            check = CheckboxInput.checkboxInput("published") {} // by name, next to the selectors
           }
         }
       },
@@ -45,10 +44,10 @@ class NativeControlsSpec extends AnyFlatSpec with Matchers {
     )
 
     form.fields.keySet.toSeq shouldBe Seq("name", "notes", "kind", "published")
-    text.valueProperty.get shouldBe "Ada"
-    area.valueProperty.get shouldBe "First line\nSecond line"
-    select.valueProperty.get shouldBe "CLUB"
-    check.valueProperty.get shouldBe true
+    text.value.get shouldBe "Ada"
+    area.value.get shouldBe "First line\nSecond line"
+    select.value.get shouldBe "CLUB"
+    check.value.get shouldBe true
     cursor.collectHtml() should include(
       "<textarea name=\"notes\">First line\nSecond line</textarea>"
     )
@@ -61,19 +60,19 @@ class NativeControlsSpec extends AnyFlatSpec with Matchers {
     notes.set("Updated")
     kind.set("FESTIVAL")
     published.set(false)
-    text.valueProperty.get shouldBe "Grace"
-    area.valueProperty.get shouldBe "Updated"
-    select.valueProperty.get shouldBe "FESTIVAL"
-    check.valueProperty.get shouldBe false
+    text.value.get shouldBe "Grace"
+    area.value.get shouldBe "Updated"
+    select.value.get shouldBe "FESTIVAL"
+    check.value.get shouldBe false
     cursor.collectHtml() should include(
       "<option value=\"FESTIVAL\" selected=\"selected\">Festival</option>"
     )
     check.host.attribute("checked") shouldBe None
 
-    text.valueProperty.set("Augusta")
-    area.valueProperty.set("Another note")
-    select.valueProperty.set("CLUB")
-    check.valueProperty.set(true)
+    text.value.set("Augusta")
+    area.value.set("Another note")
+    select.value.set("CLUB")
+    check.value.set(true)
     name.get shouldBe "Augusta"
     notes.get shouldBe "Another note"
     kind.get shouldBe "CLUB"
@@ -108,13 +107,14 @@ class NativeControlsSpec extends AnyFlatSpec with Matchers {
       UiServer.environment()
     )
 
-    area.valueProperty.get shouldBe "Initial"
+    area.value.get shouldBe "Initial"
     source.set("")
-    area.validators.add(NotBlankValidator("Required"))
-    area.validate(forceVisible = true) shouldBe Seq("Required")
-    area.valueProperty.set("Ready")
+    area.checks.add(Check[String](I18n.literal("Required"))(_.isBlank))
+    area.validate() shouldBe false
+    area.messages.get shouldBe Vector("Required")
+    area.value.set("Ready")
     source.get shouldBe "Ready"
-    area.validate(forceVisible = true) shouldBe empty
+    area.validate() shouldBe true
 
     area.editable = false
     select.editable = false

@@ -1,27 +1,29 @@
 package com.anjunar.scalaee.ui.forms
 
-import com.anjunar.scalaee.ui.html.ElementComponent
+import com.anjunar.scalaee.property.path.PropertyPath
+import com.anjunar.scalaee.property.{Property, ReadOnlyProperty}
+import com.anjunar.scalaee.reflection.TypeToken
 import com.anjunar.scalaee.ui.browser.Rendering
 import com.anjunar.scalaee.ui.component.AbstractComponent
 import com.anjunar.scalaee.ui.dsl.DslLayer
 import com.anjunar.scalaee.ui.dsl.DslLayer.render
+import com.anjunar.scalaee.ui.html.ElementComponent
 import com.anjunar.scalaee.ui.html.EventDsl.on
-import com.anjunar.scalaee.property.{Property, Subscription}
-import com.anjunar.scalaee.ui.forms.Form.FormContext
 
 /** Native textarea with the same form binding and validation lifecycle as [[Input]]. */
 final class TextAreaInput(val name: String, val standalone: Boolean = false)
     extends ElementComponent,
-      ValueControl[String],
+      FieldControl[String],
       Placeholder {
 
-  val tagName                         = "textarea"
-  val valueProperty: Property[String] = Property("")
+  val tagName                       = "textarea"
+  val value: Property[String]       = Property("")
+  def valueToken: Option[TypeToken[String]] = Some(Input.stringToken)
 
   override def compose(): Unit = {
     // The textarea's RCDATA is the value adapter's: while it hydrates, it takes the server's content as it is and the
     // element claims all of it.
-    val content = claimTextAreaContent(valueProperty.get)
+    val content = claimTextAreaContent(value.get)
     // While the page hydrates, the textarea may already hold what the user typed before the client
     // took over. The server-rendered text is its default value, so a different live value is an
     // edit to keep. It is pushed once the control is registered -- earlier, the binding's initial
@@ -35,52 +37,53 @@ final class TextAreaInput(val name: String, val standalone: Boolean = false)
       on("input") { _ =>
         if (editableProperty.get) {
           dirtyProperty.set(true)
-          valueProperty.set(content.value)
-        } else content.setValue(valueProperty.get)
+          value.set(content.value)
+        } else content.setValue(value.get)
       }
       on("focus")(_ => focusedProperty.set(true))
-      on("blur") { _ =>
-        focusedProperty.set(false)
-        validate()
-      }
+      on("blur")(_ => focusedProperty.set(false))
 
-      own(valueProperty.observe { value =>
-        content.setValue(Option(value).getOrElse(""))
-        validate()
-      })
+      own(value.observe(text => content.setValue(Option(text).getOrElse(""))))
       own(editableProperty.observe { editable =>
         setProperty("readOnly", !editable)
-        if (!editable) content.setValue(valueProperty.get)
+        if (!editable) content.setValue(value.get)
       })
-      own(validators.onChange(_ => validate()))
-      own(dirtyProperty.observe(_ => validate()))
+      observeChecks()
 
-      if (!standalone) {
-        val controller = FormContext.inject.getOrElse(
-          throw new IllegalStateException(
-            s"TextAreaInput '$name' requires a Form or FieldSet context."
-          )
-        )
-        controller.register(this)
-        own(Subscription.onClose(controller.unregister(this)))
-      }
+      Fields.register(this, standalone)
 
-      hydratedEdit.foreach { value =>
+      hydratedEdit.foreach { edit =>
         dirtyProperty.set(true)
-        valueProperty.set(value)
+        value.set(edit)
       }
     }
   }
 
-  override protected def setPlaceholder(value: String): Unit =
-    setAttribute("placeholder", Option(value).getOrElse(""))
+  override protected def setPlaceholder(text: String): Unit =
+    setAttribute("placeholder", Option(text).getOrElse(""))
 }
 
 object TextAreaInput {
   export Editable.{editable, editable_=, editableProperty}
 
+  /** A text area bound to the member that `selector` names (D4). */
+  inline def textAreaInput[M, V](using form: Formular[M])(inline selector: M => ReadOnlyProperty[V])(
+      body: TextAreaInput ?=> Unit
+  )(using parent: AbstractComponent, converter: Converter[V, String]): TextAreaInput =
+    bound(FieldBinding.path(PropertyPath[M](selector)(using Fields.token(form)), converter))(body)
+
+  /** A text area bound by name to a `String` holder (D5). */
   def textAreaInput(name: String, standalone: Boolean = false)(
       body: TextAreaInput ?=> Unit = {}
-  )(using AbstractComponent): TextAreaInput =
-    DslLayer.child(new TextAreaInput(name, standalone))(body)
+  )(using AbstractComponent): TextAreaInput = {
+    val control = new TextAreaInput(name, standalone)
+    control.fieldBinding = FieldBinding.byName(name)
+    DslLayer.child(control)(body)
+  }
+
+  private[forms] def bound(binding: FieldBinding)(body: TextAreaInput ?=> Unit)(using AbstractComponent): TextAreaInput = {
+    val control = new TextAreaInput(binding.name)
+    control.fieldBinding = binding
+    DslLayer.child(control)(body)
+  }
 }

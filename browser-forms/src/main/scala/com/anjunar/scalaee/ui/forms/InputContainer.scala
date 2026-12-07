@@ -69,7 +69,7 @@ final class InputContainer(body: => (AbstractComponent ?=> Unit))
         divider.classCondition("invalid", control.invalidProperty)
 
         DslLayer.renderInto(errorsHost) {
-          text(computed { control.errors().snapshot.mkString(", ") }) {}
+          text(computed { control.messages().mkString(", ") }) {}
         }
       }
     }

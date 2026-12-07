@@ -15,7 +15,8 @@ import com.anjunar.scalaee.ui.html.Div.div
 import com.anjunar.scalaee.ui.html.TextComponent.text
 import com.anjunar.scalaee.property.{ListProperty, Property, ReadOnlyProperty, Subscription, computed}
 import com.anjunar.scalaee.ui.statement.foreach
-import com.anjunar.scalaee.ui.forms.Form.FormContext
+import com.anjunar.scalaee.property.path.PropertyPath
+import com.anjunar.scalaee.reflection.TypeToken
 import com.anjunar.scalaee.ui.viewport.Overlay
 import com.anjunar.scalaee.ui.viewport.Overlay.*
 import org.scalajs.dom
@@ -24,16 +25,18 @@ import com.anjunar.scalaee.ui.browser.UiEvent
 final class ComboBox[T] private (
     val name: String,
     val standalone: Boolean,
-    configure: ComboBox[T] ?=> Unit
+    configure: ComboBox[T] ?=> Unit,
+    token: Option[TypeToken[T]]
 ) extends ElementComponent,
-      Control[T],
+      FieldControl[T],
       Placeholder {
 
   import ComboBox.*
 
   override val tagName: String = "div"
 
-  val valueProperty: Property[T]                      = Property(null.asInstanceOf[T])
+  val value: Property[T]                              = Property(null.asInstanceOf[T])
+  def valueToken: Option[TypeToken[T]]                = token
   val selectionProperty: ListProperty[T]              = ListProperty()
   val itemsProperty: ListProperty[T]                  = ListProperty()
   val openProperty: Property[Boolean]                 = Property(false)
@@ -86,10 +89,7 @@ final class ComboBox[T] private (
 
       onClick(_ => toggle())
       on("focus")(_ => focusedProperty.set(true))
-      on("blur") { _ =>
-        focusedProperty.set(false)
-        validate()
-      }
+      on("blur")(_ => focusedProperty.set(false))
       on("keydown")(handleKeyDown)
 
       div {
@@ -179,16 +179,8 @@ final class ComboBox[T] private (
         }
       }
 
-      own(validators.onChange(_ => validate()))
-      own(dirtyProperty.observe(_ => validate()))
-
-      if (!standalone) {
-        val controller = FormContext.inject.getOrElse(
-          throw new IllegalStateException(s"ComboBox '$name' requires a Form or FieldSet context.")
-        )
-        controller.register(this)
-        own(Subscription.onClose(controller.unregister(this)))
-      }
+      observeChecks()
+      Fields.register(this, standalone)
     }
   }
 
@@ -217,23 +209,20 @@ final class ComboBox[T] private (
   // skips its echo instead (Prop. 10.4, E-P39).
   private def installObservers(): Unit = {
     // 1.x's observer of the selection ran at once.
-    valueProperty.set(selectionProperty.asSeq.headOption.getOrElse(null.asInstanceOf[T]))
+    value.set(selectionProperty.asSeq.headOption.getOrElse(null.asInstanceOf[T]))
     selectionSubscription = own(selectionProperty.onChange { _ =>
       Property.batch {
-        valueProperty.set(selectionProperty.asSeq.headOption.getOrElse(null.asInstanceOf[T]))
+        value.set(selectionProperty.asSeq.headOption.getOrElse(null.asInstanceOf[T]))
         valueSubscription.skipPending()
       }
     })
-    valueSubscription = own(valueProperty.onChange { (_, value) =>
+    valueSubscription = own(value.onChange { (_, value) =>
       Property.batch {
         if (value == null) selectionProperty.clear()
         else selectionProperty.setAll(Seq(canonicalItem(value)))
         selectionSubscription.skipPending()
       }
     })
-    // Selection changes arrive here through the sync above, so a pick after a failed
-    // `form.validate()` clears its message right away rather than on blur.
-    own(valueProperty.onChange((_, _) => validate()))
     own(itemsProperty.onChange(_ => reconcileSelection()))
     own(identityProperty.onChange((_, _) => reconcileSelection()))
     own(editableProperty.observe { editable =>
@@ -292,11 +281,35 @@ object ComboBox {
   export Editable.{editable, editable_=, editableProperty}
   export Placeholder.{placeholder, placeholder_=}
 
+  /** A combo box bound to the model's member that `selector` names (2.0, 7.2; D4); it picks values of the member's type. */
+  inline def comboBox[M, V](using form: Formular[M])(inline selector: M => ReadOnlyProperty[V])(
+      body: ComboBox[V] ?=> Unit
+  )(using parent: AbstractComponent): ComboBox[V] =
+    bound[V](FieldBinding.path(PropertyPath[M](selector)(using Fields.token(form)), Converter.identityInstance[V]), None)(
+      body
+    )
+
+  /** A combo box bound by name to a holder of `T` (D5). */
   def comboBox[T](
       name: String,
       standalone: Boolean = false
-  )(body: ComboBox[T] ?=> Unit)(using AbstractComponent): ComboBox[T] =
-    DslLayer.child(new ComboBox[T](name, standalone, body)) {}
+  )(body: ComboBox[T] ?=> Unit)(using AbstractComponent, TypeToken[T]): ComboBox[T] = {
+    val control = new ComboBox[T](name, standalone, body, Some(summon[TypeToken[T]]))
+    control.fieldBinding = FieldBinding.byName(name)
+    DslLayer.child(control) {}
+  }
+
+  /** A combo box no form binds, whose value type is not needed: a table cell's editor. */
+  private[ui] def unbound[T](name: String)(body: ComboBox[T] ?=> Unit)(using AbstractComponent): ComboBox[T] =
+    DslLayer.child(new ComboBox[T](name, true, body, None)) {}
+
+  private[forms] def bound[T](binding: FieldBinding, token: Option[TypeToken[T]])(body: ComboBox[T] ?=> Unit)(using
+      AbstractComponent
+  ): ComboBox[T] = {
+    val control = new ComboBox[T](binding.name, false, body, token)
+    control.fieldBinding = binding
+    DslLayer.child(control) {}
+  }
 
   def items[T](using comboBox: ComboBox[T]): ListProperty[T] = comboBox.itemsProperty
 

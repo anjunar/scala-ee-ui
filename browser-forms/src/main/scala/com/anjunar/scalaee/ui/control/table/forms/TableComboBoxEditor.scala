@@ -48,7 +48,7 @@ private final class TableComboBoxEditor[S, T](cell: TableComboBoxCell[S, T])
       }
     }
 
-    editor = comboBox[T](Option(cell.tableColumn).fold("")(_.text), standalone = true) {
+    editor = ComboBox.unbound[T](Option(cell.tableColumn).fold("")(_.text)) {
       ComboBox.items = cell.items.snapshot
       ComboBox.converter = cell.converter
       ComboBox.identityBy = cell.identityBy

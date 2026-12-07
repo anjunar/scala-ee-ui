@@ -1,6 +1,7 @@
 package com.anjunar.scalaee.ui.browsertests
 
 import com.anjunar.scalaee.property.Property
+import com.anjunar.scalaee.reflection.annotation.reflect
 import com.anjunar.scalaee.ui.browser.{EventLoopDispatcher, UiBrowser}
 import com.anjunar.scalaee.ui.component.{AbstractComponent, AbstractCustomComponent, Runtime}
 import com.anjunar.scalaee.ui.forms.Input.input
@@ -15,6 +16,7 @@ import scala.scalajs.js.JSConverters.*
 import scala.scalajs.js.annotation.{JSExport, JSExportTopLevel}
 
 /** The model of the form fixture: a name and notes, as 1.1.7's `ControlModel`. */
+@reflect
 final class FormFixtureModel(var name: Property[String], var notes: Property[String])
 
 /** Test application only. 1.1.7's two tests of hydrating form controls (test/forms.spec.mjs, D10). They asked a
@@ -34,8 +36,8 @@ object FormFixtures {
     override def compose(): Unit = {
       given AbstractComponent = this
       Form.form(model) {
-        text = input("name") {}
-        area = textAreaInput("notes") {}
+        text = input(_.name) {}
+        area = textAreaInput(_.notes) {}
       }
     }
   }
@@ -54,9 +56,9 @@ object FormFixtures {
   /** The controls' values and dirty flags, and the model's values. */
   @JSExport def state(): js.Dictionary[Any] =
     js.Dictionary(
-      "text"       -> text.valueProperty.get,
+      "text"       -> text.value.get,
       "textDirty"  -> text.dirtyProperty.get,
-      "area"       -> area.valueProperty.get,
+      "area"       -> area.value.get,
       "areaDirty"  -> area.dirtyProperty.get,
       "modelName"  -> model.name.get,
       "modelNotes" -> model.notes.get

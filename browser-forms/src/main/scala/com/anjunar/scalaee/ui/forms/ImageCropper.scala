@@ -16,7 +16,8 @@ import com.anjunar.scalaee.ui.html.TextComponent.text
 import com.anjunar.scalaee.ui.browser.DomHostElement
 import com.anjunar.scalaee.property.{Equality, Subscriptions, Subscription, ListProperty, Property, ReadOnlyProperty, computed}
 import com.anjunar.scalaee.ui.text.TextValue
-import com.anjunar.scalaee.ui.forms.Form.FormContext
+import com.anjunar.scalaee.property.path.PropertyPath
+import com.anjunar.scalaee.reflection.TypeToken
 import com.anjunar.scalaee.ui.viewport.Viewport
 import org.scalajs.dom
 import org.scalajs.dom.{CanvasRenderingContext2D, File, FileReader, HTMLCanvasElement, HTMLImageElement, HTMLInputElement, PointerEvent}
@@ -30,19 +31,19 @@ final class ImageCropper private (
     val standalone: Boolean,
     configure: ImageCropper ?=> Unit
 ) extends ElementComponent,
-      Control[Media],
+      FieldControl[Media],
       Placeholder {
 
   import ImageCropper.*
 
   override val tagName: String = "div"
 
-  override val valueProperty: Property[Media]       = Property(null)
+  val value: Property[Media]                        = Property(null)
+  def valueToken: Option[TypeToken[Media]]                  = Some(ImageCropper.mediaToken)
   // 1.x cleared it with `setAlways(null)`, which notified also when it was null already (Prop. 2.2).
   val committedValueProperty: Property[Media]       = Property(null, Equality.never)
   val sourceProperty: Property[Media]               = Property(null)
   val fileProperty: Property[File]                  = Property(null)
-  val imageValidators: ListProperty[ImageValidator] = ListProperty()
 
   private val placeholderProperty   = Property("")
   private val previewSourceProperty = Property("")
@@ -80,10 +81,7 @@ final class ImageCropper private (
       })
 
       on("focus")(_ => focusedProperty.set(true))
-      on("blur") { _ =>
-        focusedProperty.set(false)
-        validate()
-      }
+      on("blur")(_ => focusedProperty.set(false))
 
       hbox {
         classes = Seq("toolbar")
@@ -191,13 +189,8 @@ final class ImageCropper private (
       // a flag, which a click outlives (its handler runs in a batch); the crop skips this listener's
       // delivery instead (Prop. 10.4), and the preview and the validation have a listener of their own.
       sourceFollowsValue = own(valueProperty.observe(value => sourceProperty.set(value)))
-      own(valueProperty.observe { value =>
-        bindPreview(value)
-        validate()
-      })
-      own(validators.onChange(_ => validate()))
-      own(imageValidators.onChange(_ => validate()))
-      own(dirtyProperty.observe(_ => validate()))
+      own(valueProperty.observe(bindPreview))
+      observeChecks()
       own(Subscription.onClose {
         activeReader.close()
         previewBinding.close()
@@ -208,29 +201,12 @@ final class ImageCropper private (
         }
       })
 
-      if (!standalone) {
-        val controller = FormContext.inject.getOrElse(
-          throw new IllegalStateException(
-            s"ImageCropper '$name' requires a Form or FieldSet context."
-          )
-        )
-        controller.register(this)
-        own(Subscription.onClose(controller.unregister(this)))
-      }
+      Fields.register(this, standalone)
     }
   }
 
   override protected def setPlaceholder(value: String): Unit =
     placeholderProperty.set(Option(value).getOrElse(""))
-
-  override protected def validationMessages(): Vector[RuntimeMessage] = {
-    val data = Option(valueProperty.get).flatMap(media => Option(media.data.get)).getOrElse("")
-    super.validationMessages() ++
-      imageValidators.iterator
-        .filterNot(_.validate(data))
-        .map(validator => I18n.literal(validator.message))
-        .toVector
-  }
 
   def openEditor(): Option[Viewport.WindowConf] =
     if (!editableProperty.get) None
@@ -455,31 +431,45 @@ object ImageCropper {
   export Editable.{editable, editable_=, editableProperty}
   export Placeholder.{placeholder, placeholder_=}
 
-  trait ImageValidator {
-    def validate(value: String): Boolean
-    def message: String
-  }
+  private[forms] val mediaToken: TypeToken[Media] = summon[TypeToken[Media]]
 
+  /** A check of the image data (D11): `errorMessage` where `predicate` rejects the data URL, an empty one included. */
   object ImageValidator {
-    def apply(errorMessage: String)(predicate: String => Boolean): ImageValidator =
-      new ImageValidator {
-        override def validate(value: String): Boolean = predicate(value)
-        override def message: String                  = errorMessage
+    def apply(errorMessage: String)(predicate: String => Boolean): Check[Media] =
+      Check[Media](I18n.literal(errorMessage)) { media =>
+        !predicate(Option(media).flatMap(m => Option(m.data.get)).getOrElse(""))
       }
   }
 
+  /** An image cropper bound to the model's `Media` member that `selector` names (2.0, 7.2; D4). */
+  inline def imageCropper[M](using form: Formular[M])(inline selector: M => ReadOnlyProperty[Media])(
+      body: ImageCropper ?=> Unit
+  )(using parent: AbstractComponent): ImageCropper =
+    bound(FieldBinding.path(PropertyPath[M](selector)(using Fields.token(form)), Converter.identityInstance[Media]), false)(
+      body
+    )
+
+  /** An image cropper bound by name to a `Media` holder (D5). */
   def imageCropper(
       name: String,
       standalone: Boolean = false
   )(body: ImageCropper ?=> Unit = {})(using AbstractComponent): ImageCropper =
-    DslLayer.child(new ImageCropper(name, standalone, body)) {}
+    bound(FieldBinding.byName(name), standalone)(body)
+
+  private[forms] def bound(binding: FieldBinding, standalone: Boolean)(body: ImageCropper ?=> Unit)(using
+      AbstractComponent
+  ): ImageCropper = {
+    val control = new ImageCropper(binding.name, standalone, body)
+    control.fieldBinding = binding
+    DslLayer.child(control) {}
+  }
 
   def value(using cropper: ImageCropper): Media                   = cropper.valueProperty.get
   def value_=(media: Media)(using cropper: ImageCropper): Unit    = cropper.valueProperty.set(media)
   def valueProperty(using cropper: ImageCropper): Property[Media] = cropper.valueProperty
   def sourceProperty(using cropper: ImageCropper): Property[Media]      = cropper.sourceProperty
   def fileProperty(using cropper: ImageCropper): Property[File]         = cropper.fileProperty
-  def errorsProperty(using cropper: ImageCropper): ListProperty[String] = cropper.errors
+  def messagesProperty(using cropper: ImageCropper): ReadOnlyProperty[Vector[String]] = cropper.messages
 
   def disabled(using cropper: ImageCropper): Boolean                = !cropper.editableProperty.get
   def disabled_=(value: Boolean)(using cropper: ImageCropper): Unit =
@@ -532,8 +522,8 @@ object ImageCropper {
   def windowTitle(using cropper: ImageCropper): String =
     cropper.windowTitleProperty.get
 
-  def addValidator(validator: ImageValidator)(using cropper: ImageCropper): Unit =
-    cropper.imageValidators.add(validator)
+  def addValidator(check: Check[Media])(using cropper: ImageCropper): Unit =
+    cropper.checks.add(check)
 
   private[forms] def hasImageData(media: Media): Boolean =
     Option(media).exists(value => Option(value.data.get).exists(_.trim.nonEmpty))

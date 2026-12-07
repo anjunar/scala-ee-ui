@@ -1,33 +1,58 @@
 package com.anjunar.scalaee.ui.forms
 
-import com.anjunar.scalaee.ui.html.ElementComponent
+import com.anjunar.scalaee.property.path.PropertyPath
+import com.anjunar.scalaee.property.{Property, ReadOnlyProperty, Subscription}
+import com.anjunar.scalaee.reflection.TypeToken
 import com.anjunar.scalaee.ui.component.AbstractComponent
 import com.anjunar.scalaee.ui.dsl.DslLayer
 import com.anjunar.scalaee.ui.dsl.DslLayer.render
-import com.anjunar.scalaee.property.{Property, Subscription}
 import com.anjunar.scalaee.ui.forms.Form.FormContext
-import reflect.ClassDescriptor
-import reflect.macros.ReflectMacros
+import com.anjunar.scalaee.ui.html.ElementComponent
 
-class SubForm[M](
-    override val name: String,
-    override val modelDescriptor: Option[ClassDescriptor]
-) extends ElementComponent,
+/** A `<fieldset>` over a nested model held in a property of its form's model (2.0, 7.4): replacing the nested model
+  * binds the sub-form's controls to the new one, and the sub-form validates it live itself (D7), so a nested model
+  * needs no `@Valid` to be validated in a form.
+  */
+class SubForm[M](override val name: String, token: TypeToken[M])
+    extends ElementComponent,
       Formular[M],
-      Control[M] {
+      FieldControl[M] {
 
   val tagName = "fieldset"
 
-  override val valueProperty: Property[M] = Property(null.asInstanceOf[M])
+  override val value: Property[M] = Property(null.asInstanceOf[M])
+
+  override def modelToken: Option[TypeToken[M]] = Some(token)
+
+  def valueToken: Option[TypeToken[M]] = Some(token)
 
   private var instanceFactory: Option[() => M] = None
 
   def factory: Option[() => M] = instanceFactory
 
-  def factory_=(value: () => M): Unit = instanceFactory = Some(value)
+  def factory_=(create: () => M): Unit = instanceFactory = Some(create)
 
-  override def validate(forceVisible: Boolean): Seq[String] =
-    super.validate(forceVisible) ++ controls.snapshot.flatMap(_.validate(forceVisible))
+  override protected def acceptOwnViolations(violations: Seq[ServerViolation]): Unit =
+    showServerViolations(violations)
+
+  override def validate(): Boolean = {
+    val own    = super[FieldControl].validate()
+    val nested = super[Formular].validate()
+    own && nested
+  }
+
+  override def setServerViolations(violations: Seq[ServerViolation]): Unit =
+    super[Formular].setServerViolations(violations)
+
+  override def clearErrors(): Unit = {
+    super[FieldControl].clearErrors()
+    super[Formular].clearErrors()
+  }
+
+  override def resetInteractionState(): Unit = {
+    super[FieldControl].resetInteractionState()
+    super[Formular].resetInteractionState()
+  }
 
   override def compose(): Unit =
     render(this) {
@@ -42,18 +67,19 @@ class SubForm[M](
       own(editableProperty.observe { editable =>
         setProperty("disabled", !editable)
       })
+      observeChecks()
 
       FormContext.provide(this)
     }
 
   def clearForm(): Unit = {
-    valueProperty.set(null.asInstanceOf[M])
+    value.set(null.asInstanceOf[M])
     resetInteractionState()
   }
 
   def newInstance(): Unit =
     instanceFactory.foreach { create =>
-      valueProperty.set(create())
+      value.set(create())
       resetInteractionState()
     }
 }
@@ -61,12 +87,27 @@ class SubForm[M](
 object SubForm {
   export Editable.{editable, editable_=, editableProperty}
 
-  inline def subForm[M](
-      name: String
-  )(body: SubForm[M] ?=> Unit)(using AbstractComponent): SubForm[M] =
-    DslLayer.child(new SubForm[M](name, Some(ReflectMacros.reflectWithAccessors[M]))) {
-      body
-    }
+  /** A sub-form over the nested model that `selector` names (2.0, 7.4; D4). */
+  inline def subForm[M, N](using form: Formular[M])(inline selector: M => ReadOnlyProperty[N])(
+      body: SubForm[N] ?=> Unit
+  )(using parent: AbstractComponent, token: TypeToken[N]): SubForm[N] =
+    bound[N](FieldBinding.path(PropertyPath[M](selector)(using Fields.token(form)), Converter.identityInstance[N]))(body)
+
+  /** A sub-form bound by name to a holder of `N` (D5). */
+  def subForm[N](name: String)(body: SubForm[N] ?=> Unit)(using parent: AbstractComponent, token: TypeToken[N]): SubForm[N] = {
+    val control = new SubForm[N](name, token)
+    control.fieldBinding = FieldBinding.byName(name)
+    DslLayer.child(control)(body)
+  }
+
+  private[forms] def bound[N](binding: FieldBinding)(body: SubForm[N] ?=> Unit)(using
+      parent: AbstractComponent,
+      token: TypeToken[N]
+  ): SubForm[N] = {
+    val control = new SubForm[N](binding.name, token)
+    control.fieldBinding = binding
+    DslLayer.child(control)(body)
+  }
 
   def factory[M](using form: SubForm[M]): Option[() => M] = form.factory
 

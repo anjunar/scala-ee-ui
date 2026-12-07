@@ -9,7 +9,6 @@ import com.anjunar.scalaee.ui.forms.Form.form
 import com.anjunar.scalaee.ui.forms.Input.input
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import reflect.macros.ReflectMacros
 
 private final class BindingRoot(body: AbstractComponent ?=> Unit)
     extends ElementComponent {

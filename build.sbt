@@ -18,16 +18,17 @@
 // browser-viewport  scala-ee-ui-browser-viewport: 1.1.7's viewport, its windows, overlays and notifications
 // browser-controls  scala-ee-ui-browser-controls: 1.1.7's controls (tabs, carousel, calendar, tables, data grid, virtual
 //                   lists) and the neutral part of its remote lists (control.data)
-// browser-forms     scala-ee-ui-browser-forms: 1.1.7's forms on their old binding (scala-reflect) until UI4 rebuilds
-//                   them on scala-ee-ui-forms
+// forms/       scala-ee-ui-forms (UI4): the neutral form session, JVM and Scala.js: controls' state, binding by typed path
+//               and by name, converters, checks, live validation's messages, the server's violations (11.3)
+// browser-forms     scala-ee-ui-browser-forms: 1.1.7's form controls on scala-ee-ui-forms, the typed selectors (UI4)
 // browser-testkit   scala-ee-ui-browser-testkit: test nodes and a test root for the browser modules' suites on Node.js
 // markup/       B-UI3: S1's corpus on this kernel, its markup compared with 1.1.7's (markup/golden/markup-1.1.7.txt)
 // sample/web    the sample's web view (sample-web), rendered on Node.js and hydrated in a browser
 // browser-tests the test application of the Playwright suite in npm/browser-tests: 1.1.7's core fixture, the moves,
 //               the sample, a page of the demo, the router's and the forms' hydrations, the statements' late mounts
 //               (fastLinkJS into target/browser-tests)
-// browser-bench B-UI4: U0's browser programs on this kernel, linked into u0/bench/target/browser-20 for
-//               u0/bench/tools/browser.mjs (label 20)
+// browser-bench B-UI4 and B-U5: U0's browser programs and its form on this kernel, linked into
+//               u0/bench/target/browser-20 for u0/bench/tools/browser.mjs (label 20)
 // browser-conformance  Tier 1 (18.1): the test kit's scenarios on the string, DOM and hydrating backends, a probe each
 //
 // Scala EE Property: the JVM and Scala.js rows from ~/.ivy2/local (1.0.0-SNAPSHOT). Its Scala Native rows are not
@@ -229,23 +230,42 @@ lazy val browserControls = projectMatrix
     settings = browserModule :+ (libraryDependencies += "io.github.cquiroz" %% "scala-java-time" % scalaJavaTimeV)
   )
 
-// 1.1.7's forms on the browser module, kept compiling on their old binding (2.0, 19.2): fields found by name through
-// scala-reflect's descriptors, its validators by annotation. UI4 rebuilds them on paths and Validation, and scala-reflect
-// leaves then; until UI4 it is the release 1.1.5 that 1.1.7 uses (A-U10).
-lazy val scalaReflectV = "1.1.5"
+// The neutral form session (5.1, 11.3; UI4): what 2.0's sections 7 and 8 decided, below the platforms. Reflection's
+// plug-in describes the classes marked @reflect (the suites' models) and, on Scala.js, lists the described modules of
+// the linked test program.
+lazy val forms = projectMatrix
+  .in(file("forms"))
+  .withId("forms")
+  .dependsOn(core, testkit % Test)
+  .enablePlugins(ScalaEeReflectionPlugin)
+  .settings(
+    name            := "scala-ee-ui-forms",
+    reflectionScope := ReflectionScope.Annotated,
+    libraryDependencies ++= Seq(
+      "com.anjunar"   %% "scala-ee-property-path"       % familyV,
+      "com.anjunar"   %% "scala-ee-property-resolution" % familyV,
+      "com.anjunar"   %% "scala-ee-validation"          % familyV,
+      "com.anjunar"   %% "scala-ee-validation-property" % familyV,
+      "org.scalatest" %% "scalatest"                    % scalatestV % Test
+    )
+  )
+  .jvmPlatform(scalaVersions = Seq(scalaV), settings = Seq(platformSources("forms", "scala-jvm")))
+  .jsPlatform(
+    scalaVersions = Seq(scalaV),
+    settings = Seq(
+      platformSources("forms", "scala-js"),
+      libraryDependencies += "io.github.cquiroz" %% "scala-java-time" % scalaJavaTimeV
+    )
+  )
 
 lazy val browserForms = projectMatrix
   .in(file("browser-forms"))
   .withId("browser-forms")
-  .dependsOn(browser, browserControls, browserViewport, ssr % Test, browserTestkit % Test)
-  .settings(name := "scala-ee-ui-browser-forms")
-  .jsPlatform(
-    scalaVersions = Seq(scalaV),
-    settings = browserModule ++ Seq(
-      libraryDependencies += "io.github.cquiroz" %% "scala-java-time" % scalaJavaTimeV,
-      libraryDependencies += "com.anjunar"       %% "scala-reflect"   % scalaReflectV
-    )
-  )
+  .dependsOn(forms, browser, browserControls, browserViewport, ssr % Test, browserTestkit % Test)
+  // The suites' models are marked @reflect; on Scala.js the plug-in lists the described modules of the test program.
+  .enablePlugins(ScalaEeReflectionPlugin)
+  .settings(name := "scala-ee-ui-browser-forms", reflectionScope := ReflectionScope.Annotated)
+  .jsPlatform(scalaVersions = Seq(scalaV), settings = browserModule)
 
 // B-UI3 for the statements: S1's corpus on this kernel, its markup compared with 1.1.7's (markup/golden).
 lazy val markup = projectMatrix
@@ -400,8 +420,10 @@ lazy val sampleCheckJS     = sampleProgram.js(scalaV)
 lazy val browserBench = projectMatrix
   .in(file("browser-bench"))
   .withId("browser-bench")
-  .dependsOn(browser)
-  .settings(name := "scala-ee-ui-browser-bench", publish / skip := true)
+  .dependsOn(browser, browserForms)
+  // B-U5's model is described for its form: the program is an application module.
+  .enablePlugins(ScalaEeReflectionPlugin)
+  .settings(name := "scala-ee-ui-browser-bench", publish / skip := true, reflectionScope := ReflectionScope.Annotated)
   .jsPlatform(
     scalaVersions = Seq(scalaV),
     settings = Seq(
@@ -464,7 +486,8 @@ lazy val root = project
     (core.projectRefs ++ testkit.projectRefs ++ conformance.projectRefs ++ sample.projectRefs ++ sampleProgram.projectRefs ++
       browser.projectRefs ++ ssr.projectRefs ++ markup.projectRefs ++ sampleWeb.projectRefs ++ browserTests.projectRefs ++
       browserBench.projectRefs ++ browserConformance.projectRefs ++ browserWebAuthn.projectRefs ++
-      browserRouter.projectRefs ++ browserViewport.projectRefs ++ browserControls.projectRefs ++ browserForms.projectRefs ++ browserTestkit.projectRefs ++
+      browserRouter.projectRefs ++ browserViewport.projectRefs ++ browserControls.projectRefs ++ forms.projectRefs ++
+      browserForms.projectRefs ++ browserTestkit.projectRefs ++
       javafx.projectRefs ++ javafxControls.projectRefs ++ javafxRichtext.projectRefs ++ javafxTerminal.projectRefs ++ javafxBench.projectRefs)*
   )
   .settings(

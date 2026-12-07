@@ -4,10 +4,9 @@ import com.anjunar.scalaee.ui.html.ElementComponent
 import com.anjunar.scalaee.ui.ssr.{SsrRoot, UiServer}
 import com.anjunar.scalaee.ui.component.{AbstractComponent, Runtime}
 import com.anjunar.scalaee.ui.dsl.DslLayer.render
-import com.anjunar.scalaee.ui.i18n.{I18nLocale, I18nResolver, I18nRuntime, MessageCatalog}
+import com.anjunar.scalaee.ui.i18n.{I18n, I18nLocale, I18nResolver, I18nRuntime, MessageCatalog, i18n}
 import com.anjunar.scalaee.property.Property
 import com.anjunar.scalaee.ui.forms.ImageCropper.*
-import com.anjunar.scalaee.ui.forms.validators.{NotNullValidator, ValidationI18n}
 import com.anjunar.scalaee.ui.viewport.Viewport
 import com.anjunar.scalaee.ui.viewport.Viewport.viewport
 import org.scalatest.flatspec.AnyFlatSpec
@@ -76,7 +75,7 @@ class ImageCropperSpec extends AnyFlatSpec with Matchers {
     html should include("display: none")
   }
 
-  "ImageCropper validation" should "combine control and image-data validators" in {
+  "ImageCropper validation" should "combine checks of the image data, and show none while it is read-only" in {
     var cropper: ImageCropper = null
     val cursor                = new SsrRoot()
     val root                  = Runtime.mountRoot(
@@ -91,49 +90,48 @@ class ImageCropperSpec extends AnyFlatSpec with Matchers {
       UiServer.environment()
     )
 
-    cropper.validate(forceVisible = true) shouldBe Seq("Image data is too short")
-    cropper.errors.snapshot shouldBe Seq("Image data is too short")
+    cropper.validate() shouldBe false
+    cropper.messages.get shouldBe Vector("Image data is too short")
     cropper.editableProperty.set(false)
-    cropper.validate(forceVisible = true) shouldBe empty
-    cropper.errors.snapshot shouldBe empty
+    cropper.validate() shouldBe true
+    cropper.messages.get shouldBe empty
 
     Runtime.unmount(root)
   }
 
-  it should "translate validator messages like every other control" in {
+  it should "translate check messages like every other control" in {
+    val de       = I18nLocale("de")
     val language = I18nRuntime(
-      Property(I18nLocale("de")),
-      I18nResolver(MessageCatalog(ValidationI18n.german*))
+      Property(de),
+      I18nResolver(MessageCatalog(I18n.entry(i18n"Choose an image".key).translations(de -> "Bitte ein Bild wählen")))
     )
     var cropper: ImageCropper = null
     val cursor                = new SsrRoot()
     val root                  = Runtime.mountRoot(
       new ElementComponent {
-        val tagName                                = "main"
-        override def compose(): Unit = {
+        val tagName = "main"
+        override def compose(): Unit =
           render(this) {
             cropper = imageCropper("avatar", standalone = true) {
               addValidator(ImageValidator("Image data is too short")(_.length >= 4))
+              addValidator(Check[Media](I18n.literal("Choose an image"))(_ == null))
             }
           }
-        }
       },
       cursor,
       UiServer.environment(language)
     )
 
     try {
-      cropper.validators.add(NotNullValidator[Media]())
-      cropper.validate(forceVisible = true) shouldBe
-        Seq("Dieses Feld ist erforderlich", "Image data is too short")
-      cropper.errors.snapshot shouldBe Seq("Dieses Feld ist erforderlich", "Image data is too short")
+      cropper.validate() shouldBe false
+      cropper.messages.get shouldBe Vector("Image data is too short", "Bitte ein Bild wählen")
       language.setLocale(I18nLocale.En)
-      cropper.errors.snapshot shouldBe Seq("Must not be null", "Image data is too short")
+      cropper.messages.get shouldBe Vector("Image data is too short", "Choose an image")
 
-      cropper.valueProperty.set(new Media(data = Property("abc")))
-      cropper.errors.snapshot shouldBe Seq("Image data is too short")
-      cropper.valueProperty.set(new Media(data = Property("abcd")))
-      cropper.errors.snapshot shouldBe empty
+      cropper.value.set(new Media(data = Property("abc")))
+      cropper.messages.get shouldBe Vector("Image data is too short")
+      cropper.value.set(new Media(data = Property("abcd")))
+      cropper.messages.get shouldBe empty
     } finally Runtime.unmount(root)
   }
 

@@ -1,26 +1,26 @@
 package com.anjunar.scalaee.ui.forms
 
-import com.anjunar.scalaee.ui.html.ElementComponent
+import com.anjunar.scalaee.property.path.PropertyPath
+import com.anjunar.scalaee.property.{ListProperty, Property, ReadOnlyProperty}
+import com.anjunar.scalaee.reflection.TypeToken
 import com.anjunar.scalaee.ui.browser.Rendering
 import com.anjunar.scalaee.ui.component.AbstractComponent
 import com.anjunar.scalaee.ui.dsl.DslLayer
 import com.anjunar.scalaee.ui.dsl.DslLayer.render
+import com.anjunar.scalaee.ui.html.ElementComponent
 import com.anjunar.scalaee.ui.html.EventDsl.on
-import com.anjunar.scalaee.property.{Property, Subscription}
-import com.anjunar.scalaee.ui.forms.Form.FormContext
-import com.anjunar.scalaee.ui.forms.validators.Validator
-
 import org.scalajs.dom
+
 import scala.scalajs.js
-import com.anjunar.scalaee.property.ListProperty
 
 class Input(val name: String, val standalone: Boolean = false)
     extends ElementComponent,
-      ValueControl[String],
+      FieldControl[String],
       Placeholder {
 
-  val tagName                         = "input"
-  val valueProperty: Property[String] = Property("")
+  val tagName                      = "input"
+  val value: Property[String]      = Property("")
+  def valueToken: Option[TypeToken[String]] = Some(Input.stringToken)
 
   override def compose(): Unit = {
     render(this) {
@@ -34,7 +34,7 @@ class Input(val name: String, val standalone: Boolean = false)
       setAttribute("name", name)
 
       on("input") { event =>
-        val value = event.raw match {
+        val next = event.raw match {
           case domEvent: dom.Event =>
             domEvent.target match {
               case input: dom.HTMLInputElement => Option(input.value).getOrElse("")
@@ -45,46 +45,33 @@ class Input(val name: String, val standalone: Boolean = false)
 
         if (editableProperty.get) {
           dirtyProperty.set(true)
-          valueProperty.set(Option(value).getOrElse(""))
+          value.set(Option(next).getOrElse(""))
         } else {
-          setProperty("value", valueProperty.get)
+          setProperty("value", value.get)
         }
       }
 
       on("focus") { _ => focusedProperty.set(true) }
-      on("blur") { _ =>
-        focusedProperty.set(false)
-        validate()
-      }
+      on("blur") { _ => focusedProperty.set(false) }
 
-      own(valueProperty.observe { value =>
-        setProperty("value", Option(value).getOrElse(""))
-        validate()
-      })
+      own(value.observe(text => setProperty("value", Option(text).getOrElse(""))))
       own(editableProperty.observe { editable =>
         setProperty("readOnly", !editable)
-        if (!editable) setProperty("value", valueProperty.get)
+        if (!editable) setProperty("value", value.get)
       })
-      own(validators.onChange(_ => validate()))
-      own(dirtyProperty.observe(_ => validate()))
+      observeChecks()
 
-      if (!standalone) {
-        val controller = FormContext.inject.getOrElse(
-          throw new IllegalStateException(s"Input '$name' requires a Form or FieldSet context.")
-        )
-        controller.register(this)
-        own(Subscription.onClose(controller.unregister(this)))
-      }
+      Fields.register(this, standalone)
 
-      hydratedEdit.foreach { value =>
+      hydratedEdit.foreach { edit =>
         dirtyProperty.set(true)
-        valueProperty.set(value)
+        value.set(edit)
       }
     }
   }
 
-  override protected def setPlaceholder(value: String): Unit =
-    setAttribute("placeholder", Option(value).getOrElse(""))
+  override protected def setPlaceholder(text: String): Unit =
+    setAttribute("placeholder", Option(text).getOrElse(""))
 
   private def nativeValue: String =
     property[js.Any]("value")
@@ -98,13 +85,28 @@ class Input(val name: String, val standalone: Boolean = false)
 object Input {
   export Editable.{editable, editable_=, editableProperty}
 
-  def input(
-      name: String,
-      standalone: Boolean = false
-  )(body: Input ?=> Unit = {})(using AbstractComponent): Input =
-    DslLayer.child(new Input(name, standalone)) {
-      body
-    }
+  private[forms] val stringToken: TypeToken[String] = summon[TypeToken[String]]
+
+  /** A text field bound to the model's member that `selector` names (2.0, 7.2; D4): its name is the member's, and a
+    * model of another type than `String` is converted by the `Converter` found here.
+    */
+  inline def input[M, V](using form: Formular[M])(inline selector: M => ReadOnlyProperty[V])(
+      body: Input ?=> Unit
+  )(using parent: AbstractComponent, converter: Converter[V, String]): Input =
+    bound(FieldBinding.path(PropertyPath[M](selector)(using Fields.token(form)), converter))(body)
+
+  /** A text field bound by name (2.0, 7.2: forms whose fields are not known at compile time), to a `String` holder. */
+  def input(name: String, standalone: Boolean = false)(body: Input ?=> Unit = {})(using AbstractComponent): Input = {
+    val control = new Input(name, standalone)
+    control.fieldBinding = FieldBinding.byName(name)
+    DslLayer.child(control)(body)
+  }
+
+  private[forms] def bound(binding: FieldBinding)(body: Input ?=> Unit)(using AbstractComponent): Input = {
+    val control = new Input(binding.name)
+    control.fieldBinding = binding
+    DslLayer.child(control)(body)
+  }
 
   def inputType(using input: Input): String =
     input.attribute("type").getOrElse("text")
@@ -112,16 +114,10 @@ object Input {
   def inputType_=(value: String)(using input: Input): Unit =
     input.setAttribute("type", Option(value).filter(_.nonEmpty).getOrElse("text"))
 
-  def stringValueProperty(using input: Input): Property[String] = input.valueProperty
+  def stringValueProperty(using input: Input): Property[String] = input.value
 
-  def validators(using input: Input): ListProperty[Validator[String]] =
-    input.validators
+  /** The input's client-only checks (D11). */
+  def checks(using input: Input): ListProperty[Check[String]] = input.checks
 
-  def errorsProperty(using input: Input): ListProperty[String] = input.errors
-
-  @deprecated("Use input(name, standalone = true) instead.", "1.0.0")
-  def standaloneInput(
-      name: String
-  )(body: Input ?=> Unit = {})(using AbstractComponent): Input =
-    input(name, standalone = true)(body)
+  def messagesProperty(using input: Input): ReadOnlyProperty[Vector[String]] = input.messages
 }

@@ -1,22 +1,22 @@
 package com.anjunar.scalaee.ui.forms
 
-import com.anjunar.scalaee.ui.html.ElementComponent
+import com.anjunar.scalaee.property.{Property, Subscription}
 import com.anjunar.scalaee.ui.component.AbstractComponent
 import com.anjunar.scalaee.ui.dsl.DslLayer
 import com.anjunar.scalaee.ui.dsl.DslLayer.render
-import com.anjunar.scalaee.property.{Property, Subscription}
 import com.anjunar.scalaee.ui.forms.Form.FormContext
+import com.anjunar.scalaee.ui.html.ElementComponent
 
 import scala.collection.mutable
 
-/** Groups controls in a `<fieldset>` without adding a level to the model. The grouped controls
-  * register with the enclosing form as well, which is what binds, validates, clears and resets
-  * them; the group itself keeps them for editability and for error paths that name the group.
+/** Groups controls in a `<fieldset>` without adding a level to the model. The grouped controls register with the
+  * enclosing form as well, which is what binds, validates, clears and resets them; the group itself keeps them for
+  * editability and for violation paths that name the group.
   */
-class FieldSet(val name: String) extends ElementComponent, Control[Unit], FormController {
+class FieldSet(val name: String) extends ElementComponent, Control[Unit], FormController, FieldGroup {
 
   val tagName                           = "fieldset"
-  val valueProperty: Property[Unit]     = Property(())
+  val value: Property[Unit]             = Property(())
   private var contextPrefix: String     = name
   private var enclosing: FormController = null
 
@@ -37,23 +37,16 @@ class FieldSet(val name: String) extends ElementComponent, Control[Unit], FormCo
       Option(enclosing).foreach(_.unregister(field))
     }
 
-  def clearErrors(): Unit = setErrors(Nil)
-
-  def resetInteractionState(): Unit = {
-    setDirty(false)
-    setFocused(false)
-    setErrors(Nil)
-  }
-
   def validateBindings(): Seq[String] = Seq.empty
 
-  def setErrorResponses(responses: Seq[ErrorResponse]): Unit = {
-    val (own, addressed) = responses.partition(_.path.isEmpty)
-    if (own.nonEmpty) setErrors(own.map(_.message))
+  override def setServerViolations(violations: Seq[ServerViolation]): Unit = {
+    val (own, addressed) = violations.partition(_.path.isEmpty)
+    if (own.nonEmpty) showServerViolations(own)
     addressed
       .groupBy(_.path.head)
-      .foreach { case (fieldName, fieldErrors) =>
-        fields.get(fieldName).foreach(ErrorResponse.deliver(_, fieldErrors.map(_.withoutHead)))
+      .foreach {
+        case (field: String, routed) => fields.get(field).foreach(ServerViolation.deliver(_, routed.map(_.tail)))
+        case _                       => ()
       }
   }
 

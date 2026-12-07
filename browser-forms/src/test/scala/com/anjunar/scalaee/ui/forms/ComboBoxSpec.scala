@@ -8,12 +8,12 @@ import com.anjunar.scalaee.ui.html.Div.div
 import com.anjunar.scalaee.ui.html.TextComponent.text
 import com.anjunar.scalaee.property.Property
 import com.anjunar.scalaee.property.ListProperty
+import com.anjunar.scalaee.ui.i18n.I18n
 import com.anjunar.scalaee.ui.control.table.TableColumn.*
 import com.anjunar.scalaee.ui.control.table.TableView.tableView
 import com.anjunar.scalaee.ui.control.table.forms.TableComboBoxCell.comboBoxCell
 import com.anjunar.scalaee.ui.forms.ComboBox.*
 import com.anjunar.scalaee.ui.forms.Form.form
-import com.anjunar.scalaee.ui.forms.validators.NotNullValidator
 import com.anjunar.scalaee.ui.viewport.Viewport
 import com.anjunar.scalaee.ui.viewport.Viewport.viewport
 import org.scalatest.flatspec.AnyFlatSpec
@@ -200,12 +200,12 @@ class ComboBoxSpec extends AnyFlatSpec with Matchers {
       UiServer.environment()
     )
 
-    combo.validators.add(NotNullValidator[Member]())
-    combo.validate(forceVisible = true) shouldBe Seq("Must not be null")
-    combo.errors.snapshot shouldBe Seq("Must not be null")
+    combo.checks.add(Check[Member](I18n.literal("Pick an owner"))(_ == null))
+    combo.validate() shouldBe false
+    combo.messages.get shouldBe Vector("Pick an owner")
 
     combo.selectItem(members.head)
-    combo.errors.snapshot shouldBe empty
+    combo.messages.get shouldBe empty
 
     Runtime.unmount(root)
   }
@@ -220,7 +220,7 @@ class ComboBoxSpec extends AnyFlatSpec with Matchers {
       new ComboRoot {
         override protected def content(using AbstractComponent): Unit =
           form(model) {
-            combo = comboBox[Member]("owner") {
+            combo = comboBox(_.owner) {
               items = members
               identityBy = _.id
             }
