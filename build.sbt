@@ -513,7 +513,27 @@ lazy val site = projectMatrix
         (Compile / sourceManaged).value,
         streams.value.log
       )
-    }.taskValue
+    }.taskValue,
+    // The landing page (D4) shows the starter in site/starter and the JavaFX snippet, and runs the starter's Counter as
+    // its live example: the generator gives the page their text and fails when the starter names other versions.
+    Compile / sourceGenerators += Def.task {
+      val root = (ThisBuild / baseDirectory).value
+      LandingSourcesGenerator(
+        root / "site" / "starter",
+        root / "site" / "snippets" / "javafx",
+        LandingSourcesGenerator.Versions(
+          release = version.value.stripSuffix("-SNAPSHOT"),
+          scala = scalaV,
+          scalaJs = """"sbt-scalajs"\s*%\s*"([^"]+)"""".r
+            .findFirstMatchIn(IO.read(root / "project" / "plugins.sbt"))
+            .map(_.group(1))
+            .getOrElse(sys.error("project/plugins.sbt names no sbt-scalajs")),
+          sbt = sbtVersion.value
+        ),
+        (Compile / sourceManaged).value
+      )
+    }.taskValue,
+    Compile / unmanagedSources += (ThisBuild / baseDirectory).value / "site" / "starter" / "src" / "main" / "scala" / "example" / "Counter.scala"
   )
   .jsPlatform(
     scalaVersions = Seq(scalaV),
@@ -525,6 +545,30 @@ lazy val site = projectMatrix
   )
 
 lazy val siteJS = site.js(scalaV)
+
+// The landing page's starter (site/starter), built as a reader builds it, against this build's modules. Its base is not
+// site/starter, so that sbt does not load the starter's own build.sbt into this build.
+lazy val siteStarter = projectMatrix
+  .in(file("site/starter-check"))
+  .withId("site-starter")
+  .dependsOn(browser)
+  .settings(
+    publish / skip                       := true,
+    Compile / unmanagedSourceDirectories := Seq((ThisBuild / baseDirectory).value / "site" / "starter" / "src" / "main" / "scala"),
+    Test / unmanagedSourceDirectories    := Nil
+  )
+  .jsPlatform(
+    scalaVersions = Seq(scalaV),
+    settings = Seq(scalaJSUseMainModuleInitializer := true, scalaJSLinkerConfig ~= (_.withModuleKind(ModuleKind.ESModule)))
+  )
+
+// The landing page's JavaFX counter, compiled beside the starter so that the page shows code that compiles.
+lazy val siteSnippets = projectMatrix
+  .in(file("site/snippets/javafx"))
+  .withId("site-snippets")
+  .dependsOn(javafxControls)
+  .settings(publish / skip := true)
+  .jvmPlatform(scalaVersions = Seq(scalaV))
 
 // UI8: the rule set of 19.1 (scalajs-ui 2.0's ScalajsUi2 with this document's rows) as one Scalafix rule, ScalaEeUi.
 // Scala 2.13, as Scalafix's rules are; published as scala-ee-ui-rules for an application's scalafixDependencies.

@@ -4,6 +4,7 @@ import { dirname, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
 import { baseHref } from "./tools/site-config.mjs"
+import { starterDownloads } from "./tools/starter-files.mjs"
 
 const projectRoot = dirname(fileURLToPath(import.meta.url))
 const webappRoot = resolve(projectRoot, "src", "main", "webapp")
@@ -28,7 +29,8 @@ export default defineConfig(({ command, isSsrBuild }) => ({
         }
     },
     plugins: [
-        tailwindcss()
+        tailwindcss(),
+        starterDownloads()
     ],
     build: {
         outDir: resolve(projectRoot, isSsrBuild ? "dist/server" : "dist/client"),

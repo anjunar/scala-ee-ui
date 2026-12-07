@@ -51,7 +51,7 @@ class App(
 
   private val navigationEntries =
     Seq(
-      NavEntry(i18n"Welcome", i18n"Discover", i18n"Scala JS UI 1.0 at a glance", "/"),
+      NavEntry(i18n"Welcome", i18n"Discover", i18n"Scala JS UI 1.0 at a glance", "/overview"),
       NavEntry(i18n"Interaction", i18n"Actions", i18n"The pulse of the app", "/button"),
       NavEntry(i18n"Interaction", i18n"Images", i18n"Visual identity", "/image"),
       NavEntry(i18n"Architecture", i18n"Layout", i18n"Room for design", "/layout"),
@@ -149,6 +149,8 @@ class App(
         }
         div {
           classes = Seq("shell")
+          // The landing page (UI8, D4) is the product's page: it takes the shell's whole width, without the rail.
+          classIf("shell--landing", appRouter.state.map(_.path == "/"))
           app.AppElement.element("nav") {
             classes = Seq("rail")
             summon[AppElement].setAttribute("aria-label", "Components")

@@ -21,6 +21,7 @@ object AppI18n {
     TranslationSupport.catalog(
       AppTranslations.entries,
       AppRouterBoundaryTranslations.entries,
+      LandingPageTranslations.entries,
       OverviewPageTranslations.entries,
       ButtonPageTranslations.entries,
       ImagePageTranslations.entries,

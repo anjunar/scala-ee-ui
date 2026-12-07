@@ -45,7 +45,15 @@ object AppRoutes {
 
   def routes: Seq[Route] =
     Seq(
+      // The product's landing page (UI8, D4). Its TableView reads the first window of the books before it renders, as
+      // /table does, so that hydration finds the rows the server rendered and asks for nothing again.
       Route.view("/") { _ =>
+        val books = TableViewPage.createRemoteBooks(pageSize = 50)
+        loaded(books.reload(_.copy(offset = 0, limit = 160))) {
+          Route.component { LandingPage.render(books) }
+        }
+      },
+      Route.view("/overview") { _ =>
         Future.successful(Route.component {
           OverviewPage.render()
         })
