@@ -67,6 +67,15 @@ ThisBuild / versionScheme := Some("early-semver")
 ThisBuild / licenses      := List(License.MIT)
 ThisBuild / homepage      := Some(uri("https://github.com/anjunar/scala-ee-ui"))
 
+// Reflection's api and runtime have to be of one release on every class path (its check F1), and the plug-in is
+// reflectionV (project/plugins.sbt). On a JVM row it puts its runtime on the run-time class path only, so the family's
+// 1.0.0 artifacts (Validation, JAX-RS's api, the annotations) left runtime 1.0.0 on the compile class path beside api
+// reflectionV, and the check refused the sample's JVM row. The runtime and the api did not change in XR-UI10.
+ThisBuild / dependencyOverrides ++= Seq(
+  "com.anjunar" %% "scala-ee-reflection-api"     % reflectionV,
+  "com.anjunar" %% "scala-ee-reflection-runtime" % reflectionV
+)
+
 /** Property's core sources, for the Scala Native rows only (XR-UI1). Read only. */
 lazy val propertySources = file("../scala-ee-property/core/src/main/scala").getCanonicalFile
 
