@@ -7,7 +7,7 @@ import com.anjunar.scalaee.ui.dsl.DslLayer.{child, render}
 import com.anjunar.scalaee.ui.html.EventDsl.on
 import com.anjunar.scalaee.ui.i18n.i18n
 import com.anjunar.scalaee.ui.html.TextComponent.text
-import com.anjunar.scalaee.property.ReadOnlyProperty
+import com.anjunar.scalaee.property.{ReadOnlyProperty, computed}
 import com.anjunar.scalaee.ui.text.TextValue.asReadOnlyProperty
 import org.scalajs.dom
 import com.anjunar.scalaee.ui.browser.Rendering
@@ -51,11 +51,7 @@ final class PreferenceControls(theme: AppTheme) extends ElementComponent {
       val warning = asReadOnlyProperty(
         i18n"Selection applies to this page only: browser storage is unavailable."
       )
-      text(
-        theme.storageAvailableProperty.flatMap(available =>
-          if (available) asReadOnlyProperty("") else warning
-        )
-      ) {}
+      text(computed(if (theme.storageAvailableProperty()) "" else warning())) {}
     }
   }
 

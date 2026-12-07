@@ -6,6 +6,7 @@ import com.anjunar.scalaee.ui.router.RouteContext
 
 import com.anjunar.scalaee.ui.component.AbstractComponent
 
+import com.anjunar.scalaee.ui.control.data.ListDataSource
 import scala.concurrent.ExecutionContext.Implicits.global
 import scala.concurrent.{Future, Promise}
 import scala.scalajs.js.timers.setTimeout
@@ -113,11 +114,6 @@ object AppRoutes {
           ImageCropperPage.render()
         })
       },
-      Route.view("/editor") { context =>
-        Future.successful(Route.component {
-          EditorPage.render(context)
-        })
-      },
       Route.view("/tabs") { _ =>
         Future.successful(Route.component {
           TabsPage.render()
@@ -160,7 +156,7 @@ object AppRoutes {
       Route.view("/virtual-list") { _ =>
         val source = VirtualListViewPage.createShowcaseItems()
         Future.successful(Route.component {
-          VirtualListViewPage.render(source)
+          VirtualListViewPage.render(ListDataSource.of(source))
         })
       },
       Route.view("/viewport") { _ =>

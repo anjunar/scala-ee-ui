@@ -86,9 +86,9 @@ object FormsPage {
               button(i18n"Validate form") {
                 classes = Seq("calm-action", "calm-action--primary")
                 onClick { _ =>
-                  val errors = mountedForm.validate()
+                  val valid = mountedForm.validate()
                   validationStatus.set(
-                    if (errors.isEmpty) AppI18n.resolve(i18n"The form is valid.", locale.get)
+                    if (valid) AppI18n.resolve(i18n"The form is valid.", locale.get)
                     else AppI18n.resolve(i18n"Please correct the highlighted values.", locale.get)
                   )
                 }

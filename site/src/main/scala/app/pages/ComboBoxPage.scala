@@ -9,7 +9,7 @@ import com.anjunar.scalaee.ui.html.Div.div
 import com.anjunar.scalaee.ui.html.HBox.hbox
 import com.anjunar.scalaee.ui.html.TextComponent.text
 import com.anjunar.scalaee.ui.html.VBox.vbox
-import com.anjunar.scalaee.property.Property
+import com.anjunar.scalaee.property.{Property, computed}
 import com.anjunar.scalaee.ui.forms.ComboBox
 import com.anjunar.scalaee.ui.forms.ComboBox.*
 import com.anjunar.scalaee.ui.i18n.i18n
@@ -71,7 +71,7 @@ object ComboBoxPage {
               converter = _.name
               identityBy = _.id
 
-              own(selection.observe { selected =>
+              own(computed(selection().snapshot).observe { selected =>
                 status.set(
                   selected.headOption
                     .map(member => s"Selected: ${member.name} — ${member.role}")

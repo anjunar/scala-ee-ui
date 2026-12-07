@@ -38,12 +38,7 @@ class App(
 
   val tagName = "app"
 
-  private val routerConfig =
-    RouterConfig(
-      basePath = SiteConfig.basePath,
-      onFailure = AppRouterBoundaries.onFailure,
-      renderErrorsOnServer = true
-    )
+  private val routerConfig = App.routerConfig
 
   private val initialLocation =
     Option(initialUrl).getOrElse("/")
@@ -51,8 +46,8 @@ class App(
   private val appTheme =
     AppTheme.forEnvironment(initialLocation)
 
-  private val i18nRuntime =
-    I18nRuntime.managed(AppI18n.config, initialLocation, routerConfig.basePath)
+  // The root's runtime, which the boot code gave to the environment in the URL's locale (6.6).
+  private def i18nRuntime: I18nRuntime = environment.i18n
 
   private val navigationEntries =
     Seq(
@@ -114,13 +109,8 @@ class App(
         i18n"VirtualList",
         i18n"Variable-height visible ranges",
         "/virtual-list"
-      ),
-      NavEntry(
-        i18n"Editor",
-        i18n"Editor",
-        i18n"Markdown values and composable plugins",
-        "/editor"
       )
+      // The editor's page returns with scalajs-ember's port (Q-U5, 19.2).
     )
 
   private val routes =
@@ -134,7 +124,6 @@ class App(
 
   override def compose(): Unit = {
     RequestContext.provide(request)(using this)
-    I18nRuntime.provide(i18nRuntime)(using this)
     AppTheme.provide(appTheme)(using this)
     Router.provide(appRouter)(using this)
 
@@ -229,4 +218,17 @@ class App(
     )
   }
 
+}
+
+object App {
+
+  /** The router's configuration, which the boot code needs too: the locale a root starts with is the URL's under its
+    * base path (`Router.localeOf`).
+    */
+  val routerConfig: RouterConfig =
+    RouterConfig(
+      basePath = SiteConfig.basePath,
+      onFailure = AppRouterBoundaries.onFailure,
+      renderErrorsOnServer = true
+    )
 }

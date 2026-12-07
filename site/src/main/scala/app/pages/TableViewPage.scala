@@ -21,7 +21,7 @@ import com.anjunar.scalaee.ui.html.Button.button
 import com.anjunar.scalaee.ui.html.HBox.hbox
 import com.anjunar.scalaee.ui.html.TextComponent.text
 import com.anjunar.scalaee.ui.html.VBox.vbox
-import com.anjunar.scalaee.property.{ListProperty, Property, ReadOnlyProperty}
+import com.anjunar.scalaee.property.{ListProperty, Property, ReadOnlyProperty, computed}
 import com.anjunar.scalaee.ui.i18n.{RuntimeMessage, i18n}
 import org.scalajs.dom
 
@@ -91,8 +91,7 @@ object TableViewPage {
         )
       },
       initialQuery = initialQuery,
-      underlying =
-        js.Array(allBooks.slice(initialQuery.offset, initialQuery.offset + normalizedPageSize)*),
+      initialItems = allBooks.slice(initialQuery.offset, initialQuery.offset + normalizedPageSize),
       sortUpdater = Some((query, sorting) =>
         query.copy(offset = 0, limit = normalizedPageSize, sorting = sorting.toVector)
       ),
@@ -170,22 +169,20 @@ object TableViewPage {
 
   private def readingList(): ListProperty[Reading] =
     ListProperty(
-      js.Array(
-        readingSeed.map { (title, finished, shelf, progress, rating) =>
-          new Reading(
-            Property(title),
-            Property(finished),
-            Property(shelf),
-            Property(progress),
-            Property(rating)
-          )
-        }*
-      )
+      readingSeed.map { (title, finished, shelf, progress, rating) =>
+        new Reading(
+          Property(title),
+          Property(finished),
+          Property(shelf),
+          Property(progress),
+          Property(rating)
+        )
+      }*
     )
 
   /** Restores the seed values in place, so the edited rows keep their identity. */
   private def resetReadings(readings: ListProperty[Reading]): Unit =
-    readings.get.toVector.zip(readingSeed).foreach {
+    readings.snapshot.zip(readingSeed).foreach {
       case (reading, (title, finished, shelf, progress, rating)) =>
         reading.title.set(title)
         reading.finished.set(finished)
@@ -197,8 +194,9 @@ object TableViewPage {
   def render(books: RemoteListProperty[Book, BookQuery])(using AbstractComponent): Unit = {
     val status       = Property("Double-click a row to inspect it.")
     val lastEdit     = Property("—")
-    val loadedStatus = books.totalCountProperty.flatMap { totalCount =>
-      books.loadedLengthProperty.map(loaded => s"$loaded / ${totalCount.getOrElse(loaded)}")
+    val loadedStatus = computed {
+      val loaded = books.loadedLengthProperty()
+      s"$loaded / ${books.totalCountProperty().getOrElse(loaded)}"
     }
 
     showcasePage(i18n"TableView", i18n"Reactive rows with a stable SSR and hydration structure.") {
@@ -443,15 +441,14 @@ object TableViewPage {
               statTile(i18n"Rows loaded", loadedStatus)
               statTile(
                 i18n"Selection mode",
-                table.selectionModelProperty
-                  .flatMap(_.selectionModeProperty)
-                  .map(mode => if (mode == TableSelectionMode.Multiple) "multiple" else "single")
+                computed {
+                  if (table.selectionModelProperty().selectionModeProperty() == TableSelectionMode.Multiple) "multiple"
+                  else "single"
+                }
               )
               statTile(
                 i18n"Selection target",
-                table.selectionModelProperty
-                  .flatMap(_.cellSelectionEnabledProperty)
-                  .map(enabled => if (enabled) "cells" else "rows")
+                computed(if (table.selectionModelProperty().cellSelectionEnabledProperty()) "cells" else "rows")
               )
               statTile(i18n"Selected rows", table.selectedIndicesProperty.map(_.size.toString))
               statTile(i18n"Selected cells", table.selectedCellsProperty.map(_.size.toString))
@@ -582,7 +579,7 @@ object TableViewPage {
             classes = Seq("table-demo")
 
             val readings = readingList()
-            val shelves  = ListProperty(js.Array("Backlog", "Reading", "Archive"))
+            val shelves  = ListProperty("Backlog", "Reading", "Archive")
 
             div {
               classes = Seq("table-page__table")

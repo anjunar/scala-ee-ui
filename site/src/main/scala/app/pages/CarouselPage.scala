@@ -13,7 +13,7 @@ import com.anjunar.scalaee.ui.html.Div.div
 import com.anjunar.scalaee.ui.html.HBox.hbox
 import com.anjunar.scalaee.ui.html.TextComponent.text
 import com.anjunar.scalaee.ui.html.VBox.vbox
-import com.anjunar.scalaee.property.ListProperty
+import com.anjunar.scalaee.property.{ListProperty, computed}
 import com.anjunar.scalaee.ui.i18n.i18n
 
 object CarouselPage {
@@ -134,13 +134,9 @@ object CarouselPage {
 
             div {
               classes = Seq("showcase-result")
-              text(
-                carouselControl.activeIndexProperty.flatMap { index =>
-                  carouselControl.autoAdvanceMsProperty.map { milliseconds =>
-                    s"Active slide: ${index + 1} / ${slides.length} | autoAdvanceMs = $milliseconds"
-                  }
-                }
-              ) {}
+              text(computed {
+                s"Active slide: ${carouselControl.activeIndexProperty() + 1} / ${slides.size} | autoAdvanceMs = ${carouselControl.autoAdvanceMsProperty()}"
+              }) {}
             }
           }
         }

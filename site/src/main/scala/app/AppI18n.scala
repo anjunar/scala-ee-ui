@@ -3,7 +3,6 @@ package app
 import app.i18n.*
 import com.anjunar.scalaee.property.ReadOnlyProperty
 import com.anjunar.scalaee.ui.i18n.*
-import com.anjunar.scalaee.validation.constraints.ValidationI18n
 
 object AppI18n {
   val German: I18nLocale  = I18nLocale("de")
@@ -20,7 +19,6 @@ object AppI18n {
 
   val catalog: MessageCatalog =
     TranslationSupport.catalog(
-      ValidationI18n.german,
       AppTranslations.entries,
       AppRouterBoundaryTranslations.entries,
       OverviewPageTranslations.entries,

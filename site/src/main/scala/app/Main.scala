@@ -1,31 +1,29 @@
 package app
 
-import com.anjunar.scalaee.ui.browser.AsyncRenderContext
-import com.anjunar.scalaee.ui.component.{AbstractComponent, Runtime}
+import com.anjunar.scalaee.ui.browser.{AsyncRenderContext, RequestContext, RequestHeadersJson, UiBrowser}
 import com.anjunar.scalaee.ui.html.ClientAssetsJson
-import com.anjunar.scalaee.ui.browser.{RequestContext, RequestHeaders, RequestHeadersJson}
+import com.anjunar.scalaee.ui.i18n.I18nRuntime
+import com.anjunar.scalaee.ui.router.Router
+import com.anjunar.scalaee.ui.ssr.UiServer
 import org.scalajs.dom
 
 import scala.concurrent.{ExecutionContext, Future}
-import scala.scalajs.LinkingInfo
 import scala.scalajs.js
 import scala.scalajs.js.JSConverters.*
 import scala.scalajs.js.annotation.JSExportTopLevel
 
 object Main {
 
-  def render(
-      cursor: Cursor,
-      request: RequestContext,
-      initialUrl: String
-  ): AbstractComponent =
-    Runtime.mount(new AppDocument(request, initialUrl))
+  /** The runtime of a tree that starts at `url`, in the URL's locale: the root's, given to its environment (6.6). In
+    * 1.x the `App` made it itself and provided it in its tree.
+    */
+  private def i18nFor(url: String): I18nRuntime =
+    I18nRuntime.managed(AppI18n.config, Router.localeOf(url, App.routerConfig, AppI18n.config))
 
   @JSExportTopLevel("boot")
   def boot(): js.Promise[Unit] = {
     given ExecutionContext = ExecutionContext.global
 
-    val async = new AsyncRenderContext()
     // The fragment belongs to the URL the router starts from, as it does for every later entry;
     // the server never sees it, so only attributes that carry the URL can differ after hydration.
     val location = dom.window.location
@@ -36,37 +34,13 @@ object Main {
 
     // The document itself is hydrated, not a container inside it: `<html>`, `<head>` and `<body>`
     // are components now. The bundle's own script and stylesheet tags are not re-registered here --
-    // the browser head sink leaves server-rendered entries it never managed alone.
-    var hydratedDocument = Option.empty[AbstractComponent]
-
-    val hydration =
-      try {
-        val hydratingCursor = HydratingCursor.root(dom.document, async)
-        hydratedDocument = Some(render(hydratingCursor, request, url))
-
-        async
-          .drain()
-          .map { _ =>
-            hydratingCursor.completeHydration()
-          }
-      } catch {
-        case error: Throwable => Future.failed(error)
-      }
-
-    hydration.recoverWith { case error =>
-      // A failed attempt may have installed listeners and async continuations before the
-      // mismatch became visible. Close that tree in every build mode before deciding whether to
-      // rethrow or recover.
-      async.cancel()
-      hydratedDocument.foreach(Runtime.unmount)
-
-      if (LinkingInfo.developmentMode) {
-        Future.failed(error)
-      } else {
-        dom.console.warn(s"Hydration failed; falling back to client rendering: ${error.getMessage}")
+    // the browser head sink leaves server-rendered entries it never managed alone. A failed attempt
+    // is unmounted by the boot before the fallback renders on the client.
+    UiBrowser
+      .boot(dom.document, UiBrowser.environment(i18nFor(url)))(new AppDocument(request, url))(
         renderClientSide(request, url)
-      }
-    }.toJSPromise
+      )
+      .toJSPromise
   }
 
   private def renderClientSide(
@@ -75,8 +49,8 @@ object Main {
   )(using ec: ExecutionContext): Future[Unit] = {
     // `<body>` (and the `#root` div inside it) is owned by the mounted AppDocument, not by a
     // static index.html, so a failed hydration attempt can take it down with the rest of the
-    // document tree (see the note on `hydratedDocument` above). Rebuild the scaffold here instead
-    // of assuming it survived -- an existing `<body>` is reused and cleared, a missing one recreated.
+    // document tree. Rebuild the scaffold here instead of assuming it survived -- an existing
+    // `<body>` is reused and cleared, a missing one recreated.
     val body = Option(dom.document.body).getOrElse {
       val created = dom.document.createElement("body")
       dom.document.documentElement.appendChild(created)
@@ -90,7 +64,7 @@ object Main {
 
     val async = new AsyncRenderContext()
     try {
-      Runtime.mount(new App(request, url), DomCursor.root(root, async))
+      UiBrowser.render(root, UiBrowser.environment(i18nFor(url)), Some(async))(new App(request, url))
       async.drain()
     } catch {
       case error: Throwable =>
@@ -122,10 +96,8 @@ object Main {
     val document =
       new AppDocument(request, path, ClientAssetsJson.parse(assetsJson))
 
-    Runtime
-      .renderToStringAsync { cursor =>
-        Runtime.mount(document)
-      }
+    UiServer
+      .renderToStringAsync(UiServer.environment(i18nFor(path)))(document)
       .map { html =>
         ssrResponse(s"<!doctype html>$html", status = document.ssrStatus)
       }
