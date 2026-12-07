@@ -14,7 +14,7 @@ abstract class AbstractComponent:
   private[ui] var _parent: AbstractComponent | Null   = null
   private[ui] var _mountHost: ChildHost | Null        = null
   private[ui] var _detachedFlag: Boolean              = false
-  private[ui] val _children                           = mutable.ArrayBuffer.empty[AbstractComponent]
+  private[ui] val _children                           = mutable.ArrayDeque.empty[AbstractComponent]
   private[ui] val _detached                           = mutable.ArrayBuffer.empty[AbstractComponent]
   private[ui] var _contextValues: Map[Context[?], AnyRef] = Map.empty
   private[ui] var _environment: UiEnvironment | Null  = null
@@ -104,6 +104,13 @@ abstract class AbstractComponent:
     */
   final def dispose(): Unit =
     if _disposed then return
+    // A component that is still mounted leaves its host, which may refuse before anything changes (UI2).
+    if _bound && !_detachedFlag then Runtime.checkLeave(this)
+    disposeTree()
+
+  /** `dispose` without asking the host: for a component whose host was asked already, or that left it. */
+  private[ui] final def disposeTree(): Unit =
+    if _disposed then return
     _disposed = true
     _bound = false
 
@@ -117,14 +124,14 @@ abstract class AbstractComponent:
       val detachedChild = _detached(i)
       try Runtime.detachTopmostPhysical(detachedChild)
       catch case error: Throwable => record(error)
-      try detachedChild.dispose()
+      try detachedChild.disposeTree()
       catch case error: Throwable => record(error)
       i -= 1
     _detached.clear()
 
     i = _children.length - 1
     while i >= 0 do
-      try _children(i).dispose()
+      try _children(i).disposeTree()
       catch case error: Throwable => record(error)
       i -= 1
     _children.clear()

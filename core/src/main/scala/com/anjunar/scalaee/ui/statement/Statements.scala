@@ -67,7 +67,7 @@ final class Foreach[V] private[statement] (
   private final class Row(val value: V, val index: Property[Int] | Null) extends AbstractCustomComponent:
     override def compose(): Unit = build(value, index)(using this)
 
-  private val rows = mutable.ArrayBuffer.empty[Row]
+  private val rows = mutable.ArrayDeque.empty[Row]
 
   override def compose(): Unit =
     val n = items.size
@@ -125,9 +125,10 @@ final class Foreach[V] private[statement] (
     Runtime.mount(row, this, index)
     rows.insert(index, row)
 
+  // The row leaves the bookkeeping once it left the tree: an unmount the host refuses keeps it in both (1.x, P4-3).
   private def unmountAt(index: Int): Unit =
-    val row = rows.remove(index)
-    Runtime.unmount(row)
+    Runtime.unmount(rows(index))
+    rows.remove(index)
 
 def foreach[V](items: ReadOnlyListProperty[V])(body: V => AbstractComponent ?=> Unit)(using AbstractComponent): Foreach[V] =
   DslLayer.child(new Foreach[V](items, (v, _) => body(v), indexed = false)) {}
@@ -170,8 +171,9 @@ final class KeyedChildren[V, K] private[statement] (
       children.foreach { child =>
         val entry = child.asInstanceOf[Entry]
         if !wanted.contains(entry.key) then
-          entries.remove(entry.key)
+          // The bookkeeping follows the tree: an unmount the host refuses leaves the entry in both.
           Runtime.unmount(entry)
+          entries.remove(entry.key)
       }
       var i = 0
       while i < values.length do

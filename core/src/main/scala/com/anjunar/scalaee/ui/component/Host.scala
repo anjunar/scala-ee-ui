@@ -39,8 +39,14 @@ trait ChildHost:
   private[ui] def markVirtual(child: AbstractComponent, before: Option[HostNode]): Markers | Null =
     throw new UnsupportedOperationException(s"'${getClass.getSimpleName}' uses no markers.")
 
-  /** Called before `child`, mounted into this host, is unmounted, while nothing has changed yet: a host may refuse by
-    * throwing, as the browser's mutation guard does for a protected node (UI2).
+  /** Called when the virtual `child`, whose markers this host made, has composed: its first content is built. The browser
+    * ends its claims of the server's nodes there, so that what the child mounts later is inserted, as 1.x's mount point
+    * inserted after its initial composition (UI2).
+    */
+  private[ui] def composedVirtual(child: AbstractComponent): Unit = ()
+
+  /** Called before `child`, mounted into this host, leaves its place (unmounted, moved or reordered), while nothing has
+    * changed yet: a host may refuse by throwing, as the browser's mutation guard does for a protected node (UI2).
     */
   private[ui] def checkDetach(child: AbstractComponent): Unit = ()
 
@@ -55,8 +61,9 @@ trait ChildHost:
     */
   private[ui] def movesFrom(source: ChildHost): Boolean = false
 
-  /** Called before a move with the nodes that move; the result runs after the move and after its rollback. JavaFX
-    * returns the focus to its owner and restores a text selection (6.5).
+  /** Called once before a move or a reorder with all the nodes that move; the result runs after them, and after a
+    * move's rollback. JavaFX returns the focus to its owner and restores a text selection; the browser keeps the focus
+    * and the document's selection (6.5, UI2).
     */
   private[ui] def captureFocus(moving: Seq[HostNode]): () => Unit = ChildHost.noRestore
 

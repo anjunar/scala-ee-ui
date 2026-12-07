@@ -1,6 +1,6 @@
 package com.anjunar.scalaee.ui.text
 
-import com.anjunar.scalaee.property.{computed, ReadOnlyProperty, Subscription}
+import com.anjunar.scalaee.property.{computed, Property, ReadOnlyProperty, Subscription}
 import com.anjunar.scalaee.ui.component.AbstractComponent
 import com.anjunar.scalaee.ui.i18n.{I18nRuntime, RuntimeMessage}
 
@@ -29,7 +29,18 @@ private[text] trait LowPriorityTextValues:
 trait TextValue[-T]:
   def resolve(value: T)(using owner: AbstractComponent): ResolvedText
 
+  /** The text as one holder (1.x `asReadOnlyProperty`): a plain value in a holder of its own. For an API that stores a
+    * text, a window's title or a notification's message, and follows it.
+    */
+  final def asReadOnlyProperty(value: T)(using owner: AbstractComponent): ReadOnlyProperty[String] =
+    resolve(value) match
+      case ResolvedText.Static(text)     => Property(text)
+      case ResolvedText.Reactive(source) => source
+
 object TextValue extends LowPriorityTextValues:
+
+  def asReadOnlyProperty[T](value: T)(using tv: TextValue[T], owner: AbstractComponent): ReadOnlyProperty[String] =
+    tv.asReadOnlyProperty(value)
 
   /** Writes a plain value once, or owns a subscription that writes each value of a holder (9.1, M1). */
   def applyTo[T](value: T)(setText: String => Unit)(using tv: TextValue[T], owner: AbstractComponent): Subscription =

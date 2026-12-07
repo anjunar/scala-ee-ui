@@ -29,12 +29,16 @@ object Scenarios:
       p ?=>
       import p.{*, given}
       val events      = mutable.ArrayBuffer.empty[String]
-      var seenInBlock = ""
+      var seenInBlock = NativeTree("")
       box {
-        seenInBlock = snapshot().render
+        seenInBlock = snapshot()
         leaf("in block")
       }
-      check(seenInBlock == "box[box]", "a box's node is in the tree before its block runs")
+      // The root is a box too: the tree holds one node of the root's kind, still empty (the backend names the kind).
+      check(
+        seenInBlock.children.map(_.kind) == Seq(seenInBlock.kind) && seenInBlock.children.head.children.isEmpty,
+        "a box's node is in the tree before its block runs"
+      )
       DslLayer.renderInto(root) {
         DslLayer.child(new Traced("outer", events, {
           leaf("1")
@@ -206,7 +210,11 @@ object Scenarios:
       var m     = journal.mark()
       Runtime.move(a, b2, 1)
       check(snapshot(b1).texts == Seq("b", "p", "q") && snapshot(b2).texts == Seq("c", "a"), "to another host")
-      check(journal.count(m, "create") == 0 && journal.count(m, "detach") == 1 && journal.count(m, "attach") == 1, "one detach, one attach")
+      // A backend detaches the node and attaches it to the other host, or moves it there in one native step (the
+      // browser keeps focus and selection that way, docs/ui2/plan.md D6); it never makes a new node.
+      val detached = journal.count(m, "detach") == 1 && journal.count(m, "attach") == 1 && journal.count(m, "move") == 0
+      val oneStep  = journal.count(m, "move") == 1 && journal.count(m, "detach") == 0 && journal.count(m, "attach") == 0
+      check(journal.count(m, "create") == 0 && (detached || oneStep), "no new node: one detach and one attach, or one native move")
       check(a.isBound && a.parent.contains(b2) && a.ownedSubscriptions == owned, "the same component, bound, with its subscriptions")
       label.set("a'")
       check(snapshot(b2).texts == Seq("c", "a'"), "and its binding still writes its node")

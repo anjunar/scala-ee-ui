@@ -247,7 +247,7 @@
     detach leaf#3 from box#2
     attach leaf#3 -> box#7 before end
   ok   to another host
-  ok   one detach, one attach
+  ok   no new node: one detach and one attach, or one native move
   ok   the same component, bound, with its subscriptions
     text leaf#3 = "a'"
   ok   and its binding still writes its node

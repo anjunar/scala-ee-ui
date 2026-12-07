@@ -1,4 +1,4 @@
-// Scala EE UI (docs/ARCHITECTURE.md). Phase UI1: the neutral core and its test kit (22.1).
+// Scala EE UI (docs/ARCHITECTURE.md). Phase UI1: the neutral core and its test kit; phase UI2: the browser (22.1).
 //
 // core/         scala-ee-ui-core: the kernel (components, runtime, hosts, slots, detached children, cells), the DSL's
 //               base, the statements, Context, TextValue and i18n, the dispatcher's and the error handler's interfaces,
@@ -10,6 +10,21 @@
 // sample/       the sample application's shared module (22.4): the task board's model, view model, validated form and
 //               REST interface; it names no type of Scala EE UI (5.3). sample-check renders it on the headless backend
 //               and validates its form
+// browser/      scala-ee-ui-browser (UI2): scalajs-ui 1.1.7's browser module on the core: DOM nodes and hosts, hydration,
+//               the HTML elements and their DSL, the document head, Rendering, fetch, the mutation guard (12, 19.1)
+// ssr/          scala-ee-ui-ssr: the string nodes and the server render, renderToString(Async), the server's head sink
+// browser-webauthn  scala-ee-ui-browser-webauthn: 1.1.7's WebAuthn module, the passkey ceremony and its JSON
+// browser-router    scala-ee-ui-browser-router: 1.1.7's router, its links and outlets, on the browser module
+// browser-viewport  scala-ee-ui-browser-viewport: 1.1.7's viewport, its windows, overlays and notifications
+// browser-controls  scala-ee-ui-browser-controls: 1.1.7's controls (tabs, carousel, calendar, tables, data grid, virtual
+//                   lists) and the neutral part of its remote lists (control.data)
+// markup/       B-UI3: S1's corpus on this kernel, its markup compared with 1.1.7's (markup/golden/markup-1.1.7.txt)
+// sample/web    the sample's web view (sample-web), rendered on Node.js and hydrated in a browser
+// browser-tests the test application of the Playwright suite in npm/browser-tests: 1.1.7's core fixture, the moves,
+//               the sample and a page of the demo (fastLinkJS into target/browser-tests)
+// browser-bench B-UI4: U0's browser programs on this kernel, linked into u0/bench/target/browser-20 for
+//               u0/bench/tools/browser.mjs (label 20)
+// browser-conformance  Tier 1 (18.1): the test kit's scenarios on the string, DOM and hydrating backends, a probe each
 //
 // Scala EE Property: the JVM and Scala.js rows from ~/.ivy2/local (1.0.0-SNAPSHOT). Its Scala Native rows are not
 // published (Property's Q-P14, Q-P57; XR-UI1), so this build's Native rows compile Property's core sources from the
@@ -23,8 +38,15 @@
 //                java.util, java.math, Scala EE Property and Scala EE UI, and none of Remote (B-UI10); the core's JVM
 //                row depends on Property alone; the sample's shared module names no type of Scala EE UI
 //   sampleCheck  22.4: the sample's check program on the JVM and on Node.js
+//   markupCheck  B-UI3: the corpus's markup on this kernel against markup/golden/markup-1.1.7.txt
+//   markupBench  A-UI4: S1's server-render benchmark on this kernel, on Node.js
+//   tier1Check   Tier 1 for the browser's string backend on Node.js; fails on a line with FAIL
+// The Playwright suite, with Tier 1 for the DOM and the hydrating backend: browser-testsJS/fastLinkJS, then in
+// npm/browser-tests
+//   node ..\..\node_modules\@playwright\test\cli.js test --project=chromium --project=firefox
+// (Firefox through $env:EMBER_FIREFOX_CHANNEL = 'moz-firefox').
 
-import org.scalajs.linker.interface.ModuleKind
+import org.scalajs.linker.interface.{ESVersion, ModuleKind}
 
 import scala.sys.process.*
 
@@ -133,12 +155,75 @@ lazy val browser = projectMatrix
   .settings(name := "scala-ee-ui-browser")
   .jsPlatform(scalaVersions = Seq(scalaV), settings = Seq(libraryDependencies += "org.scala-js" %% "scalajs-dom" % scalajsDomV))
 
+// 1.1.7's unit suites of its core, carried over onto this kernel (MS5), run here on Node.js: they render with the
+// string backend, as they did with 1.x's SsrCursor. The remote lists' suites go with the lists to scala-ee-ui-rest
+// (UI5), the holders' suites are Scala EE Property's.
+lazy val scalatestV = "3.2.19"
+
 lazy val ssr = projectMatrix
   .in(file("ssr"))
   .withId("ssr")
   .dependsOn(browser)
   .settings(name := "scala-ee-ui-ssr")
+  .jsPlatform(
+    scalaVersions = Seq(scalaV),
+    settings = Seq(libraryDependencies += "org.scalatest" %% "scalatest" % scalatestV % Test)
+  )
+
+// The breadth of UI2 (22.1): scalajs-ui 1.1.7's other modules, carried over (19) as scala-ee-ui-browser-*, each with
+// its suites. WebAuthn needs nothing of the UI, as in 1.x: the browser's ceremony and its JSON, on scalajs-dom alone.
+lazy val browserWebAuthn = projectMatrix
+  .in(file("browser-webauthn"))
+  .withId("browser-webauthn")
+  .settings(name := "scala-ee-ui-browser-webauthn")
+  .jsPlatform(
+    scalaVersions = Seq(scalaV),
+    settings = Seq(
+      libraryDependencies += "org.scala-js"  %% "scalajs-dom" % scalajsDomV,
+      libraryDependencies += "org.scalatest" %% "scalatest"   % scalatestV % Test
+    )
+  )
+
+// 1.1.7's router, viewport and controls on the browser module. The suites render on Node.js with the string backend or
+// with test nodes of their own, as 1.x's did with its test cursors.
+lazy val browserModule = Seq(libraryDependencies += "org.scalatest" %% "scalatest" % scalatestV % Test)
+
+// Browser nodes without a DOM for those suites (`TestRoot`, `TestElement`): 1.x's test cursors' nodes, without the cursor.
+lazy val browserTestkit = projectMatrix
+  .in(file("browser-testkit"))
+  .withId("browser-testkit")
+  .dependsOn(browser)
+  .settings(name := "scala-ee-ui-browser-testkit", publish / skip := true)
   .jsPlatform(scalaVersions = Seq(scalaV))
+
+lazy val browserRouter = projectMatrix
+  .in(file("browser-router"))
+  .withId("browser-router")
+  .dependsOn(browser, ssr % Test, browserTestkit % Test)
+  .settings(name := "scala-ee-ui-browser-router")
+  .jsPlatform(scalaVersions = Seq(scalaV), settings = browserModule)
+
+lazy val browserViewport = projectMatrix
+  .in(file("browser-viewport"))
+  .withId("browser-viewport")
+  .dependsOn(browser, ssr % Test)
+  .settings(name := "scala-ee-ui-browser-viewport")
+  .jsPlatform(scalaVersions = Seq(scalaV), settings = browserModule)
+
+// 1.1.7's controls, with the neutral part of its remote lists (control.data, D11); the REST loader is UI5's. As in 1.x
+// it knows no router: a crawlable collection reads the path from the context the router provides. The calendar works
+// with java.time in the browser as well.
+lazy val scalaJavaTimeV = "2.6.0"
+
+lazy val browserControls = projectMatrix
+  .in(file("browser-controls"))
+  .withId("browser-controls")
+  .dependsOn(browser, browserViewport, ssr % Test, browserTestkit % Test)
+  .settings(name := "scala-ee-ui-browser-controls")
+  .jsPlatform(
+    scalaVersions = Seq(scalaV),
+    settings = browserModule :+ (libraryDependencies += "io.github.cquiroz" %% "scala-java-time" % scalaJavaTimeV)
+  )
 
 // B-UI3 for the statements: S1's corpus on this kernel, its markup compared with 1.1.7's (markup/golden).
 lazy val markup = projectMatrix
@@ -166,13 +251,26 @@ lazy val sampleWeb = projectMatrix
   )
   .jsPlatform(scalaVersions = Seq(scalaV))
 
+// Tier 1 for the browser (18.1, 18.3): the test kit's portable scenarios on the string, DOM and hydrating backends through
+// a probe each. `tier1Check` runs the string backend on Node.js; the Playwright suite runs the other two.
+lazy val browserConformance = projectMatrix
+  .in(file("browser-conformance"))
+  .withId("browser-conformance")
+  .dependsOn(ssr, testkit)
+  .settings(
+    name                := "scala-ee-ui-browser-conformance",
+    publish / skip      := true,
+    Compile / mainClass := Some("com.anjunar.scalaee.ui.browser.conformance.Tier1Main")
+  )
+  .jsPlatform(scalaVersions = Seq(scalaV), settings = Seq(scalaJSUseMainModuleInitializer := true))
+
 // The Playwright suite's test application (npm/browser-tests): 1.1.7's core fixture on this kernel and the sample's
 // slice, linked as an ES module into target/browser-tests. npm/browser-tests/server.mjs serves it and renders the
-// sample's page with it on Node.js.
+// sample's page with it on Node.js. It carries Tier 1 for the DOM and the hydrating backend (`tier1`).
 lazy val browserTests = projectMatrix
   .in(file("browser-tests"))
   .withId("browser-tests")
-  .dependsOn(ssr, sampleWeb)
+  .dependsOn(ssr, sampleWeb, browserConformance, browserRouter)
   // The application module: Reflection gathers the descriptors of its dependencies here (the sample's form).
   .enablePlugins(ScalaEeReflectionPlugin)
   .settings(name := "scala-ee-ui-browser-tests", publish / skip := true, reflectionScope := ReflectionScope.Annotated)
@@ -193,7 +291,24 @@ lazy val conformanceNative = conformance.native(scalaV)
 lazy val sampleJVM         = sample.jvm(scalaV)
 lazy val sampleCheckJVM    = sampleProgram.jvm(scalaV)
 lazy val sampleCheckJS     = sampleProgram.js(scalaV)
+// B-UI4 in a browser: U0's programs on this core, linked where U0's harness (u0/bench/tools/browser.mjs, label 20) reads them,
+// with the ES version 1.1.7's build and U0's bench link with (ES2021).
+lazy val browserBench = projectMatrix
+  .in(file("browser-bench"))
+  .withId("browser-bench")
+  .dependsOn(browser)
+  .settings(name := "scala-ee-ui-browser-bench", publish / skip := true)
+  .jsPlatform(
+    scalaVersions = Seq(scalaV),
+    settings = Seq(
+      scalaJSLinkerConfig ~= (_.withModuleKind(ModuleKind.ESModule).withESFeatures(_.withESVersion(ESVersion.ES2021))),
+      Compile / fullLinkJS / scalaJSLinkerOutputDirectory :=
+        (ThisBuild / baseDirectory).value / "u0" / "bench" / "target" / "browser-20"
+    )
+  )
+
 lazy val markupJS          = markup.js(scalaV)
+lazy val browserConformanceJS = browserConformance.js(scalaV)
 
 lazy val tier0Check  = taskKey[Unit]("Tier 0 on the JVM, Node.js and Scala Native, compared with conformance/golden/tier0.log")
 lazy val kernelBench = taskKey[Unit]("B-UI1: the kernel's benchmark on the JVM, Node.js and Scala Native")
@@ -201,6 +316,7 @@ lazy val scanCheck   = taskKey[Unit]("5.3, 18.4: the class-file scan of the core
 lazy val sampleCheck  = taskKey[Unit]("22.4: the sample's check program on the JVM and Node.js")
 lazy val markupCheck  = taskKey[Unit]("B-UI3 for the statements and a whole document: S1's corpus on this kernel, compared with 1.1.7's markup")
 lazy val markupBench  = taskKey[Unit]("A-UI4 on Node.js: S1's server-render benchmark on this kernel")
+lazy val tier1Check   = taskKey[Unit]("Tier 1 for the browser's string backend on Node.js (18.1); the DOM and the hydrating backend run in the Playwright suite")
 
 /** The entries of a corpus run, `scenario|step` with its markup, in order; a textarea's markup spans lines. */
 def markupEntries(text: String): Seq[(String, String)] = {
@@ -241,7 +357,9 @@ lazy val root = project
   .in(file("."))
   .aggregate(
     (core.projectRefs ++ testkit.projectRefs ++ conformance.projectRefs ++ sample.projectRefs ++ sampleProgram.projectRefs ++
-      browser.projectRefs ++ ssr.projectRefs ++ markup.projectRefs ++ sampleWeb.projectRefs ++ browserTests.projectRefs)*
+      browser.projectRefs ++ ssr.projectRefs ++ markup.projectRefs ++ sampleWeb.projectRefs ++ browserTests.projectRefs ++
+      browserBench.projectRefs ++ browserConformance.projectRefs ++ browserWebAuthn.projectRefs ++
+      browserRouter.projectRefs ++ browserViewport.projectRefs ++ browserControls.projectRefs ++ browserTestkit.projectRefs)*
   )
   .settings(
     name           := "scala-ee-ui",
@@ -374,6 +492,19 @@ lazy val root = project
       extra.foreach { key => problems += 1; log.error(s"$key: not in 1.1.7's run: ${actual(key)}") }
       log.info(s"B-UI3 (statements, document): $same of ${expected.size} states identical to 1.1.7, ${markupDeviations.size} intended")
       if (problems > 0) sys.error("markupCheck failed")
+    },
+    tier1Check := Def.uncached {
+      val _      = (browserConformanceJS / Compile / fastLinkJS).value
+      val jsDir  = (browserConformanceJS / Compile / fastLinkJS / scalaJSLinkerOutputDirectory).value
+      val log    = streams.value.log
+      val outDir = (ThisBuild / baseDirectory).value / "target" / "tier1"
+      IO.createDirectory(outDir)
+      val (_, text) = runOn(Seq("string" -> Seq("node", (jsDir / "main.js").getAbsolutePath)), log).head
+      IO.write(outDir / "tier1-string.log", text)
+      val failed = text.linesIterator.filter(_.contains("FAIL")).toSeq
+      failed.foreach(l => log.error(l))
+      log.info(s"string: ${text.linesIterator.toSeq.lastOption.getOrElse("no output")} (log in target/tier1)")
+      if (failed.nonEmpty || !text.contains(" checks, 0 failed")) sys.error("tier1Check failed")
     },
     markupBench := Def.uncached {
       val _     = (markupJS / Compile / fullLinkJS).value

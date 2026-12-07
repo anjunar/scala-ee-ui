@@ -241,6 +241,14 @@ object I18nRuntime {
     override def setLocale(next: I18nLocale): Unit    = ()
   }
 
+  /** The runtime of `component`'s tree where the tree has catalogues, none for a tree on `Identity`: 1.x's lookup, for
+    * code that behaves differently without languages (the router's locale prefixes, UI2).
+    */
+  def current(using component: AbstractComponent): Option[I18nRuntime] = {
+    val runtime = component.environment.i18n
+    if (runtime eq Identity) None else Some(runtime)
+  }
+
   def apply(
       localeProperty: Property[I18nLocale],
       resolverInstance: I18nResolver,

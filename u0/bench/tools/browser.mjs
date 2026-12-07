@@ -40,8 +40,8 @@ const types = {
 
 const benchPage = `<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="/u0/ui-css/index.css"></head>
 <body><div id="root"></div><script type="module">
-import { bench, formBench } from '/u0/programs/main.js';
-window.bench = bench; window.formBench = formBench; window.ready = true;
+import * as programs from '/u0/programs/main.js';
+window.bench = programs.bench; window.formBench = programs.formBench; window.ready = true;
 </script></body></html>`
 
 async function file(res, path, extraHeaders = {}) {

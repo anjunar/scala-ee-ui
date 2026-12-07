@@ -79,6 +79,9 @@ object Runtime:
             component._mountHost = host
       component.compose()
       component.afterCompose()
+      // Its first content is built: a host that claimed server nodes for it inserts what it mounts later (UI2).
+      val marking = component._mountHost
+      if component._markers != null && marking != null then marking.composedVirtual(component)
       component
     catch
       case error: Throwable =>
@@ -117,8 +120,7 @@ object Runtime:
     if component.isDisposed then return
     require(component.isBound, s"Component '${component.getClass.getSimpleName}' is not mounted.")
     checkThread(component, "unmount")
-    val mountHost = component._mountHost
-    if mountHost != null then mountHost.checkDetach(component)
+    checkLeave(component)
 
     var detachError: Throwable | Null = null
     try detachTopmostPhysical(component)
@@ -130,7 +132,7 @@ object Runtime:
       val idx  = if component._detachedFlag then list.indexWhere(_ eq component) else indexInParent(owner, component)
       if idx >= 0 then list.remove(idx)
 
-    try component.dispose()
+    try component.disposeTree()
     catch
       case disposeError: Throwable =>
         if detachError != null then
@@ -163,6 +165,7 @@ object Runtime:
     require(index >= 0 && index <= remainingSize, s"Move index $index is outside destination children (0..$remainingSize).")
     if sameParent && (destination._children(index) eq component) then return
     if !sameParent then Context.checkMove(component, source, destination)
+    checkLeave(component)
 
     val sourceIndex    = indexInParent(source, component)
     val targetHost     = nearestChildHost(destination)
@@ -241,6 +244,10 @@ object Runtime:
     val size     = previous.length
     require(wanted.length == size, "Reordering requires every existing child exactly once.")
     if size <= 1 then return
+    // An unchanged order, a keyed update's common case and its first mount, costs one pass and no hashing.
+    var unchanged = 0
+    while unchanged < size && (previous(unchanged) eq wanted(unchanged)) do unchanged += 1
+    if unchanged == size then return
 
     val positions = new java.util.IdentityHashMap[AbstractComponent, Integer](size * 2)
     var i         = 0
@@ -278,25 +285,95 @@ object Runtime:
           if ownerParent == null then None
           else nextPhysicalHostAfter(ownerParent, indexInParent(ownerParent, owner), host)
 
-    var anchorHost: Option[HostNode] = fallbackAfterOwner
-    i = size - 1
-    while i >= 0 do
-      val child = wanted(i)
-      if !stationary(i) then
-        movables(child).foreach { item =>
-          host.moveChild(item.node, anchorHost)
-          if !item.marker then item.owner.onHostAttached(host)
-        }
-      val first = child.firstPhysicalHost
-      if first.nonEmpty then anchorHost = first
-      i -= 1
-
-    previous.clear()
-    previous ++= wanted
+    // Every child that moves may leave its place, before anything changes (1.x checked each moving host).
     i = 0
     while i < size do
-      wanted(i)._indexHint = i
+      if !stationary(i) then checkLeave(wanted(i))
       i += 1
+
+    // The host keeps the focus and the selection once for every node that moves, as a single move does.
+    val moving = new Array[Vector[Movable]](size)
+    i = 0
+    while i < size do
+      if !stationary(i) then moving(i) = movables(wanted(i))
+      i += 1
+    val restoreFocus = host.captureFocus(moving.iterator.filter(_ != null).flatMap(_.iterator.map(_.node)).toVector)
+
+    // Links over the old indices follow the moves made, `size` being the end: should the host refuse one, the children
+    // describe the nodes as they stand, as 1.x's did. Each update is constant work.
+    val next = Array.tabulate(size + 1)(k => if k == size then 0 else k + 1)
+    val prev = Array.tabulate(size + 1)(k => if k == 0 then size else k - 1)
+
+    // Where `index`'s run stands in the order the links describe: before the next child that has a node.
+    def followingHost(index: Int): Option[HostNode] =
+      var k = next(index)
+      while k != size do
+        val first = previous(k).firstPhysicalHost
+        if first.nonEmpty then return first
+        k = next(k)
+      fallbackAfterOwner
+
+    var failure: Throwable | Null = null
+    var moved                     = false
+    var anchor                    = size
+    var anchorHost: Option[HostNode] = fallbackAfterOwner
+    try
+      i = size - 1
+      while i >= 0 do
+        val index = order(i)
+        if !stationary(i) then
+          val run  = moving(i)
+          var done = 0
+          try
+            while done < run.length do
+              val item = run(done)
+              host.moveChild(item.node, anchorHost)
+              done += 1
+              if !item.marker then item.owner.onHostAttached(host)
+          catch
+            case error: Throwable =>
+              // A run the host refused half-way goes back before the part that stayed, so the child stays whole.
+              val back = if done < run.length then Some(run(done).node) else followingHost(index)
+              var k    = 0
+              while k < done do
+                try host.moveChild(run(k).node, back)
+                catch case cleanup: Throwable => if cleanup ne error then error.addSuppressed(cleanup)
+                k += 1
+              throw error
+          next(prev(index)) = next(index)
+          prev(next(index)) = prev(index)
+          prev(index) = prev(anchor)
+          next(index) = anchor
+          next(prev(anchor)) = index
+          prev(anchor) = index
+          moved = true
+        val first = wanted(i).firstPhysicalHost
+        if first.nonEmpty then anchorHost = first
+        anchor = index
+        i -= 1
+    catch case error: Throwable => failure = error
+
+    if moved then
+      if failure == null then
+        previous.clear()
+        previous ++= wanted
+      else
+        val old = previous.toArray
+        previous.clear()
+        var k = next(size)
+        while k != size do
+          previous += old(k)
+          k = next(k)
+      i = 0
+      while i < size do
+        previous(i)._indexHint = i
+        i += 1
+
+    if failure == null then restoreFocus()
+    else
+      try restoreFocus()
+      catch case cleanup: Throwable => if cleanup ne failure then failure.addSuppressed(cleanup)
+      throw failure
 
   // ---------------------------------------------------------------------------------------------- position (6.3)
 
@@ -378,6 +455,15 @@ object Runtime:
       case virtual =>
         val next = virtual._parent
         if next != null then markerHost(next) else virtual._rootHost
+
+  /** Asks the host of every native node that `component` takes along whether it may leave, before anything changes; a
+    * virtual component without markers of its own has its nodes in its children's hosts.
+    */
+  private[ui] def checkLeave(component: AbstractComponent): Unit =
+    val mountHost = component._mountHost
+    if mountHost != null then mountHost.checkDetach(component)
+    else if component._host == null && component.isVirtual && !component.isInstanceOf[ChildHost] then
+      component._children.foreach(checkLeave)
 
   private[ui] def detachTopmostPhysical(component: AbstractComponent): Unit =
     if component._host != null then

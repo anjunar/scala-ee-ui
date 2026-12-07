@@ -1,0 +1,408 @@
+package com.anjunar.scalaee.ui.control.virtuallist
+
+import com.anjunar.scalaee.ui.ssr.{SsrRoot, UiServer}
+import com.anjunar.scalaee.ui.control.CrawlTestRoot
+
+import com.anjunar.scalaee.ui.control.virtuallist.VirtualListView.*
+import com.anjunar.scalaee.ui.component.{AbstractComponent, Runtime}
+import com.anjunar.scalaee.ui.control.data.{RemoteListProperty, RemoteLoader, RemotePage}
+import com.anjunar.scalaee.ui.html.ClassDsl.addClass
+import com.anjunar.scalaee.ui.dsl.DslLayer
+import com.anjunar.scalaee.ui.html.Div.div
+import com.anjunar.scalaee.ui.html.TextComponent.text
+import com.anjunar.scalaee.ui.browser.{RequestContext, RequestHeaders}
+import com.anjunar.scalaee.property.{Subscription, ListProperty}
+import com.anjunar.scalaee.ui.control.data.ListDataSource
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+
+import scala.concurrent.ExecutionContext.Implicits.global
+import scala.concurrent.Future
+import scala.scalajs.js
+
+class VirtualListViewSpec extends AnyFlatSpec with Matchers {
+
+  "VirtualListView SSR" should "render only the estimated local viewport" in {
+    val items = ListProperty[String]((0 until 30).map(index => s"Item $index")*)
+
+    val html = renderList(ListDataSource.of(items)) {
+      scrolling = true
+    }
+
+    html should include("ui-virtual-list")
+    html should include("0:Item 0")
+    html should include("9:Item 9")
+    html should not include "10:Item 10"
+  }
+
+  it should "render no footer at all in scrolling mode" in {
+    val items = ListProperty[String]((0 until 30).map(index => s"Item $index")*)
+
+    val html = renderList(ListDataSource.of(items)) {
+      scrolling = true
+    }
+
+    html should not include ">Previous</a>"
+    html should not include ">Next</a>"
+    html should not include "ui-virtualized-page-status"
+    html should not include "ui-virtual-list-footer"
+    html should not include "ui-virtualized-footer"
+  }
+
+  it should "render the pager for crawlers by default, without a control to switch the mode" in {
+    val items = ListProperty[String]((0 until 30).map(index => s"Item $index")*)
+
+    val html = renderList(ListDataSource.of(items))()
+
+    html should include("ui-virtual-list-footer")
+    html should include(">Previous</a>")
+    html should include("Page 1 of 3")
+    html should include(">Next</a>")
+    html should not include "ui-virtualized-mode-button"
+    html should not include "Switch to"
+  }
+
+  it should "render unloaded remote positions as measured placeholder cells" in {
+    val remote = remoteMembers(pageSize = 5)
+    remote.totalCountProperty.set(Some(20))
+    remote.hasMoreProperty.set(true)
+
+    val html = renderList(remote)()
+
+    html should include("ui-virtual-list-cell-loading")
+    html should include("remote-placeholder")
+    html should include("Loading 5")
+    html should include("top: 200px")
+  }
+
+  it should "compose a scrolling header before the virtual surface" in {
+    val items = ListProperty[String]((0 until 8).map(index => s"Item $index")*)
+
+    val html = renderList(ListDataSource.of(items)) {
+      header {
+        div {
+          addClass("custom-virtual-list-header")
+          text("Virtual header") {}
+        }
+      }
+    }
+
+    html should include("ui-virtual-list-header-slot")
+    html should include("custom-virtual-list-header")
+    html should include("Virtual header")
+    html should include("0:Item 0")
+  }
+
+  it should "reserve header height in estimated item-row units" in {
+    val items = ListProperty[String]((0 until 8).map(index => s"Item $index")*)
+
+    val html = renderList(ListDataSource.of(items)) {
+      headerRows = 3
+      header {
+        div { text("Three estimated rows") {} }
+      }
+    }
+
+    html should include regex "min-height: 120(?:\\.0)?px"
+  }
+
+  it should "render its component-local crawl window from a cookie" in {
+    val html = UiServer.renderToString()(new CrawlTestRoot(
+          cookieHeader = Some(
+            s"ui-crawl-members-list=${js.URIUtils.encodeURIComponent("5:4:")}"
+          )
+        ) {
+          override protected def content(using AbstractComponent): Unit =
+            virtualList[String](
+              ListProperty((0 until 20).map(index => s"Member $index")*)
+            ) {
+              estimateHeightPx = 40
+              overscanPx = 0
+              crawlable = true
+              crawlId = "members-list"
+              cellRenderer = rowRenderer
+            }
+        })
+
+    html should not include "4:Member 4"
+    html should include("5:Member 5")
+    html should include("8:Member 8")
+    html should not include "9:Member 9"
+    html should include("top: 200px")
+    html should not include "offset="
+    html should not include "limit="
+  }
+
+  "VirtualListView height model" should "reposition and trim slots after measurement" in {
+    val items  = ListProperty[String]((0 until 10).map(index => s"Item $index")*)
+    val cursor = new SsrRoot()
+    var control: VirtualListView[String] = null
+
+    val root = Runtime.mountRoot(
+      new VirtualListTestRoot {
+        override protected def content(using AbstractComponent): Unit =
+          control = virtualList[String](items) {
+            estimateHeightPx = 40
+            overscanPx = 0
+            controlViewportHeight(100)
+            scrolling = true
+            cellRenderer = rowRenderer
+          }
+      },
+      cursor,
+      UiServer.environment()
+    )
+
+    cursor.collectHtml() should include("2:Item 2")
+
+    control.handleMeasuredHeight(0, 80)
+
+    cursor.collectHtml() should include("top: 80px")
+    cursor.collectHtml() should not include "2:Item 2"
+
+    control.scrollTopProperty.set(80)
+    cursor.collectHtml() should include("1:Item 1")
+    cursor.collectHtml() should include("2:Item 2")
+
+    Runtime.unmount(root)
+  }
+
+  "VirtualListView cell stability" should "keep mounted cells when a measurement moves them" in {
+    val items   = ListProperty[String]((0 until 10).map(index => s"Item $index")*)
+    val cursor  = new SsrRoot()
+    val renders = new CountingRenderer
+    var control: VirtualListView[String] = null
+
+    val root = Runtime.mountRoot(
+      new VirtualListTestRoot {
+        override protected def content(using AbstractComponent): Unit =
+          control = virtualList[String](items) {
+            estimateHeightPx = 40
+            overscanPx = 0
+            controlViewportHeight(100)
+            scrolling = true
+            cellRenderer = renders.renderer
+          }
+      },
+      cursor,
+      UiServer.environment()
+    )
+
+    renders.mounted shouldBe Vector(0, 1, 2)
+    renders.unmounted shouldBe Vector.empty
+
+    // Item 0 grows to two rows: items 1 and 2 move down, item 2 leaves the viewport. Neither the
+    // moved cell nor the surviving first cell is composed again.
+    control.handleMeasuredHeight(0, 80)
+
+    renders.mounted shouldBe Vector(0, 1, 2)
+    renders.unmounted shouldBe Vector(2)
+    cursor.collectHtml() should include("data-item-index=\"1\"")
+    cursor.collectHtml() should include("top: 80px")
+
+    // Growing further still only repositions.
+    control.handleMeasuredHeight(1, 60)
+
+    renders.mounted shouldBe Vector(0, 1, 2)
+    renders.unmounted shouldBe Vector(2)
+
+    Runtime.unmount(root)
+    renders.unmounted.sorted shouldBe Vector(0, 1, 2)
+  }
+
+  it should "mount and unmount exactly the cells that enter and leave on a one-row scroll" in {
+    val items   = ListProperty[String]((0 until 10).map(index => s"Item $index")*)
+    val cursor  = new SsrRoot()
+    val renders = new CountingRenderer
+    var control: VirtualListView[String] = null
+
+    val root = Runtime.mountRoot(
+      new VirtualListTestRoot {
+        override protected def content(using AbstractComponent): Unit =
+          control = virtualList[String](items) {
+            estimateHeightPx = 40
+            overscanPx = 0
+            controlViewportHeight(120)
+            scrolling = true
+            cellRenderer = renders.renderer
+          }
+      },
+      cursor,
+      UiServer.environment()
+    )
+
+    renders.mounted shouldBe Vector(0, 1, 2)
+
+    control.scrollTopProperty.set(40)
+
+    renders.mounted shouldBe Vector(0, 1, 2, 3)
+    renders.unmounted shouldBe Vector(0)
+    visibleText(cursor.collectHtml()) should include("1:Item 12:Item 23:Item 3")
+
+    control.scrollTopProperty.set(80)
+
+    renders.mounted shouldBe Vector(0, 1, 2, 3, 4)
+    renders.unmounted shouldBe Vector(0, 1)
+
+    // Scrolling back re-enters one row at the top: the cell is inserted before the surviving ones.
+    control.scrollTopProperty.set(40)
+
+    renders.mounted shouldBe Vector(0, 1, 2, 3, 4, 1)
+    renders.unmounted shouldBe Vector(0, 1, 4)
+    visibleText(cursor.collectHtml()) should include("1:Item 12:Item 23:Item 3")
+
+    Runtime.unmount(root)
+  }
+
+  it should "replace only the cell whose item changed and keep the others across an insert" in {
+    val items   = ListProperty[String]("Alice", "Cara")
+    val cursor  = new SsrRoot()
+    val renders = new CountingRenderer
+
+    val root = Runtime.mountRoot(
+      new VirtualListTestRoot {
+        override protected def content(using AbstractComponent): Unit =
+          virtualList[String](items) {
+            estimateHeightPx = 40
+            overscanPx = 0
+            scrolling = true
+            cellRenderer = renders.renderer
+          }
+      },
+      cursor,
+      UiServer.environment()
+    )
+
+    renders.mounted shouldBe Vector(0, 1)
+
+    items.update(1, "Cleo")
+
+    renders.mounted shouldBe Vector(0, 1, 1)
+    renders.unmounted shouldBe Vector(1)
+    visibleText(cursor.collectHtml()) should include("0:Alice1:Cleo")
+
+    // Alice keeps her cell; slot 1 now shows Bob and Cleo moves into a new slot 2.
+    items.insert(1, "Bob")
+
+    renders.mounted shouldBe Vector(0, 1, 1, 1, 2)
+    renders.unmounted shouldBe Vector(1, 1)
+    visibleText(cursor.collectHtml()) should include("0:Alice1:Bob2:Cleo")
+
+    Runtime.unmount(root)
+  }
+
+  "VirtualListView list lifecycle" should "track mutations and detach renderers on unmount" in {
+    val items                            = ListProperty[String]("Alice", "Cara")
+    val cursor                           = new SsrRoot()
+    var control: VirtualListView[String] = null
+
+    val root = Runtime.mountRoot(
+      new VirtualListTestRoot {
+        override protected def content(using AbstractComponent): Unit =
+          control = virtualList[String](items) {
+            estimateHeightPx = 40
+            overscanPx = 0
+            cellRenderer = rowRenderer
+          }
+      },
+      cursor,
+      UiServer.environment()
+    )
+
+    visibleText(cursor.collectHtml()) should include("0:Alice1:Cara")
+
+    items.insert(1, "Bob")
+    visibleText(cursor.collectHtml()) should include("0:Alice1:Bob2:Cara")
+
+    items.update(0, "Ada")
+    visibleText(cursor.collectHtml()) should include("0:Ada1:Bob2:Cara")
+
+    items.removeAt(2)
+    visibleText(cursor.collectHtml()) should include("0:Ada1:Bob")
+    visibleText(cursor.collectHtml()) should not include "Cara"
+
+    Runtime.unmount(root)
+    val detachedHtml = cursor.collectHtml()
+    items.add("Dora")
+    control.scrollTopProperty.set(40)
+    cursor.collectHtml() shouldBe detachedHtml
+  }
+
+  it should "require a stable crawl id" in {
+    val error = intercept[IllegalStateException] {
+      renderList(ListDataSource.of(ListProperty[String]("One"))) {
+        crawlable = true
+      }
+    }
+
+    error.getMessage should include("VirtualListView requires a stable crawlId")
+  }
+
+  private def renderList(itemsToRender: ListDataSource[String])(
+      extra: VirtualListView[String] ?=> Unit = {}
+  ): String =
+    UiServer.renderToString()(new VirtualListTestRoot {
+          override protected def content(using AbstractComponent): Unit =
+            virtualList[String](itemsToRender) {
+              estimateHeightPx = 40
+              overscanPx = 0
+              prefetchItems = 4
+              cellRenderer = rowRenderer
+              extra
+            }
+        })
+
+  private def rowRenderer: Renderer[String] =
+    (item: String | Null, index: Int) =>
+      div {
+        if (item == null) addClass("remote-placeholder")
+        text(if (item == null) s"Loading $index" else s"$index:$item") {}
+      }
+
+  /** Records every renderer invocation and every disposal of the cell it rendered into, so a test
+    * can tell a repositioned cell from a remounted one.
+    */
+  private final class CountingRenderer {
+    var mounted: Vector[Int]   = Vector.empty
+    var unmounted: Vector[Int] = Vector.empty
+
+    val renderer: Renderer[String] =
+      (item: String | Null, index: Int) => {
+        mounted :+= index
+        summon[AbstractComponent].own(Subscription.onClose { unmounted :+= index })
+        div {
+          if (item == null) addClass("remote-placeholder")
+          text(if (item == null) s"Loading $index" else s"$index:$item") {}
+        }
+      }
+  }
+
+  private def controlViewportHeight(value: Double)(using list: VirtualListView[?]): Unit =
+    list.viewportHeightProperty.set(value)
+
+  private def visibleText(html: String): String =
+    html.replaceAll("<!--.*?-->", "").replaceAll("<[^>]+>", "")
+
+  private final case class PageQuery(index: Int, limit: Int)
+
+  private def remoteMembers(pageSize: Int) = {
+    val members = (0 until 20).map(index => s"Member $index")
+    RemoteListProperty[String, PageQuery](
+      loader = RemoteLoader { query =>
+        val page = members.slice(query.index, query.index + query.limit)
+        val next = query.index + page.length
+        Future.successful(
+          RemotePage[String, PageQuery](
+            items = page,
+            offset = Some(query.index),
+            nextQuery = Option.when(next < members.length)(PageQuery(next, pageSize)),
+            totalCount = Some(members.length),
+            hasMore = Some(next < members.length)
+          )
+        )
+      },
+      initialQuery = PageQuery(0, pageSize),
+      rangeQueryUpdater = Some((_, index, limit) => PageQuery(index, limit))
+    )
+  }
+}

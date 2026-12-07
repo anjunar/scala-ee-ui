@@ -1,0 +1,22 @@
+package com.anjunar.scalaee.ui.router
+
+import com.anjunar.scalaee.ui.i18n.I18nLocale
+
+final case class RouterState(
+    path: String,
+    browserPath: String,
+    matches: List[RouteMatch],
+    queryParams: QueryParams,
+    search: String,
+    hash: String,
+    locale: Option[I18nLocale]
+) {
+  def url: String =
+    s"$browserPath$search$hash"
+
+  def fragment: Option[String] =
+    Option(hash.stripPrefix("#")).filter(_.nonEmpty).map(RouterConfig.decode)
+
+  def currentMatchOption: Option[RouteMatch] =
+    matches.lastOption
+}
