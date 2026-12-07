@@ -1,0 +1,27 @@
+BROWSER|chromium|153.0.8010.12
+CHECK|chromium|cdi-one|counter|ok
+CHECK|chromium|cdi-one|list add, remove|ok
+CHECK|chromium|cdi-one|list reverse|ok
+CHECK|chromium|cdi-one|no console errors|ok
+CHECK|chromium|cdi|counter|ok
+CHECK|chromium|cdi|list add, remove|ok
+CHECK|chromium|cdi|list reverse|ok
+CHECK|chromium|cdi|beans|ok|Scala EE CDI in the browser: Site, Hello, guest (1), #1
+CHECK|chromium|cdi|no console errors|ok
+CDI|chromium|cdi-one|first start per load (10)|median 12.80 ms|min 12.40|max 15.10
+CDI|chromium|cdi|later starts (20)|median 1.30 ms|min 0.80|max 4.00
+CDI|chromium|cdi|first start per load (10)|median 21.00 ms|min 18.60|max 34.70
+BROWSER|firefox|161.0
+CHECK|firefox|cdi-one|counter|ok
+CHECK|firefox|cdi-one|list add, remove|ok
+CHECK|firefox|cdi-one|list reverse|ok
+CHECK|firefox|cdi-one|no console errors|ok
+CHECK|firefox|cdi|counter|ok
+CHECK|firefox|cdi|list add, remove|ok
+CHECK|firefox|cdi|list reverse|ok
+CHECK|firefox|cdi|beans|ok|Scala EE CDI in the browser: Site, Hello, guest (1), #1
+CHECK|firefox|cdi|no console errors|ok
+CDI|firefox|cdi-one|first start per load (10)|median 17.00 ms|min 10.00|max 59.00
+CDI|firefox|cdi|later starts (20)|median 3.00 ms|min 2.00|max 7.00
+CDI|firefox|cdi|first start per load (10)|median 89.00 ms|min 21.00|max 184.00
+RESULT|all checks passed

@@ -1,0 +1,24 @@
+# Build output
+target/
+.sbt/
+.bsp/
+.bloop/
+.metals/
+.scala-build/
+dist/
+
+# IDEs
+.idea/
+.vscode/
+
+# Junctions to the scalajs-ui checkout's packages; nothing is installed here
+node_modules
+
+# Copies of ARCHITECTURE.md and MATERIAL.md under names the project library accepts, made when they are sent
+/docs/scala-ee-ui-*.md
+
+# U0's copies of other repositories: restored from their checkouts and u0/patches (u0/README.md)
+/u0/scalajs-ui-1.1.7/
+/u0/scalajs-ui-1.1.7-noforms/
+/u0/scalajs-ui-1.1.7-scala39/
+/u0/scala-reflect-1.1.5-scala39/

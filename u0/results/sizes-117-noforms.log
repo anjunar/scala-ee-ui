@@ -1,0 +1,4 @@
+SIZES|demo-without-forms-page|file|raw KiB|gzip KiB|gzip -9 KiB|brotli KiB
+SIZES|demo-without-forms-page|full link (fullLinkJS main.js)|   7728.9|   1065.4|   1046.6|    658.6
+SIZES|demo-without-forms-page|client bundle (Vite, minified)|   2700.6|    642.1|    638.8|    456.2
+SIZES|demo-without-forms-page|stylesheet (Vite)|    123.9|     21.4|     21.2|     18.0

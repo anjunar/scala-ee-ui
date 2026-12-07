@@ -1,0 +1,82 @@
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+SIZES|page|file|raw KiB|gzip KiB|gzip -9 KiB|brotli KiB
+SIZES|plain|full link|714.1|113.4|112.4|82.0
+SIZES|plain|minified|271.8|70.5|70.1|56.1
+SIZES|form-plain|full link|1615.1|241.0|238.4|171.8
+SIZES|form-plain|minified|560.3|150.2|149.7|116.4
+SIZES|form|full link|1793.9|256.8|254.1|183.8
+SIZES|form|minified|665.3|164.2|163.4|126.5
+SIZES|validation|full link|2538.1|361.5|357.9|256.1
+SIZES|validation|minified|904.5|231.3|230.3|178.1
+SIZES|mapper|full link|3428.9|484.3|479.6|338.7
+SIZES|mapper|minified|1202.8|309.0|307.6|236.1
+SIZES|cdi-one|full link|2596.0|366.8|363.3|256.3
+SIZES|cdi-one|minified|895.5|229.5|228.4|174.5
+SIZES|cdi|full link|2638.3|371.7|368.2|260.3
+SIZES|cdi|minified|915.9|233.5|232.4|177.6
+SIZES|reflect|full link|1352.5|204.7|202.9|146.6
+SIZES|reflect|minified|481.5|127.8|127.2|99.3
+SIZES|resolve|full link|1560.3|233.4|231.1|168.1
+SIZES|resolve|minified|549.7|146.7|146.1|114.1
+SIZES|117-plain|full link|685.8|107.2|106.1|77.8
+SIZES|117-plain|minified|265.1|67.2|66.8|53.9
+SIZES|117-form|full link|2170.0|326.6|322.8|221.5
+SIZES|117-form|minified|780.3|208.6|207.9|156.4
+DELTA|page|file|raw KiB|gzip KiB|brotli KiB|against
+DELTA|form-plain|full link|+901.0|+127.6|+89.8|plain
+DELTA|form-plain|minified|+288.5|+79.6|+60.4|plain
+DELTA|form|full link|+1079.7|+143.5|+101.8|plain
+DELTA|form|minified|+393.5|+93.6|+70.5|plain
+DELTA|validation|full link|+1824.0|+248.2|+174.1|plain
+DELTA|validation|minified|+632.7|+160.7|+122.0|plain
+DELTA|mapper|full link|+2714.8|+370.9|+256.7|plain
+DELTA|mapper|minified|+931.0|+238.5|+180.0|plain
+DELTA|cdi-one|full link|+1881.9|+253.5|+174.3|plain
+DELTA|cdi-one|minified|+623.8|+158.9|+118.4|plain
+DELTA|cdi|full link|+1924.2|+258.4|+178.3|plain
+DELTA|cdi|minified|+644.1|+162.9|+121.5|plain
+DELTA|reflect|full link|+638.3|+91.4|+64.6|plain
+DELTA|reflect|minified|+209.8|+57.2|+43.3|plain
+DELTA|resolve|full link|+846.2|+120.0|+86.1|plain
+DELTA|resolve|minified|+277.9|+76.1|+58.0|plain
+DELTA|117-form|full link|+1484.2|+219.5|+143.7|117-plain
+DELTA|117-form|minified|+515.2|+141.4|+102.6|117-plain

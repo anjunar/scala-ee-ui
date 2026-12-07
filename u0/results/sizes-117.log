@@ -1,0 +1,4 @@
+SIZES|demo|file|raw KiB|gzip KiB|gzip -9 KiB|brotli KiB
+SIZES|demo|full link (fullLinkJS main.js)|   8632.1|   1204.0|   1183.1|    748.8
+SIZES|demo|client bundle (Vite, minified)|   3008.7|    732.3|    728.6|    520.1
+SIZES|demo|stylesheet (Vite)|    123.9|     21.4|     21.2|     18.0

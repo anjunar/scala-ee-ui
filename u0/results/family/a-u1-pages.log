@@ -1,0 +1,165 @@
+BROWSER|chromium|153.0.8010.12
+CHECK|chromium|plain|counter|ok
+CHECK|chromium|plain|list add, remove|ok
+CHECK|chromium|plain|list reverse|ok
+CHECK|chromium|plain|no console errors|ok
+CHECK|chromium|form-plain|counter|ok
+CHECK|chromium|form-plain|list add, remove|ok
+CHECK|chromium|form-plain|list reverse|ok
+CHECK|chromium|form-plain|field to model|ok
+CHECK|chromium|form-plain|Int field to model|ok
+CHECK|chromium|form-plain|unparsable Int keeps the model|ok
+CHECK|chromium|form-plain|nested form|ok
+CHECK|chromium|form-plain|row form|ok
+CHECK|chromium|form-plain|no violations without validation|ok
+CHECK|chromium|form-plain|no console errors|ok
+CHECK|chromium|form|counter|ok
+CHECK|chromium|form|list add, remove|ok
+CHECK|chromium|form|list reverse|ok
+CHECK|chromium|form|field to model|ok
+CHECK|chromium|form|Int field to model|ok
+CHECK|chromium|form|unparsable Int keeps the model|ok
+CHECK|chromium|form|nested form|ok
+CHECK|chromium|form|row form|ok
+CHECK|chromium|form|no violations without validation|ok
+CHECK|chromium|form|no console errors|ok
+CHECK|chromium|validation|counter|ok
+CHECK|chromium|validation|list add, remove|ok
+CHECK|chromium|validation|list reverse|ok
+CHECK|chromium|validation|field to model|ok
+CHECK|chromium|validation|Int field to model|ok
+CHECK|chromium|validation|unparsable Int keeps the model|ok
+CHECK|chromium|validation|nested form|ok
+CHECK|chromium|validation|row form|ok
+CHECK|chromium|validation|violations shown|ok|before 5 (must not be blank; must not be blank; must not be blank; must not be blank; must not be blank), after 5
+CHECK|chromium|validation|violations gone|ok
+CHECK|chromium|validation|no console errors|ok
+CHECK|chromium|mapper|counter|ok
+CHECK|chromium|mapper|list add, remove|ok
+CHECK|chromium|mapper|list reverse|ok
+CHECK|chromium|mapper|field to model|ok
+CHECK|chromium|mapper|Int field to model|ok
+CHECK|chromium|mapper|unparsable Int keeps the model|ok
+CHECK|chromium|mapper|nested form|ok
+CHECK|chromium|mapper|row form|ok
+CHECK|chromium|mapper|violations shown|ok|before 5 (must not be blank; must not be blank; must not be blank; must not be blank; must not be blank), after 5
+CHECK|chromium|mapper|violations gone|ok
+CHECK|chromium|mapper|merge into the model|ok
+CHECK|chromium|mapper|write the model|ok|{"name":"Anjunar","email":"info@example.org","mailPort":465,"description":"U0","
+CHECK|chromium|mapper|no console errors|ok
+CHECK|chromium|cdi-one|counter|ok
+CHECK|chromium|cdi-one|list add, remove|ok
+CHECK|chromium|cdi-one|list reverse|ok
+CHECK|chromium|cdi-one|no console errors|ok
+CHECK|chromium|cdi|counter|ok
+CHECK|chromium|cdi|list add, remove|ok
+CHECK|chromium|cdi|list reverse|ok
+CHECK|chromium|cdi|beans|ok|Scala EE CDI in the browser: Site, Hello, guest (1), #1
+CHECK|chromium|cdi|no console errors|ok
+CHECK|chromium|reflect|counter|ok
+CHECK|chromium|reflect|list add, remove|ok
+CHECK|chromium|reflect|list reverse|ok
+CHECK|chromium|reflect|descriptor|ok
+CHECK|chromium|reflect|no console errors|ok
+CHECK|chromium|resolve|counter|ok
+CHECK|chromium|resolve|list add, remove|ok
+CHECK|chromium|resolve|list reverse|ok
+CHECK|chromium|resolve|model and path|ok
+CHECK|chromium|resolve|no console errors|ok
+CHECK|chromium|117-plain|counter|ok
+CHECK|chromium|117-plain|list add, remove|ok
+CHECK|chromium|117-plain|list reverse|ok
+CHECK|chromium|117-plain|no console errors|ok
+CHECK|chromium|117-form|counter|ok
+CHECK|chromium|117-form|list add, remove|ok
+CHECK|chromium|117-form|list reverse|ok
+CHECK|chromium|117-form|field to model|ok
+CHECK|chromium|117-form|nested form|ok
+CHECK|chromium|117-form|row form|ok
+CHECK|chromium|117-form|no console errors|ok
+CDI|chromium|cdi-one|first start per load (10)|median 13.20 ms|min 12.30|max 17.70
+CDI|chromium|cdi|later starts (20)|median 1.00 ms|min 0.70|max 2.00
+CDI|chromium|cdi|first start per load (10)|median 19.60 ms|min 18.60|max 34.30
+BROWSER|firefox|161.0
+CHECK|firefox|plain|counter|ok
+CHECK|firefox|plain|list add, remove|ok
+CHECK|firefox|plain|list reverse|ok
+CHECK|firefox|plain|no console errors|ok
+CHECK|firefox|form-plain|counter|ok
+CHECK|firefox|form-plain|list add, remove|ok
+CHECK|firefox|form-plain|list reverse|ok
+CHECK|firefox|form-plain|field to model|ok
+CHECK|firefox|form-plain|Int field to model|ok
+CHECK|firefox|form-plain|unparsable Int keeps the model|ok
+CHECK|firefox|form-plain|nested form|ok
+CHECK|firefox|form-plain|row form|ok
+CHECK|firefox|form-plain|no violations without validation|ok
+CHECK|firefox|form-plain|no console errors|ok
+CHECK|firefox|form|counter|ok
+CHECK|firefox|form|list add, remove|ok
+CHECK|firefox|form|list reverse|ok
+CHECK|firefox|form|field to model|ok
+CHECK|firefox|form|Int field to model|ok
+CHECK|firefox|form|unparsable Int keeps the model|ok
+CHECK|firefox|form|nested form|ok
+CHECK|firefox|form|row form|ok
+CHECK|firefox|form|no violations without validation|ok
+CHECK|firefox|form|no console errors|ok
+CHECK|firefox|validation|counter|ok
+CHECK|firefox|validation|list add, remove|ok
+CHECK|firefox|validation|list reverse|ok
+CHECK|firefox|validation|field to model|ok
+CHECK|firefox|validation|Int field to model|ok
+CHECK|firefox|validation|unparsable Int keeps the model|ok
+CHECK|firefox|validation|nested form|ok
+CHECK|firefox|validation|row form|ok
+CHECK|firefox|validation|violations shown|ok|before 5 (must not be blank; must not be blank; must not be blank; must not be blank; must not be blank), after 5
+CHECK|firefox|validation|violations gone|ok
+CHECK|firefox|validation|no console errors|ok
+CHECK|firefox|mapper|counter|ok
+CHECK|firefox|mapper|list add, remove|ok
+CHECK|firefox|mapper|list reverse|ok
+CHECK|firefox|mapper|field to model|ok
+CHECK|firefox|mapper|Int field to model|ok
+CHECK|firefox|mapper|unparsable Int keeps the model|ok
+CHECK|firefox|mapper|nested form|ok
+CHECK|firefox|mapper|row form|ok
+CHECK|firefox|mapper|violations shown|ok|before 5 (must not be blank; must not be blank; must not be blank; must not be blank; must not be blank), after 5
+CHECK|firefox|mapper|violations gone|ok
+CHECK|firefox|mapper|merge into the model|ok
+CHECK|firefox|mapper|write the model|ok|{"name":"Anjunar","email":"info@example.org","mailPort":465,"description":"U0","
+CHECK|firefox|mapper|no console errors|ok
+CHECK|firefox|cdi-one|counter|ok
+CHECK|firefox|cdi-one|list add, remove|ok
+CHECK|firefox|cdi-one|list reverse|ok
+CHECK|firefox|cdi-one|no console errors|ok
+CHECK|firefox|cdi|counter|ok
+CHECK|firefox|cdi|list add, remove|ok
+CHECK|firefox|cdi|list reverse|ok
+CHECK|firefox|cdi|beans|ok|Scala EE CDI in the browser: Site, Hello, guest (1), #1
+CHECK|firefox|cdi|no console errors|ok
+CHECK|firefox|reflect|counter|ok
+CHECK|firefox|reflect|list add, remove|ok
+CHECK|firefox|reflect|list reverse|ok
+CHECK|firefox|reflect|descriptor|ok
+CHECK|firefox|reflect|no console errors|ok
+CHECK|firefox|resolve|counter|ok
+CHECK|firefox|resolve|list add, remove|ok
+CHECK|firefox|resolve|list reverse|ok
+CHECK|firefox|resolve|model and path|ok
+CHECK|firefox|resolve|no console errors|ok
+CHECK|firefox|117-plain|counter|ok
+CHECK|firefox|117-plain|list add, remove|ok
+CHECK|firefox|117-plain|list reverse|ok
+CHECK|firefox|117-plain|no console errors|ok
+CHECK|firefox|117-form|counter|ok
+CHECK|firefox|117-form|list add, remove|ok
+CHECK|firefox|117-form|list reverse|ok
+CHECK|firefox|117-form|field to model|ok
+CHECK|firefox|117-form|nested form|ok
+CHECK|firefox|117-form|row form|ok
+CHECK|firefox|117-form|no console errors|ok
+CDI|firefox|cdi-one|first start per load (10)|median 10.00 ms|min 9.00|max 21.00
+CDI|firefox|cdi|later starts (20)|median 2.00 ms|min 1.00|max 5.00
+CDI|firefox|cdi|first start per load (10)|median 20.00 ms|min 18.00|max 35.00
+RESULT|all checks passed

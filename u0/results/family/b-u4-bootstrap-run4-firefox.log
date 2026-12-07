@@ -1,0 +1,14 @@
+BROWSER|firefox|161.0
+CHECK|firefox|cdi-one|counter|ok
+CHECK|firefox|cdi-one|list add, remove|ok
+CHECK|firefox|cdi-one|list reverse|ok
+CHECK|firefox|cdi-one|no console errors|ok
+CHECK|firefox|cdi|counter|ok
+CHECK|firefox|cdi|list add, remove|ok
+CHECK|firefox|cdi|list reverse|ok
+CHECK|firefox|cdi|beans|ok|Scala EE CDI in the browser: Site, Hello, guest (1), #1
+CHECK|firefox|cdi|no console errors|ok
+CDI|firefox|cdi-one|first start per load (10)|median 11.00 ms|min 10.00|max 13.00
+CDI|firefox|cdi|later starts (20)|median 2.00 ms|min 0.00|max 6.00
+CDI|firefox|cdi|first start per load (10)|median 18.00 ms|min 17.00|max 20.00
+RESULT|all checks passed

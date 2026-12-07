@@ -1,0 +1,88 @@
+=== round 1 baseline
+leaves: mount 78 ns, unmount 16 ns per component (10000)
+foreach: mount 3580 ns, reverse 221 ns, unmount 27 ns per row (10000)
+leaves: mount allocates 461 B, unmount 0 B per component; retains 438 B
+=== round 1 kernel jvm
+leaves: mount 59 ns, unmount 14 ns per component (10000)
+bound leaves: mount 90 ns, write 27 ns, unmount 14 ns per component (10000)
+foreach: mount 155 ns, reverse 183 ns, unmount 26 ns per row (10000)
+leaves: mount allocates 373 B, unmount 0 B per component; retains 366 B
+leaves: a native node alone retains 80 B; the kernel's part 286 B
+=== round 1 kernel node
+leaves: mount 126 ns, unmount 27 ns per component (10000)
+bound leaves: mount 336 ns, write 61 ns, unmount 25 ns per component (10000)
+foreach: mount 448 ns, reverse 709 ns, unmount 49 ns per row (10000)
+leaves: mount allocates - B, unmount - B per component; retains - B
+leaves: a native node alone retains - B; the kernel's part - B
+=== round 1 kernel native
+leaves: mount 118 ns, unmount 21 ns per component (10000)
+bound leaves: mount 159 ns, write 43 ns, unmount 21 ns per component (10000)
+foreach: mount 206 ns, reverse 335 ns, unmount 87 ns per row (10000)
+leaves: mount allocates - B, unmount - B per component; retains - B
+leaves: a native node alone retains - B; the kernel's part - B
+=== round 2 baseline
+leaves: mount 29 ns, unmount 14 ns per component (10000)
+foreach: mount 3334 ns, reverse 204 ns, unmount 25 ns per row (10000)
+leaves: mount allocates 461 B, unmount 0 B per component; retains 438 B
+=== round 2 kernel jvm
+leaves: mount 64 ns, unmount 14 ns per component (10000)
+bound leaves: mount 82 ns, write 23 ns, unmount 12 ns per component (10000)
+foreach: mount 61 ns, reverse 222 ns, unmount 24 ns per row (10000)
+leaves: mount allocates 373 B, unmount 0 B per component; retains 366 B
+leaves: a native node alone retains 80 B; the kernel's part 286 B
+=== round 2 kernel node
+leaves: mount 127 ns, unmount 24 ns per component (10000)
+bound leaves: mount 441 ns, write 69 ns, unmount 30 ns per component (10000)
+foreach: mount 412 ns, reverse 702 ns, unmount 46 ns per row (10000)
+leaves: mount allocates - B, unmount - B per component; retains - B
+leaves: a native node alone retains - B; the kernel's part - B
+=== round 2 kernel native
+leaves: mount 119 ns, unmount 24 ns per component (10000)
+bound leaves: mount 157 ns, write 43 ns, unmount 21 ns per component (10000)
+foreach: mount 203 ns, reverse 341 ns, unmount 91 ns per row (10000)
+leaves: mount allocates - B, unmount - B per component; retains - B
+leaves: a native node alone retains - B; the kernel's part - B
+=== round 3 baseline
+leaves: mount 75 ns, unmount 16 ns per component (10000)
+foreach: mount 3660 ns, reverse 268 ns, unmount 27 ns per row (10000)
+leaves: mount allocates 461 B, unmount 0 B per component; retains 438 B
+=== round 3 kernel jvm
+leaves: mount 68 ns, unmount 13 ns per component (10000)
+bound leaves: mount 76 ns, write 23 ns, unmount 12 ns per component (10000)
+foreach: mount 56 ns, reverse 150 ns, unmount 22 ns per row (10000)
+leaves: mount allocates 409 B, unmount 0 B per component; retains 366 B
+leaves: a native node alone retains 80 B; the kernel's part 286 B
+=== round 3 kernel node
+leaves: mount 126 ns, unmount 22 ns per component (10000)
+bound leaves: mount 330 ns, write 60 ns, unmount 25 ns per component (10000)
+foreach: mount 401 ns, reverse 675 ns, unmount 46 ns per row (10000)
+leaves: mount allocates - B, unmount - B per component; retains - B
+leaves: a native node alone retains - B; the kernel's part - B
+=== round 3 kernel native
+leaves: mount 118 ns, unmount 23 ns per component (10000)
+bound leaves: mount 157 ns, write 43 ns, unmount 22 ns per component (10000)
+foreach: mount 201 ns, reverse 330 ns, unmount 81 ns per row (10000)
+leaves: mount allocates - B, unmount - B per component; retains - B
+leaves: a native node alone retains - B; the kernel's part - B
+=== round 4 baseline
+leaves: mount 74 ns, unmount 16 ns per component (10000)
+foreach: mount 3568 ns, reverse 279 ns, unmount 27 ns per row (10000)
+leaves: mount allocates 461 B, unmount 0 B per component; retains 438 B
+=== round 4 kernel jvm
+leaves: mount 65 ns, unmount 13 ns per component (10000)
+bound leaves: mount 74 ns, write 24 ns, unmount 12 ns per component (10000)
+foreach: mount 63 ns, reverse 147 ns, unmount 24 ns per row (10000)
+leaves: mount allocates 373 B, unmount 0 B per component; retains 366 B
+leaves: a native node alone retains 80 B; the kernel's part 286 B
+=== round 4 kernel node
+leaves: mount 134 ns, unmount 22 ns per component (10000)
+bound leaves: mount 438 ns, write 65 ns, unmount 32 ns per component (10000)
+foreach: mount 445 ns, reverse 700 ns, unmount 47 ns per row (10000)
+leaves: mount allocates - B, unmount - B per component; retains - B
+leaves: a native node alone retains - B; the kernel's part - B
+=== round 4 kernel native
+leaves: mount 118 ns, unmount 23 ns per component (10000)
+bound leaves: mount 158 ns, write 43 ns, unmount 22 ns per component (10000)
+foreach: mount 200 ns, reverse 329 ns, unmount 81 ns per row (10000)
+leaves: mount allocates - B, unmount - B per component; retains - B
+leaves: a native node alone retains - B; the kernel's part - B

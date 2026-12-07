@@ -1,0 +1,12 @@
+
+[info] reflectionModuleList[check-selectors/compile]: modules=2 written=0 problems=0 ids=com_anjunar_scala_ee_validation,models_models
+[info] Running u0.checks.Selectors.
+misspelt member: 1 error(s): value nmae is not a member of u0.models.SiteSettings - did you mean _$11.name?
+outer member in a nested form: 1 error(s): value name is not a member of u0.models.Address
+no form in scope: 2 error(s): No given instance of type com.anjunar.scalaee.ui.u0.forms.Form[M] was found for parameter form of method input in package com.anjunar.scalaee.ui.u0.forms
+no form, typed selector: 2 error(s): No given instance of type com.anjunar.scalaee.ui.u0.forms.Form[M] was found for parameter form of method input in package com.anjunar.scalaee.ui.u0.forms
+a method of the value: 2 error(s): `trim`: a path cannot step into scala.Predef.String, a standard library type, which Reflection does not describe (only Option is looked through)
+subForm over a list: 1 error(s): Found:    (_$16.links : com.anjunar.scalaee.property.ListProperty[u0.models.Link])
+arrayForm over a scalar: 1 error(s): Found:    (_$17.address : com.anjunar.scalaee.property.Property[u0.models.Address])
+[success] elapsed time: 2 s, cache 100%, 27 disk cache hits
+

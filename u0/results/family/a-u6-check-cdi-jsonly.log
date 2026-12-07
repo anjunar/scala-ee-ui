@@ -1,0 +1,28 @@
+
+[warn] cdiValidate: no JVM artifact of com.anjunar:scalajs-ui-core_3: validating with the platform JARs
+[info] Exception in thread "main" java.lang.NoClassDefFoundError: org/scalajs/dom/Element
+[info] 	at u0.checks.Mounter$$Reflection.classes(Mounter$$Reflection.scala:11)
+[info] 	at com.anjunar.scalaee.reflection.runtime.ClassDescriptorImpl.load(Descriptors.scala:60)
+[info] 	at com.anjunar.scalaee.reflection.runtime.ClassDescriptorImpl.state(Descriptors.scala:55)
+[info] 	at com.anjunar.scalaee.reflection.runtime.ClassDescriptorImpl.modifiers(Descriptors.scala:109)
+[info] 	at com.anjunar.scalaee.cdi.runtime.Bootstrap.discover$$anonfun$5(Bootstrap.scala:441)
+[info] 	at scala.collection.Iterator$$anon$6.hasNext(Iterator.scala:510)
+[info] 	at scala.collection.AbstractIterable.foreach(Iterable.scala:979)
+[info] 	at scala.collection.IterableOps$WithFilter.foreach(Iterable.scala:946)
+[info] 	at com.anjunar.scalaee.cdi.runtime.Bootstrap.discover(Bootstrap.scala:441)
+[info] 	at com.anjunar.scalaee.cdi.runtime.Bootstrap.define(Bootstrap.scala:103)
+[info] 	at com.anjunar.scalaee.cdi.runtime.Bootstrap.run(Bootstrap.scala:74)
+[info] 	at com.anjunar.scalaee.cdi.runtime.Validation$.runWithReport(Provider.scala:102)
+[info] 	at com.anjunar.scalaee.cdi.runtime.Validation$.runWithReport(Provider.scala:92)
+[info] 	at com.anjunar.scalaee.cdi.validator.Main$.main(Main.scala:36)
+[info] 	at com.anjunar.scalaee.cdi.validator.Main.main(Main.scala)
+[info] Caused by: java.lang.ClassNotFoundException: org.scalajs.dom.Element
+[info] 	at java.base/jdk.internal.loader.BuiltinClassLoader.loadClass(BuiltinClassLoader.java:580)
+[info] 	at java.base/java.lang.ClassLoader.loadClass(ClassLoader.java:490)
+[info] 	... 15 more
+[error] cdiValidate failed for check-cdi-jsonly:
+[error]   	... 15 more
+[error] (check-cdi-jsonly / cdiValidate) cdiValidate failed for check-cdi-jsonly:
+[error]   	... 15 more
+[error] elapsed time: 2 s, cache 100%, 7 disk cache hits
+

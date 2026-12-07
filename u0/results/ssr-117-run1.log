@@ -1,0 +1,8 @@
+SSR|demo|largest|/table|130840 B|median 11.78 ms|min 11.21 ms
+SSR|demo|largest|/en/table|130840 B|median 11.30 ms|min 10.80 ms
+SSR|demo|largest|/de/table|131604 B|median 11.20 ms|min 10.80 ms
+SSR|demo|page|/|14733 B|median 3.88 ms
+SSR|demo|page|/button|12158 B|median 3.13 ms
+SSR|demo|page|/calendar|33707 B|median 9.51 ms
+SSR|demo|page|/carousel|20053 B|median 4.27 ms
+SSR|demo|page|/combo-box|12893 B|median 3.23 ms

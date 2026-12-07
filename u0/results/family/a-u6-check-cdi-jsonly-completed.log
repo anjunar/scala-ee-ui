@@ -1,0 +1,5 @@
+
+[warn] cdiValidate: no JVM artifact of com.anjunar:scalajs-ui-core_3: validating with the platform JARs
+[info] summary level=application beans=6 errors=0 warnings=0 bootstrap-ms=220
+[success] elapsed time: 2 s, cache 100%, 8 disk cache hits
+

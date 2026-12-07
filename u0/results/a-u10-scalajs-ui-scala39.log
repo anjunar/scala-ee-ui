@@ -1,0 +1,955 @@
+[info] welcome to sbt 2.0.8 (Oracle Corporation Java 25.0.4.1)
+[info] loading project definition from C:\Users\Patrick\IdeaProjects\scala-ee-ui\u0\scalajs-ui-1.1.7-scala39\project
+[info] resolving key references (17407 settings) ...
+[info] set current project to scalajs-ui-root (in build file:/C:/Users/Patrick/IdeaProjects/scala-ee-ui/u0/scalajs-ui-1.1.7-scala39/)
+[info] Passed: Total 0, Failed 0, Errors 0, Passed 0
+[info] No tests to run for Test / testOnly
+[info] WebAuthnFacadesSpec:
+[info] WebAuthn facades
+[info] - should omit optional dictionary members instead of writing null
+[info] - should carry mediation independently from public-key ceremony options
+[info] WebAuthn
+[info] - should be safe to inspect outside a browser
+[info] Base64UrlSpec:
+[info] Base64Url
+[info] - should round-trip arbitrary bytes without padding
+[info] - should accept canonical padded input
+[info] - should reject non-url-safe, malformed and misplaced padding
+[info] WebAuthnAsyncSpec:
+[info] WebAuthn capability checks
+[info] - should degrade safely outside a browser
+[info] WebAuthn ceremonies
+[info] - should fail asynchronously when the browser API is unavailable
+[info] WebAuthnCodecsSpec:
+[info] WebAuthnCodecs
+[info] - should decode complete registration JSON options
+[info] - should decode authentication options from a JSON string
+[info] - should reject missing fields, wrong types and invalid base64url before a ceremony
+[info] - should serialize registration responses and recursively encode extension buffers
+[info] - should serialize authentication responses including an optional user handle
+[info] - should prefer native credential JSON serialization and preserve its receiver
+[info] - should hand options to the browser's own JSON parsers where the browser has them
+[info] - should report invalid input from the browser's parser like the fallback does
+[info] Run completed in 246 milliseconds.
+[info] Total number of tests run: 16
+[info] Suites: completed 4, aborted 0
+[info] Tests: succeeded 16, failed 0, canceled 0, ignored 0, pending 0
+[info] All tests passed.
+[info] Passed: Total 0, Failed 0, Errors 0, Passed 0
+[info] No tests to run for scalajs-ui-core-browser-tests / Test / testOnly
+[info] ViewportLifecycleSpec:
+[info] A viewport
+[info] - should own the windows added through it
+[info] - should release its configurations on dispose so they can move to another viewport
+[info] - should stack windows so the last one touched is the active one
+[info] - should keep the order of the other windows when one is brought to the front
+[info] - should show a window again that is re-added while it closes
+[info] - should hide a closing window immediately and remove it only after the fade
+[info] - should reuse a hidden window and keep a single mounted instance
+[info] - should retain a dragged centered window's position while it remains visible
+[info] - should cancel a pending removal when it is disposed
+[info] Overlay placement
+[info] - should keep the bottom edge inside the viewport
+[info] Centered placement
+[info] - should center a window within the visible area
+[info] Notifications
+[info] - should be owned, closable and cleared on dispose
+[info] Overlays
+[info] - should be removed by id and cleared on dispose
+[info] ViewportStateSpec:
+[info] Viewport state
+[info] - should be isolated per mounted Viewport
+[info] - should reject moving a registered configuration to another Viewport
+[info] - should stack later notifications structurally after an earlier one is removed
+[info] RouterLinkSpec:
+[info] RouterLink
+[info] - should resolve application paths, track the active route and navigate on click
+[info] - should leave external destinations to the browser
+[info] - should use the router's locale resolver for its active state
+[info] - should leave a click with a modifier or another button to the browser
+[info] - should follow the locale in its href after it was composed
+[info] - should navigate in the application for a body-provided internal href
+[info] JsonMapperSpec:
+[info] JsonMapper annotations
+[info] - should serialize and deserialize JsonProperty field names
+[info] - should provide the inline companion API from a local JsonSchema
+[info] - should resolve nested models from local schema dependencies
+[info] - should derive nested models without an explicit schema
+[info] - should read foreign type metadata into a concrete model
+[info] - should ignore JsonIgnore properties in both directions by default
+[info] - should support directional JsonIgnore properties
+[info] JsonMapper polymorphism
+[info] - should use JsonType values in both directions
+[info] - should derive annotated subtypes without an explicit schema
+[info] - should accept a model class from JsonProperty
+[info] - should reject unknown and missing types for abstract models
+[info] JsonMapper state values
+[info] - should serialize mutated ListProperty contents
+[info] - should include only dirty nested payload plus JsonId fields
+[info] - should reset Property and ListProperty defaults after deserialization
+[info] JsonMapper value types
+[info] - should roundtrip options, maps, collections, UUIDs, and raw JSON
+[info] - should carry Long values beyond the safe integer range as strings of digits
+[info] - should reject a JSON value of the wrong type and name the field
+[info] - should refuse to derive a schema for a model with an enum field
+[info] - should map a single map property as an inline JSON object
+[info] - should deserialize arrays and treat null arrays as empty
+[info] - should resolve generic property types from parameterized metadata
+[info] I18nDslSpec:
+[info] The text DSL
+[info] - should bind direct and changing messages through the inherited runtime
+[info] - should dispose a conditional message while its source is notifying
+[info] - should replace inner subscriptions and stop updating after disposal
+[info] RouterUrlResolverSpec:
+[info] RouterUrlResolver
+[info] - should strip base path and locale before route matching
+[info] - should preserve the current locale for locale-neutral navigations
+[info] - should leave non-localized routes untouched when no locale is active
+[info] - should decode form-style spaces and retain repeated query parameters
+[info] NestedRouteAsyncSpec:
+[info] Asynchronous nested routes
+[info] - should join the SSR render before HTML is collected
+[info] - should preserve string properties without requiring an i18n context
+[info] ViewportLifecycleAsyncSpec:
+[info] A closed window
+[info] - should come back visible when it is added again after its removal
+[info] - should survive the scheduled removal when it is added again during the fade-out
+[info] RouterBoundarySpec:
+[info] Without error routes the fallback
+[info] - should answer an unmatched path with 404
+[info] - should stay replaceable by the application
+[info] An unmatched path
+[info] - should render the configured error route without changing the request
+[info] - should take its status from the route rather than from the router
+[info] - should let the error route be reached directly by its own path
+[info] A loader failure
+[info] - should keep throwing during SSR by default
+[info] - should forward to the error route when the application renders errors on the server
+[info] - should reach the error page with the failure, not just the path
+[info] An error route that fails itself
+[info] - should end at the fallback instead of looping
+[info] A misconfigured boundary
+[info] - should report a path that matches no route
+[info] - should report an error route that answers 200
+[info] Route.error
+[info] - should refuse a success status at the declaration site
+[info] A pending initial route
+[info] - should leave the outlet empty without a loading page
+[info] JsonDecimalSpec:
+[info] JsonMapper decimals
+[info] - should write exact decimals as strings of digits with their scale
+[info] - should read decimals from strings without losing digits and from JSON numbers
+[info] - should reject values that are no decimal
+[info] DocumentHeadSpec:
+[info] A later registration
+[info] - should override an earlier one for the same key
+[info] - should uncover the earlier one again when it is disposed
+[info] - should leave the key out entirely once nothing holds it
+[info] A key's position
+[info] - should survive being registered again
+[info] A handle
+[info] - should replace its own entries and nothing else
+[info] - should give the site default back when it is disposed
+[info] A batch
+[info] - should write to the sink once instead of once per entry
+[info] A sink that connects late
+[info] - should receive everything registered before it
+[info] An html attribute
+[info] - should keep the last value written and disappear when removed
+[info] NestedRouteSpec:
+[info] Router
+[info] - should render matched parent and child routes through an outlet
+[info] - should load no child when the parent renders no outlet
+[info] - should render an index child in the outlet on the parent's own path
+[info] - should retain parameters on every match in the route chain
+[info] ListPropertySpec:
+[info] ListProperty
+[info] - should isolate its state from the constructor array
+[info] - should return snapshots that cannot mutate the property without notification
+[info] - should skip listeners disposed earlier in the same notification
+[info] - should skip change listeners disposed earlier in the same notification
+[info] - should release a subscription whose initial callback fails
+[info] - should reset to its default elements and notify only when dirty
+[info] I18nSpec:
+[info] i18n interpolator
+[info] - should use the full English source as visible identity
+[info] - should support explicit placeholder names for expressions
+[info] - should resolve message-centered multilingual catalog entries with locale fallback
+[info] - should produce reactive text from a reactive locale
+[info] - should resolve runtime messages through the component i18n context
+[info] - should change the locale of a directly constructed runtime
+[info] - should interpolate every placeholder in one pass
+[info] - should compute the fingerprint the TypeScript facade must reproduce byte-for-byte
+[info] - should fold a context into the fingerprint the same way for both interpolators
+[info] Run completed in 996 milliseconds.
+[info] Total number of tests run: 18
+[info] Suites: completed 3, aborted 0
+[info] Tests: succeeded 18, failed 0, canceled 0, ignored 0, pending 0
+[info] All tests passed.
+[info] Run completed in 679 milliseconds.
+[info] Total number of tests run: 24
+[info] Suites: completed 2, aborted 0
+[info] Tests: succeeded 24, failed 0, canceled 0, ignored 0, pending 0
+[info] All tests passed.
+[info] StyleDslSpec:
+[info] StyleDsl
+[info] - should set a property it does not name without a change to scalajs-ui-core
+[info] - should bind an unnamed property to a reactive value
+[info] - should accept a reactive value for every named property, not only a chosen few
+[info] - should escape the inline style like any other attribute
+[info] - should remove a property by its CSS name
+[info] - should read back the inline value it set, through the name and through css
+[info] RouterLoadingSpec:
+[info] Router loading
+[info] - should retain the current page and emit completion only after replacement
+[info] - should wait for nested outlets and emit once for the navigation
+[info] - should ignore superseded successes and failures while the latest page is pending
+[info] - should finish an error forward only after its asynchronous boundary renders
+[info] - should allow listener removal and ignore pending work after disposal
+[info] - should finish at the fallback if an error outlet fails while another is still pending
+[info] - should allow a load listener to redirect without starting the superseded loader
+java.lang.RuntimeException: Laden fehlgeschlagen
+[info] AsyncHydrationSpec:
+  at ui.router.AsyncHydrationSpec.testFun$proxy7$1(file:///C:/Users/Patrick/IdeaProjects/scala-ee-ui/u0/scalajs-ui-1.1.7-scala39/target/out/sjs1/scala-3.9.0/scalajs-ui-router/scalajs-ui-router-test-fastopt/main.js:81511:44)
+  at {anonymous}()(file:///C:/Users/Patrick/IdeaProjects/scala-ee-ui/u0/scalajs-ui-1.1.7-scala39/target/out/sjs1/scala-3.9.0/scalajs-ui-router/scalajs-ui-router-test-fastopt/main.js:81800:104)
+  at scala.runtime.AbstractFunction0.$$Lambda$07eded5776954a9c145e92c329afd52873ad179c.apply(file:///C:/Users/Patrick/IdeaProjects/scala-ee-ui/u0/scalajs-ui-1.1.7-scala39/target/out/sjs1/scala-3.9.0/scalajs-ui-router/scalajs-ui-router-test-fastopt/main.js:40122:94)
+  at org.scalatest.Transformer.apply(file:///C:/Users/Patrick/IdeaProjects/scala-ee-ui/u0/scalajs-ui-1.1.7-scala39/target/out/sjs1/scala-3.9.0/scalajs-ui-router/scalajs-ui-router-test-fastopt/main.js:50306:63)
+[info] Hydration
+[info] - should adopt the server-rendered tree while the loader is still running
+[info] - should not throw when the loader is unresolved
+[info] - should replace the adopted tree once the loader delivers
+[info] - should claim normally when the loader is already resolved
+[info] - should emit synchronous completion after the hydrated route is composed
+[info] - should keep loading through adoption until the asynchronous route is rendered
+[info] - should keep the server render when an async loader fails only in the browser
+[info] - should keep the server render when a loader fails at once
+[info] - should hydrate the parent while adopting an unresolved child route
+  at org.scalatest.Transformer.apply(file:///C:/Users/Patrick/IdeaProjects/scala-ee-ui/u0/scalajs-ui-1.1.7-scala39/target/out/sjs1/scala-3.9.0/scalajs-ui-router/scalajs-ui-router-test-fastopt/main.js:50328:15)
+  at org.scalatest.flatspec.AnyFlatSpecLike$$anon$5.apply(file:///C:/Users/Patrick/IdeaProjects/scala-ee-ui/u0/scalajs-ui-1.1.7-scala39/target/out/sjs1/scala-3.9.0/scalajs-ui-router/scalajs-ui-router-test-fastopt/main.js:43626:166)
+  at org.scalatest.flatspec.AnyFlatSpecLike.invokeWithFixture$1(file:///C:/Users/Patrick/IdeaProjects/scala-ee-ui/u0/scalajs-ui-1.1.7-scala39/target/out/sjs1/scala-3.9.0/scalajs-ui-router/scalajs-ui-router-test-fastopt/main.js:76937:15)
+  at org.scalatest.flatspec.AnyFlatSpecLike.runTest(file:///C:/Users/Patrick/IdeaProjects/scala-ee-ui/u0/scalajs-ui-1.1.7-scala39/target/out/sjs1/scala-3.9.0/scalajs-ui-router/scalajs-ui-router-test-fastopt/main.js:76696:8)
+  at {anonymous}()(file:///C:/Users/Patrick/IdeaProjects/scala-ee-ui/u0/scalajs-ui-1.1.7-scala39/target/out/sjs1/scala-3.9.0/scalajs-ui-router/scalajs-ui-router-test-fastopt/main.js:76817:12)
+  at scala.scalajs.runtime.AnonFunction2.$$Lambda$770e9b86e03b055b1d78d82135c9f39ea48d32d7.apply(file:///C:/Users/Patrick/IdeaProjects/scala-ee-ui/u0/scalajs-ui-1.1.7-scala39/target/out/sjs1/scala-3.9.0/scalajs-ui-router/scalajs-ui-router-test-fastopt/main.js:46003:92)
+java.lang.RuntimeException: Laden fehlgeschlagen
+  at ui.router.AsyncHydrationSpec.testFun$proxy8$1(file:///C:/Users/Patrick/IdeaProjects/scala-ee-ui/u0/scalajs-ui-1.1.7-scala39/target/out/sjs1/scala-3.9.0/scalajs-ui-router/scalajs-ui-router-test-fastopt/main.js:81538:204)
+  at {anonymous}()(file:///C:/Users/Patrick/IdeaProjects/scala-ee-ui/u0/scalajs-ui-1.1.7-scala39/target/out/sjs1/scala-3.9.0/scalajs-ui-router/scalajs-ui-router-test-fastopt/main.js:81808:104)
+  at scala.runtime.AbstractFunction0.$$Lambda$07eded5776954a9c145e92c329afd52873ad179c.apply(file:///C:/Users/Patrick/IdeaProjects/scala-ee-ui/u0/scalajs-ui-1.1.7-scala39/target/out/sjs1/scala-3.9.0/scalajs-ui-router/scalajs-ui-router-test-fastopt/main.js:40122:94)
+  at org.scalatest.Transformer.apply(file:///C:/Users/Patrick/IdeaProjects/scala-ee-ui/u0/scalajs-ui-1.1.7-scala39/target/out/sjs1/scala-3.9.0/scalajs-ui-router/scalajs-ui-router-test-fastopt/main.js:50306:63)
+  at org.scalatest.Transformer.apply(file:///C:/Users/Patrick/IdeaProjects/scala-ee-ui/u0/scalajs-ui-1.1.7-scala39/target/out/sjs1/scala-3.9.0/scalajs-ui-router/scalajs-ui-router-test-fastopt/main.js:50328:15)
+  at org.scalatest.flatspec.AnyFlatSpecLike$$anon$5.apply(file:///C:/Users/Patrick/IdeaProjects/scala-ee-ui/u0/scalajs-ui-1.1.7-scala39/target/out/sjs1/scala-3.9.0/scalajs-ui-router/scalajs-ui-router-test-fastopt/main.js:43626:166)
+  at org.scalatest.flatspec.AnyFlatSpecLike.invokeWithFixture$1(file:///C:/Users/Patrick/IdeaProjects/scala-ee-ui/u0/scalajs-ui-1.1.7-scala39/target/out/sjs1/scala-3.9.0/scalajs-ui-router/scalajs-ui-router-test-fastopt/main.js:76937:15)
+  at org.scalatest.flatspec.AnyFlatSpecLike.runTest(file:///C:/Users/Patrick/IdeaProjects/scala-ee-ui/u0/scalajs-ui-1.1.7-scala39/target/out/sjs1/scala-3.9.0/scalajs-ui-router/scalajs-ui-router-test-fastopt/main.js:76696:8)
+  at {anonymous}()(file:///C:/Users/Patrick/IdeaProjects/scala-ee-ui/u0/scalajs-ui-1.1.7-scala39/target/out/sjs1/scala-3.9.0/scalajs-ui-router/scalajs-ui-router-test-fastopt/main.js:76817:12)
+  at scala.scalajs.runtime.AnonFunction2.$$Lambda$770e9b86e03b055b1d78d82135c9f39ea48d32d7.apply(file:///C:/Users/Patrick/IdeaProjects/scala-ee-ui/u0/scalajs-ui-1.1.7-scala39/target/out/sjs1/scala-3.9.0/scalajs-ui-router/scalajs-ui-router-test-fastopt/main.js:46003:92)
+[info] ImageSpec:
+[info] Image
+[info] - should render its native image attributes during SSR
+[info] - should update reactive source and alternative text without changing its structure
+[info] SsrTimeoutExceptionSpec:
+[info] SsrTimeoutException
+[info] - should expose its status and timeout to JavaScript callers
+[info] RouterHistorySpec:
+[info] A navigation
+[info] - should push an entry and scroll to its fragment
+[info] - should replace the entry instead of stacking a duplicate when nothing changes
+[info] Back or Forward
+[info] - should adopt the browser's entry with its fragment and write nothing
+[info] - should stop being answered once the router is unmounted
+[info] HostEditingSpec:
+[info] Text splices
+[info] - should use UTF-16 offsets and retain the same host
+[info] - should reject invalid ranges without changing mounted or pending text
+[info] SSR insertion
+[info] - should move existing references instead of duplicating them
+[info] - should validate cycles and anchors before removing the source
+[info] SSR removal
+[info] - should re-hint the siblings it shifts so hints stay lower bounds
+[info] SSR properties
+[info] - should reflect only properties that have a content attribute
+[info] Runtime.move
+[info] - should preserve physical children and later updates across parents
+[info] - should reject context changes, cycles, virtual roots and invalid positions
+[info] KeyedChildren
+[info] - should update values and reorder without recreating components
+[info] Runtime.move context checks
+[info] - should reject equal but distinct service instances
+[info] - should transfer keys across groups and keep subsequent updates in the destination
+[info] Mutation guards
+[info] - should reject writes, ancestor removal and moves before ownership changes
+[info] - should preflight an entire keyed update and allow a retry after release
+[info] Textarea SSR
+[info] - should emit safe RCDATA without comment anchors and preserve a leading LF
+[info] - should separate current value and reset baseline and normalize line endings
+[info] HydrationBoundary SSR
+[info] - should render normally without browser capture or recovery
+[info] Textarea pending state
+[info] - should retain a value set before mounting and its independent baseline
+[info] RouteMatcherSpec:
+[info] RouteMatcher
+[info] - should match a literal segment against its percent-encoded request
+[info] - should match an index child on the parent's own path
+[info] - should leave a parent without an index child as the leaf
+[info] KeyedReorderSpec:
+[info] A keyed rotation
+[info] - should move one host among 500 siblings and preserve ownership
+[info] A keyed rotation
+[info] - should move one host among 50000 siblings and preserve ownership
+[info] Permutation reconciliation
+[info] - should match an independent minimal-move oracle
+[info] - should append new children then place them before retained hosts without remounting
+[info] - should reject a guarded permutation before any insertion and allow retry
+[info] - should retain accurate ownership after a backend rejects a later insertion
+[info] - should reject missing, duplicate and foreign children without changing either tree
+[info] SemanticDslSpec:
+[info] Semantic layout DSL
+[info] - should compose typed landmarks, lists and media in SSR
+[info] RouterBoundaryAsyncSpec:
+[info] An asynchronous loader failure
+[info] - should forward to the error route and carry its status
+[info] Run completed in 1 second, 495 milliseconds.
+[info] Total number of tests run: 52
+[info] Suites: completed 10, aborted 0
+[info] Tests: succeeded 52, failed 0, canceled 0, ignored 0, pending 0
+[info] All tests passed.
+[info] RemoteListPropertySpec:
+[info] Remote reload
+[info] - should replace pending requests without publishing an intermediate idle state
+[info] RemoteListProperty
+[info] - should index preloaded items at an explicit absolute offset
+[info] - should append a page without replacing the materialized prefix
+[info] - should publish itself as the source of ListDataSource changes
+[info] - should emit InsertAll when a page is appended
+[info] - should emit Reset only on a real reload
+[info] - should emit Patch when a range replaces already loaded entries
+[info] - should keep the dense order when a gap is filled later
+[info] - should keep a known total count when a later range response omits it
+[info] - should accept an explicit updated total count from a range response
+[info] - should let a reload redefine a known total count as unknown
+[info] - should span sparse loaded ranges when the total count is unknown
+[info] - should survive 10 000 entries with 100 single updates in reasonable time
+[info]   + 100 Einzel-Updates auf 10 000 Eintraegen: 0.5 ms 
+[info] - should remove single entries from a large list without rebuilding the index
+[info]   + 100 Einzel-Removes auf 10 000 Eintraegen: 3.3 ms 
+[info] Parallel loading
+[info] - should deduplicate identical in-flight requests instead of rejecting them
+[info] - should deduplicate an identical reload without advancing the generation
+[info] - should load non-overlapping ranges in parallel instead of rejecting the second
+[info] - should derive loadingProperty from the pending requests
+[info] - should not let a stale range load overwrite data loaded after a reload
+[info] - should not let a range load started before clear restore deleted state
+[info] queryProperty
+[info] - should stay the base query across a range load
+[info] - should make reload after a range load reload the same list
+[info] - should keep the paging cursor untouched by a range load
+[info] Absolute indexed changes
+[info] - should separate range materialization from structural insertion
+[info] - should publish coherent absolute mutations while preserving the dense compatibility stream
+[info] - should not publish stale range completions after a replacement or clear
+[info] - should mark intermediate metadata as updating and publish after all metadata is installed
+[info] - should install a completed page before notifying that loading has finished
+[info] - should skip indexed listeners disposed earlier in the same notification
+[info] A failing observer
+[info] - should not leave the request pending or deduplicate onto it forever
+[info] - should release a failed request even when an error observer throws
+[info] An unknown total
+[info] - should stay unknown across local mutations and later pages
+[info] - should grow a stale known total to the end of an appended page
+[info] loadMore
+[info] - should append a page without an offset at the sequential end, not after a range
+[info] PropertySpec:
+[info] Property propagation
+[info] - should detect cycles longer than a bidirectional pair
+[info] - should allow two observers to update the same downstream property
+[info] - should skip observers disposed earlier in the same notification
+[info] - should release a subscription whose initial callback fails
+[info] - should observe the current and replacement inner properties without an initial value
+[info] VoidElementSpec:
+[info] A void element
+[info] - should be written without a closing tag, attributes and all
+[info] - should report children instead of dropping them
+[info] - should be recognised regardless of how the tag is spelled
+[info] A normal element
+[info] - should keep its closing tag when it is empty
+[info] RestRequestSpec:
+[info] RestRequest
+[info] - should put an AbortSignal into the native request init
+[info] - should require a positive timeout
+[info] - should append query parameters before a fragment with the right separator
+[info] ForeachChildOwnershipSpec:
+[info] Foreach
+[info] - should keep children in list order
+[info] - should keep list order when inserting in the middle
+[info] - should keep list order when removing
+[info] - should not drop a component mounted through another path
+[info] - should leave its bookkeeping untouched when a guarded removal is refused
+[info] ForeachScalingSpec:
+[info] Foreach
+[info] - should build a large list in roughly linear time
+[info]   + Aufbau  1250 Elemente: 13.1 ms 
+[info]   + Aufbau  5000 Elemente: 47.3 ms 
+[info]   + Faktor bei vierfacher Menge: 3.6 (linear waere ~4, quadratisch ~16) 
+[info] - should insert into the middle of a large list without walking the whole subtree
+[info]   + 200 Einfuegungen in die Mitte von 2000: 7.6 ms 
+[info] LoadedRangesSpec:
+[info] LoadedRanges
+[info] - should start empty
+[info] - should hold a single page
+[info] - should keep gaps between pages
+[info] - should map dense positions across a gap
+[info] - should count entries before an absolute index and inside a range
+[info] - should answer isRangeLoaded across and inside gaps
+[info] - should merge an adjacent page
+[info] - should let a new page win where it overlaps an old one
+[info] - should bridge a gap when a page spans two existing ranges
+[info] - should keep the tail of an overlapped range
+[info] - should update a loaded value in place
+[info] - should insert when updating an index that is not loaded
+[info] - should shift later indices down on removal
+[info] - should drop a range that becomes empty
+[info] - should keep the gap width when a loaded entry is removed
+[info] - should merge ranges when the removed index sits in the gap
+[info] - should ignore an empty page
+[info] ClientAssetsJsonSpec:
+[info] Client assets
+[info] - should become head entries keyed by position
+[info] - should accept an absent list
+[info] - should refuse anything that is not a list
+[info] - should refuse an entry without a tag
+[info] FetchComponentSpec:
+[info] FetchComponent
+[info] - should load and render without an AsyncRenderContext
+[info] - should render a failed load through its failure renderer
+[info] - should render a synchronously thrown load error through its failure renderer
+[info] RequestContextSpec:
+[info] RequestContext.withUserAgent
+[info] - should match server-side device detection for the same user agent
+[info] - should treat tablet user agents as desktop in the binary device model
+[info] RuntimeLifecycleSpec:
+[info] dynamic mount points
+[info] - should insert after an initially hydrated-style composition
+[info] - should preserve list order across structural mutations
+[info] Runtime.mount
+[info] - should roll back the host and component relation when composition fails
+[info] Runtime.renderToString
+[info] - should dispose the rendered component tree
+[info] - should dispose the component when composition fails
+[info] - should finish every cleanup and detach its state when one disposable fails
+[info] AbstractComponent.removeDisposable
+[info] - should take a registration back without running it
+[info] - should dispose the component tree when HTML serialization fails
+[info] DslLayer.child
+[info] - should reuse the content cursor created during mounting
+[info] DslLayer.renderInto
+[info] - should insert through the resolved content cursor once hydration completed
+[info] - should reject a component that is not mounted
+[info] SsrHeadSinkSpec:
+[info] A rendered head
+[info] - should mark every entry with its key
+[info] - should write void elements without a closing tag
+[info] - should escape character data in a title
+[info] - should leave the body of a script unescaped
+[info] - should keep JSON-LD valid while closing its own script element
+[info] - should replace its previous content rather than appending to it
+[info] Html attributes
+[info] - should land on the html host and drop when they go
+[info] AsyncRenderContextSpec:
+[info] AsyncRenderContext
+[info] - should propagate rendering failures
+[info] - should drain tasks registered by earlier tasks
+[info] - should stop retaining tasks after the initial drain
+[info] - should report failures from tasks added after the initial drain
+[info] - should fail deterministically when nested tasks exceed the maximum depth
+[info] Runtime.renderToStringAsync
+[info] - should dispose the rendered tree after success
+[info] - should dispose the rendered tree after an async rendering failure
+[info] - should dispose the rendered tree after HTML serialization fails
+[info] - should time out and dispose a render that never completes
+[info] SsrTextNodeSpec:
+[info] An empty text node
+[info] - should leave an anchor in the server-rendered HTML
+[info] - should leave the anchor when a bound text becomes empty again
+[info] - should not anchor a text that carries content
+[info] Run completed in 2 seconds, 119 milliseconds.
+[info] Total number of tests run: 171
+[info] Suites: completed 24, aborted 0
+[info] Tests: succeeded 171, failed 0, canceled 0, ignored 0, pending 0
+[info] All tests passed.
+[info] TableFocusSpec:
+[info] Row focus
+[info] - should remain independent of selection with coherent item/index snapshots
+[info] - should follow occurrences through edits and clear a removed focus
+[info] - should preserve only unique reference identity across resets
+[info] - should keep stable cell coordinates across rows and column reordering
+[info] - should navigate cell coordinates without changing selection
+[info] - should interpret left and right as visual directions in RTL
+[info] - should stop accepting focus operations after disposal
+[info] - should replace the focus model and keep detached alternates reconciled
+[info] - should reject null and foreign focus models atomically
+[info] TableScrollPositionSpec:
+[info] Row navigation
+[info] - should leave fully visible rows in place
+[info] - should reveal partially hidden rows with minimal movement
+[info] - should include headers and clamp the last row to the end of the content
+[info] - should align rows taller than the viewport at their start
+[info] TableColumnReorderSpec:
+[info] Column projection
+[info] - should retain cells, ownership and requested widths across permutations
+[info] RemoteInitialLoadSpec:
+[info] A virtualized collection
+[info] - should keep a known empty result when mounted or hydrated
+[info] - should load an uninitialized source whose total is unknown
+[info] - should load missing items when the total is known to be positive
+[info] - should allow an explicit reload after an empty result
+[info] DataGridSpec:
+[info] DataGrid SSR
+[info] - should render only the visible local grid cells
+[info] - should render no footer at all in scrolling mode
+[info] - should render the pager for crawlers by default, without a control to switch the mode
+[info] - should stretch fixed grid columns to the viewport width
+[info] - should render unloaded remote ranges as placeholder cells
+[info] - should render crawlable windows from its component cookie
+[info] - should compose fixed toolbar, scrolling header and placeholder slots
+[info] - should reserve a full-width paging header in card-row units
+[info] - should page the content header away after the first page
+[info] DataGrid cell stability
+[info] - should reposition cells on a viewport resize without remounting them
+[info] - should mount and unmount exactly the row that enters and leaves on a one-row scroll
+[info] DataGrid list lifecycle
+[info] - should track mutations and detach renderers on unmount
+[info] TableRowSpec:
+[info] TableRow factories
+[info] - should compose custom content with bound context and standard cells in a wrapper
+[info] - should retain overlapping rows and dispose rows and their observers on factory replacement
+[info] - should provide explicit empty context for unloaded remote rows without invoking value accessors
+[info] - should refresh custom snapshots and stop rendering after disposal
+[info] - should reject null, shared and disposed factory results without destroying live rows
+[info] - should not invoke the row factory when no columns are visible
+[info] VirtualListViewSpec:
+[info] VirtualListView SSR
+[info] - should render only the estimated local viewport
+[info] - should render no footer at all in scrolling mode
+[info] - should render the pager for crawlers by default, without a control to switch the mode
+[info] - should render unloaded remote positions as measured placeholder cells
+[info] - should compose a scrolling header before the virtual surface
+[info] - should reserve header height in estimated item-row units
+[info] - should render its component-local crawl window from a cookie
+[info] VirtualListView height model
+[info] - should reposition and trim slots after measurement
+[info] VirtualListView cell stability
+[info] - should keep mounted cells when a measurement moves them
+[info] - should mount and unmount exactly the cells that enter and leave on a one-row scroll
+[info] - should replace only the cell whose item changed and keep the others across an insert
+[info] VirtualListView list lifecycle
+[info] - should track mutations and detach renderers on unmount
+[info] - should require a stable crawl id
+[info] TableSortOrderSpec:
+[info] Explicit sort order
+[info] - should resolve a complete ordered snapshot with explicit directions
+[info] - should reject duplicate remote keys, even through different column instances
+[info] - should reject an entire request when one column is unavailable, locked, disposed or unkeyed
+[info] Remote sort descriptors
+[info] - should cycle a single column without preserving unrelated terms
+[info] - should append, update in place and remove additive terms without reordering the others
+[info] TableViewFollowUpSpec:
+[info] TableView
+[info] - should keep the selected item in sync when the data changes
+[info] PagingFooterSpec:
+[info] The paging footer
+[info] - should keep an enabled link activatable after hydration
+[info] CrawlCookieStateSpec:
+[info] CrawlCookieState
+[info] - should restore independent paging and sorting state by component id
+[info] - should apply the remembered page to TableView and DataGrid without URL parameters
+[info] crawlable controls
+[info] - should require a stable crawlId
+[info] TableColumnLayoutSpec:
+[info] Column layout
+[info] - should respect bounds and leave unconstrained preferred widths alone
+[info] - should redistribute until all space or all capacity is consumed
+[info] - should keep non-resizable columns fixed and sanitize invalid constraints
+[info] Column resizing
+[info] - should apply unconstrained deltas without changing neighbors
+[info] - should compensate only the requested next or last column
+[info] - should continue across saturated columns in flex direction
+[info] - should proportionally compensate all or subsequent columns
+[info] - should ignore invalid indices, deltas and locked columns
+[info] Group resizing
+[info] - should share a delta across every index proportionally to its width
+[info] - should spill whatever the group cannot absorb into columns outside it
+[info] - should resize the columns still resizable in the group and reject only if every one is locked
+[info] A custom policy
+[info] - should receive every column's bounds and the requested target
+[info] - should receive every visible leaf of a group as the target, not just one
+[info] - should clamp an accepted result and reject one of the wrong length atomically
+[info] - should preserve the constrained sum and bounds through repeated adjustments
+[info] TableColumnResizeSpec:
+[info] Table column widths
+[info] - should grow beyond the viewport by default without shrinking neighbors
+[info] - should separate requested widths from preferred widths and survive measurements
+[info] - should retain hidden widths, release detached ownership and respect changing limits
+[info] - should ignore requests after unmount
+[info] - should leave server widths unchanged for browser-only content fitting
+[info] A group's resize handle
+[info] - should share its delta across its own children, unconstrained leaving a sibling alone
+[info] - should compensate a sibling for exactly what its own children grew by, under a constrained policy
+[info] - should cap the group's own growth at what its children can hold, before asking a sibling for the rest
+[info] - should respect the group's own resizable flag independently of its children
+[info] A custom resize policy
+[info] - should replace the built-in strategy for both layout and resize
+[info] - should reject a malformed result and keep the previous widths
+[info] - should fall back to the built-in strategy once cleared
+[info] ViewportMeasurementSpec:
+[info] DataGrid
+[info] - should take the measured viewport width, not only the height
+[info] TableView
+[info] - should take the measured viewport width, not only the height
+[info] - should spread constrained column widths across the measured viewport
+[info] VirtualListView
+[info] - should take the height and ignore the width
+[info] A viewport measurement
+[info] - should notify the follow-ups after applying the size
+[info] - should release hydration so lazy loading can start
+[info] - should ignore an animation-frame callback after disposal
+[info] A virtualized collection
+[info] - should switch its default paging fallback only after hydration
+[info] - should keep an explicitly configured paging mode after hydration
+[info] - should use scrolling immediately for a client-only browser mount
+[info] - should retain the server-rendered crawl offset when hydration completes later
+[info] TableCellSpec:
+[info] TableCell values
+[info] - should observe values and detach the old binding when the factory or row changes
+[info] - should retain overlapping row cells through scrolling, viewport measurement and height changes
+[info] - should attach direct column additions, detach their subscriptions and support reattachment
+[info] - should reject invalid column mutations before changing the list or its mounted cells
+[info] TableColumn trees
+[info] - should derive ownership, visible leaves, group widths and multi-row headers
+[info] - should validate dynamic child mutations atomically and preserve detached subtrees
+[info] - should compose arbitrarily nested groups through the Scala DSL
+[info] - should refresh unobserved data in both value columns and existing row renderers
+[info] - should replace only the affected column's renderer
+[info] - should provide the standard control cell factories through the Scala DSL
+[info] - should project visibility into headers, cells, widths and leaf lookups without remounting other cells
+[info] - should show the placeholder without visible columns and restore rows and selection when shown again
+[info] - should release visibility listeners on detach and keep the visible projection ordered after replacement
+[info] - should rebind row, cell, CSS and ARIA state when the selection model changes
+[info] - should expose the enclosing cell's own index/selected/editing state to a lightweight cell renderer (D05)
+[info] TableEditSpec:
+[info] Table editing
+[info] - should publish one session and commit through a writable cell property
+[info] - should let a custom commit handler replace default write-back without hiding observers
+[info] - should rebase across inserts and cancel with structural and availability reasons
+[info] - should reject unavailable targets and cancel a live cell when the table is disposed
+[info] A disabled row (V05)
+[info] - should refuse to start editing and project ui-table-row-disabled/aria-disabled
+[info] CarouselSpec:
+[info] Carousel navigation
+[info] - should wrap or clamp through its public state
+[info] Carousel SSR
+[info] - should render every slide and mark the active state by default
+[info] - should mount only the active slide in both sides of active-only mode
+[info] Carousel list lifecycle
+[info] - should follow mutations, replacement and render-mode changes
+[info] Carousel interaction
+[info] - should handle buttons and keyboard and remove handlers on unmount
+[info] - should leave modified keys and keys from editable slide content alone
+[info] Carousel side previews
+[info] - should show one to three unique neighbors per side
+[info] Carousel autoplay
+[info] - should restart its browser timer and dispose it with the component
+[info] CalendarSpec:
+[info] Calendar
+[info] - should render six weeks starting on the configured weekday, with names in its language
+[info] - should start the week on Sunday when asked
+[info] - should open on the month of the chosen day and make only that day focusable
+[info] - should choose only days within the bounds that the application enables
+[info] - should redraw the same six weeks for another month, and not page past its bounds
+[info] - should move through days, weeks, months and years with the keyboard and choose with Enter
+[info] TabsSpec:
+[info] Tabs
+[info] - should render accessible triggers and only the active panel during SSR
+[info] - should keep inactive panels mounted and hidden when configured
+[info] - should replace active content and normalize selection across list mutations
+[info] - should switch render modes through the public property
+[info] - should support click and keyboard selection and remove handlers on unmount
+[info] - should pair triggers and panels through ids allocated after hydration
+[info] - should clamp a reactively bound selected index
+[info] TableViewSpec:
+[info] Column navigation
+[info] - should keep SSR deterministic for reference and index requests
+[info] - should render a deterministic right-to-left table while keeping native scrolling normalized
+[info] Table menu
+[info] - should remain opt-in and disappear with the header
+[info] - should render only a disabled trigger during SSR in a Viewport
+[info] TableView SSR
+[info] - should render the crawlable cookie range without URL paging state
+[info] - should compose columns and the scrolling content header in stable initial mount ranges
+[info] - should own every column header through a header row that carries its ARIA row index
+[info] - should reserve content-header height in table-row units
+[info] - should render variable row slots with a deterministic minimum before browser measurement
+[info] - should restore the page from the route URL
+[info] - should render usable footer links during no-JavaScript SSR
+[info] - should apply an exact fixed height and keep the body viewport scrollable
+[info] - should render no footer at all in scrolling mode
+[info] - should render the pager for crawlers by default, without a control to switch the mode
+[info] - should hide the paging footer through the TableView DSL
+[info] TableView list lifecycle
+[info] - should track inserts, updates and removals without stale rows
+[info] TableView RemoteListProperty
+[info] - should render unloaded ranges as placeholder rows
+[info] - should reflect remote sorting state in the header
+[info] TableColumn header/cell classes
+[info] - should reach the separately created header and every data cell
+[info] TableColumn headerCell/sortIndicator
+[info] - should replace the default header text and sort arrow with composed content
+[info] TableSelectionSpec:
+[info] TableView selection
+[info] - should follow the selected occurrence through insertions and removals
+[info] - should rebase patches outside the selection and clear a replaced occurrence
+[info] - should retain only unambiguous instance identity across a reset
+[info] - should restore selection, lead, anchor and focus by a unique row key
+[info] - should reject ambiguous and failing row keys without guessing an occurrence
+[info] - should adopt explicit item updates and normalize invalid indices without selecting a neighbor
+[info] - should preserve absolute positions on sparse loads and rebase actual remote removals
+[info] - should publish multi-selection, lead and mode as one coherent snapshot
+[info] - should support bounded forward and reverse ranges, selectAll and navigation
+[info] - should rebase all selected occurrences and remove only replaced or deleted selections
+[info] - should resolve multi-selection resets by reference in one scan rather than by equal values
+[info] - should keep a rebased Shift anchor across toggle clicks and clear deleted anchors
+[info] - should select remote positions without fetching or fabricating items and refresh accepted ranges
+[info] - should leave selection snapshots unchanged after table disposal
+[info] - should clear selection on an accepted remote replacement but not on a failed reload
+[info] - should restore loaded entities by row key after an accepted remote replacement
+[info] - should project row selection into cells and publish inclusive rectangular ranges
+[info] - should rebase cell rectangles and retain column identity through reorder and visibility
+[info] - should apply pointer-style toggle and Shift extension as one cell snapshot
+[info] - should replace the selection model and keep every table-owned model reconciled
+[info] - should reject null and foreign selection models atomically
+[info] A disabled row (V05)
+[info] - should refuse row and cell selection while a non-disabled row stays selectable
+[info] Run completed in 681 milliseconds.
+[info] Total number of tests run: 180
+[info] Suites: completed 21, aborted 0
+[info] Tests: succeeded 180, failed 0, canceled 0, ignored 0, pending 0
+[info] All tests passed.
+[info] FormSpec:
+[info] Form
+[info] - should bind model properties bidirectionally and move bindings on model replacement
+[info] - should bind nested subforms and route nested server errors
+[info] - should render and synchronize array controls across structural list changes
+[info] - should bind the controls grouped in a FieldSet to the model and route errors to them
+[info] - should deliver errors addressed to containers and to the form itself
+[info] - should keep a server error on an untouched control until the user edits it
+[info] - should connect InputContainer labels, state classes, and validation messages
+[info] BuiltinValidatorsSpec:
+[info] NotBlankValidator
+[info] - should reject null, empty, and whitespace-only values
+[info] SizeValidator
+[info] - should keep null values optional and enforce its configured range
+[info] EmailValidator
+[info] - should allow optional empty values and reject malformed addresses
+[info] Decimal and digit validators
+[info] - should enforce inclusive bounds and precision
+[info] - should read numeric strings exactly and treat non-numbers as absent
+[info] Temporal validators
+[info] - should compare instants against the current time
+[info] - should validate HTML date input strings with local-date boundaries
+[info] - should validate datetime-local and offset strings against the current time
+[info] ValidatorFactory
+[info] - should create configured validators from reflection annotations
+[info] FormBindingSpec:
+[info] A form binding
+[info] - should fail loudly in development mode when a field name does not exist
+[info] - should fail loudly in development mode when two controls share a name
+[info] - should report the same failure through validateBindings
+[info] - should report nothing once every control found its model property
+[info] - should clear a control to the value it was built with, not to null
+[info] FormValidationI18nSpec:
+[info] - annotation validation and existing server errors translate on locale changes and clear permanently
+[info] - size, numeric and precision messages keep arguments separate from their translated patterns
+[info] - runtime string keys match macros and missing translations retain custom text
+[info] NativeControlsSpec:
+[info] Native form controls
+[info] - should register with a form and bind external properties in both directions
+[info] - should apply editability and validation to text areas, selects and checkboxes
+[info] SelectOptionI18nSpec:
+[info] SelectOption
+[info] - should translate direct and reactive messages without changing the selected value
+[info] - should accept plain labels and preserve existing property labels without an i18n runtime
+[info] ImageCropperSpec:
+[info] ImageCropper SSR
+[info] - should render a stable closed control with its placeholder
+[info] - should prefer a thumbnail and react when its data changes
+[info] - should render readonly state without interactive toolbar actions
+[info] ImageCropper validation
+[info] - should combine control and image-data validators
+[info] - should translate validator messages like every other control
+[info] ImageCropper crop sessions
+[info] - should keep the original image as the source for further crops
+[info] ImageCropper window integration
+[info] - should mount the crop dialog through Viewport
+[info] ImageCropper image helpers
+[info] - should preserve aspect ratio under output bounds
+[info] - should parse and preserve supported image URLs
+[info] InputSpec:
+[info] Input
+[info] - should treat an undefined native value as empty during input events
+[info] Hydrating form controls
+[info] - should keep an edit made before hydration and push it to the model
+[info] - should take the model value for a control the user did not touch
+[info] - should synchronize readonly state when editability changes
+[info] ComboBoxSpec:
+[info] ComboBox SSR
+[info] - should render its closed value without creating dropdown markup
+[info] - should mount its TableView and contextual renderers through the viewport overlay
+[info] ComboBox selection
+[info] - should use stable identity and adopt replacement item instances
+[info] - should toggle independent selections in multi-select mode
+[info] - should close and reject user selection while readonly
+[info] - should clear a validation message as soon as an item is picked
+[info] - should participate in typed form binding in both directions
+[info] - should provide the table ComboBox cell factory without coupling controls to forms
+[info] Run completed in 420 milliseconds.
+[info] Total number of tests run: 49
+[info] Suites: completed 9, aborted 0
+[info] Tests: succeeded 49, failed 0, canceled 0, ignored 0, pending 0
+[info] All tests passed.
+[info] Passed: Total 0, Failed 0, Errors 0, Passed 0
+[info] No tests to run for scalajs-ui-editor-browser-tests / Test / testOnly
+[info] EditorSpec:
+[info] Editor SSR
+[info] - should keep Markdown as its public value and render semantic HTML
+[info] - should render a toolbar view selector and a no-script mode link
+[info] - should let callers place mode actions outside the editor
+[info] - should derive its mode from UrlScope and preserve the remaining route URL
+[info] - should navigate mode links through UrlScope without a browser reload
+[info] - should render a deterministic readonly shell and placeholder
+[info] - should anchor an empty placeholder for hydration
+[info] - should replace the SSR preview when Markdown changes
+[info] - should escape raw HTML and reject executable Markdown URLs
+[info] - should preserve the complete Markdown projection contract
+[info] - should switch editable to readonly and back without changing Markdown
+[info] - should compose the complete plugin set without changing the Markdown value type
+[info] Editor forms integration
+[info] - should register and unregister like every other control
+[info] - should bind Markdown bidirectionally and detach the binding on unmount
+[info] EditorI18nSpec:
+[info] Editor messages
+[info] - should fall back to English without an application runtime
+[info] - should translate server-rendered controls and pending counts without changing Markdown
+[info] - should keep explicit application mode labels
+[info] - should translate a detached dialog through its owner and retain field values
+[info] PluginDialogSpec:
+[info] Viewport editor form
+[info] - should render labelled fields and escape application values through UI components
+[info] MarkdownImagesSpec:
+[info] Image Markdown
+[info] - should retain an explicit width including the old default and an optional title
+[info] - should retain the absence of a width
+[info] - should round trip escaped alt text, titles and URL parentheses
+[info] - should reject invalid widths without inventing a default
+[info] Internal URLs
+[info] - should reject hosts, embedded bytes and encoded path ambiguity
+[info] - should resolve IDs through an application policy without allowing external rewrites
+[info] Legacy cleanup
+[info] - should remove image data and preserve surrounding text and code
+[info] - should leave escaped image examples alone
+[info] - should remove referenced embedded images and their definitions
+[info] - should resolve image references without breaking links that share the definition
+[info] UiMarkdownCodecSpec:
+[info] UI Markdown
+[info] - should preserve separate widths and titles for repeated image URLs
+[info] - should leave image examples in code alone
+[info] - should leave escaped images alone when the real image uses the same URL
+[info] - should apply canonical media URLs before assigning occurrence widths
+[info] - should reject invalid widths and disallowed media instead of silently dropping content
+[info] - should resolve Markdown errors through the owning locale with English fallback
+[info] - should decode and re-encode GFM pipe tables through the native table model
+[info] Run completed in 343 milliseconds.
+[info] Total number of tests run: 36
+[info] Suites: completed 5, aborted 0
+[info] Tests: succeeded 36, failed 0, canceled 0, ignored 0, pending 0
+[info] All tests passed.
+[info] I18nFactoriesSpec:
+[info] the i18n facade
+[info] - should fall back to the message's own source when the catalog has no match
+[info] - should resolve a catalog translation for the locale implied by initialUrl
+[info] - should match a contextual (i18nc) message against its catalog entry
+[info] - should expose the resolved locale and let i18nSetLocale change what i18nText resolves
+[info] - should report the configured supported and default locale codes
+[info] - should reject i18nText when no i18n-provider is an ancestor
+[info] MediaCodecSpec:
+[info] MediaCodec
+[info] - should initialize from the model without echoing a converted value
+[info] - should preserve media and thumbnail IDs and accept an absent or null thumbnail
+[info] AppSsrSpec:
+[info] SSR
+[info] - should render the start route to the same HTML twice
+[info] - should render every design preview with semantic controls and isolated state
+[info] - should render route metadata in the document head
+[info] - should keep document head entries and assets in stable order
+[info] - should render an asynchronous route once its loader completed
+[info] - should render the Markdown editor writable with external mode actions
+[info] - should render the Markdown editor as a textarea for the editable query
+[info] - should render the router demo child inside its parent route
+[info] - should answer 200 for a known route and 404 for an unknown one
+[info] - should forward an unknown route to the localized error page without changing the request
+[info] - should answer the error route with its own status when it is reached directly
+[info] The app
+[info] - should publish request, i18n and theme through the component context
+[info] - should give every instance its own theme, not a shared one
+[info] - should carry a mobile user agent through to the request context
+[info] - should update sidebar section titles when the locale changes
+[info] - should organize navigation by the shared product capabilities
+[info] The router
+[info] - should change the rendered tree on navigation
+[info] Run completed in 638 milliseconds.
+[info] Total number of tests run: 17
+[info] Suites: completed 1, aborted 0
+[info] Tests: succeeded 17, failed 0, canceled 0, ignored 0, pending 0
+[info] All tests passed.
+[info] UiRuntimeBridgeSpec:
+[info] SSR request headers
+[info] - should remain isolated through asynchronous children and normalize repeated values
+[info] renderToString
+[info] - should mount a generic element, a library component and reactive text
+[info] - should resolve a button's label and disabled option, both possibly reactive
+[info] - should treat an option that is present but undefined like an absent one
+[info] the document head facade
+[info] - should fill a head group from the variadic set() call TypeScript makes
+[info] - should reconcile forEach over a ListProperty and mount when's body while active
+[info] - should wait for fetchInto's loader before serialising
+[info] - should surface a rejected loader through onFailed
+[info] the router facade
+[info] - should mount a route table and render the matched nested route through an outlet
+[info] - should forward to the onFailure route for an unmatched path
+[info] the tabs facade
+[info] - should render only the active panel in active-only mode
+[info] the carousel facade
+[info] - should render every slide when ssrShowAllStates is set
+[info] the table-view facade
+[info] - should render one row per item of a local source, with cell renderers
+[info] - should load the first page of a remote source before serialising
+[info] the data-grid facade
+[info] - should render cells of a local source through the renderer
+[info] the virtual-list-view facade
+[info] - should render rows of a local source through the renderer
+[info] - should keep the default active class when activeClass arrives as an explicit undefined
+[info] the viewport facade
+[info] - should mount a window that stays open while present in the tree
+[info] - should render a notification's message under its kind class
+[info] - should render an overlay anchored under the viewport
+[info] the viewport facade's close-on-dispose coupling
+[info] - should close a window that is still showing when its parent goes
+[info] - should forget a window that already closed, so a long-lived button retains nothing per click
+[info] the component registry
+[info] - should reject an unregistered name
+[info] property
+[info] - should notify observers and expose the live value through get
+[info] listProperty
+[info] - should reflect add/insert/removeAt through get and size
+[info] Run completed in 526 milliseconds.
+[info] Total number of tests run: 33
+[info] Suites: completed 3, aborted 0
+[info] Tests: succeeded 33, failed 0, canceled 0, ignored 0, pending 0
+[info] All tests passed.
+[success] elapsed time: 11 s, cache 94%, 337 disk cache hits, 19 onsite tasks, 3 errors

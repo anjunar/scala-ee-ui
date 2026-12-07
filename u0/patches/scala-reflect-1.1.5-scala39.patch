@@ -1,0 +1,10 @@
+--- scala-reflect-1.1.5/build.sbt	2026-12-07 06:56:10.746095400 +0100
++++ scala-reflect-1.1.5-scala39/build.sbt	2026-12-07 06:56:10.787818000 +0100
+@@ -1,6 +1,6 @@
+ import org.scalajs.linker.interface.{ESVersion, ModuleKind}
+ 
+-lazy val scala3 = "3.3.8"
++lazy val scala3 = "3.9.0"
+ lazy val rootDir = file(".").getAbsoluteFile
+ 
+ version := "1.1.5"

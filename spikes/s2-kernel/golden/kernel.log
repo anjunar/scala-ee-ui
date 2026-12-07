@@ -1,0 +1,470 @@
+== mount: the logical order becomes the physical order through virtual components (6.3)
+    create box#1
+    attach box#1 -> screen#0 before end
+    create leaf#2
+    attach leaf#2 -> box#1 before end
+    text leaf#2 = "A"
+    create leaf#3
+    attach leaf#3 -> box#1 before end
+    text leaf#3 = "B"
+    create leaf#4
+    attach leaf#4 -> box#1 before end
+    text leaf#4 = "C1"
+    create leaf#5
+    attach leaf#5 -> box#1 before end
+    text leaf#5 = "C2"
+    create leaf#6
+    attach leaf#6 -> box#1 before end
+    text leaf#6 = "D"
+  tree screen#0[box#1[leaf#2"A", leaf#3"B", leaf#4"C1", leaf#5"C2", leaf#6"D"]]
+  ok   physical order A B C1 C2 D
+  ok   four logical children
+    detach leaf#3 from box#1
+  ok   when false removes B only
+    create leaf#7
+    attach leaf#7 -> box#1 before leaf#4
+    text leaf#7 = "B"
+  ok   when true puts B back between A and C1
+    detach leaf#4 from box#1
+    detach leaf#5 from box#1
+    detach leaf#7 from box#1
+    create leaf#8
+    attach leaf#8 -> box#1 before leaf#6
+    text leaf#8 = "C3"
+  ok   an empty foreach after an empty when inserts before D
+== nested virtual components: a when inside a foreach inside a when (6.3)
+    create box#1
+    attach box#1 -> screen#0 before end
+    create leaf#2
+    attach leaf#2 -> box#1 before end
+    text leaf#2 = "start"
+    create leaf#3
+    attach leaf#3 -> box#1 before end
+    text leaf#3 = "r1"
+    create leaf#4
+    attach leaf#4 -> box#1 before end
+    text leaf#4 = "r2"
+    create leaf#5
+    attach leaf#5 -> box#1 before end
+    text leaf#5 = "end"
+  ok   start r1 r2 end
+    create leaf#6
+    attach leaf#6 -> box#1 before leaf#4
+    text leaf#6 = "r1+"
+    create leaf#7
+    attach leaf#7 -> box#1 before leaf#5
+    text leaf#7 = "r2+"
+  ok   each inner when inserts after its row
+    create leaf#8
+    attach leaf#8 -> box#1 before leaf#4
+    text leaf#8 = "rX"
+    create leaf#9
+    attach leaf#9 -> box#1 before leaf#4
+    text leaf#9 = "rX+"
+  ok   an inserted row lands between
+    detach leaf#3 from box#1
+    detach leaf#6 from box#1
+    detach leaf#8 from box#1
+    detach leaf#9 from box#1
+    detach leaf#4 from box#1
+    detach leaf#7 from box#1
+  ok   the outer when removes everything inside
+    create leaf#10
+    attach leaf#10 -> box#1 before leaf#5
+    text leaf#10 = "r1"
+    create leaf#11
+    attach leaf#11 -> box#1 before leaf#5
+    text leaf#11 = "r1+"
+    create leaf#12
+    attach leaf#12 -> box#1 before leaf#5
+    text leaf#12 = "rX"
+    create leaf#13
+    attach leaf#13 -> box#1 before leaf#5
+    text leaf#13 = "rX+"
+    create leaf#14
+    attach leaf#14 -> box#1 before leaf#5
+    text leaf#14 = "r2"
+    create leaf#15
+    attach leaf#15 -> box#1 before leaf#5
+    text leaf#15 = "r2+"
+  ok   and builds it again
+== whenElse: the old branch is torn down before the new one is built (6.7)
+    create box#1
+    attach box#1 -> screen#0 before end
+    create leaf#2
+    attach leaf#2 -> box#1 before end
+    text leaf#2 = "yes"
+    detach leaf#2 from box#1
+    create leaf#3
+    attach leaf#3 -> box#1 before end
+    text leaf#3 = "no"
+  ok   the detach of 'yes' comes before the create of 'no'
+  ok   shows 'no'
+== foreach applies the five steps of Property (6.7)
+    create box#1
+    attach box#1 -> screen#0 before end
+    create leaf#2
+    attach leaf#2 -> box#1 before end
+    text leaf#2 = "<"
+    create leaf#3
+    attach leaf#3 -> box#1 before end
+    text leaf#3 = "a"
+    create leaf#4
+    attach leaf#4 -> box#1 before end
+    text leaf#4 = "b"
+    create leaf#5
+    attach leaf#5 -> box#1 before end
+    text leaf#5 = "c"
+    create leaf#6
+    attach leaf#6 -> box#1 before end
+    text leaf#6 = "d"
+    create leaf#7
+    attach leaf#7 -> box#1 before end
+    text leaf#7 = "e"
+    create leaf#8
+    attach leaf#8 -> box#1 before end
+    text leaf#8 = ">"
+  change Inserted(5,[f])
+    create leaf#9
+    attach leaf#9 -> box#1 before leaf#8
+    text leaf#9 = "f"
+  ok   Inserted: one row mounted, before '>'
+  change Removed(1,[b])
+    detach leaf#4 from box#1
+  ok   Removed: one row unmounted
+  change Replaced(0,[a],[x])
+    detach leaf#3 from box#1
+    create leaf#10
+    attach leaf#10 -> box#1 before leaf#5
+    text leaf#10 = "x"
+  ok   Replaced: unmounted and mounted in place
+  change Moved(0,3)
+    move leaf#10 before leaf#9
+  ok   Moved: one native move, nothing rebuilt
+  change Permuted(0,[0,1,2,4,3])
+    move leaf#9 before leaf#10
+  ok   Permuted: sorted with 1 moves, nothing rebuilt
+  change Inserted(5,[z]) Removed(0,[c]) Moved(0,2)
+    create leaf#11
+    attach leaf#11 -> box#1 before leaf#8
+    text leaf#11 = "z"
+    detach leaf#5 from box#1
+    move leaf#6 before leaf#10
+  ok   three steps in one delivery
+  change Removed(0,[e,f,d,x,z]) Inserted(0,[q,r])
+    detach leaf#7 from box#1
+    detach leaf#9 from box#1
+    detach leaf#6 from box#1
+    detach leaf#10 from box#1
+    detach leaf#11 from box#1
+    create leaf#12
+    attach leaf#12 -> box#1 before leaf#8
+    text leaf#12 = "q"
+    create leaf#13
+    attach leaf#13 -> box#1 before leaf#8
+    text leaf#13 = "r"
+  ok   setAll
+  change Removed(0,[q,r])
+    detach leaf#12 from box#1
+    detach leaf#13 from box#1
+  ok   clear
+== foreachIndexed: the index holders follow the list, rows stay (6.7)
+    create box#1
+    attach box#1 -> screen#0 before end
+    create leaf#2
+    attach leaf#2 -> box#1 before end
+    text leaf#2 = "0:a"
+    create leaf#3
+    attach leaf#3 -> box#1 before end
+    text leaf#3 = "1:b"
+    create leaf#4
+    attach leaf#4 -> box#1 before end
+    text leaf#4 = "2:c"
+  ok   0:a 1:b 2:c
+    detach leaf#2 from box#1
+    text leaf#3 = "0:b"
+    text leaf#4 = "1:c"
+  ok   a removal renumbers without rebuilding
+    create leaf#5
+    attach leaf#5 -> box#1 before leaf#3
+    text leaf#5 = "0:z"
+    text leaf#3 = "1:b"
+    text leaf#4 = "2:c"
+  ok   an insertion renumbers, one row created
+    move leaf#4 before leaf#5
+    text leaf#4 = "0:c"
+    text leaf#5 = "1:z"
+    text leaf#3 = "2:b"
+  ok   a move renumbers, nothing rebuilt
+== keyed foreach: a key that remains keeps its component (6.7)
+    create box#1
+    attach box#1 -> screen#0 before end
+    create leaf#2
+    attach leaf#2 -> box#1 before end
+    text leaf#2 = "a"
+    create leaf#3
+    attach leaf#3 -> box#1 before end
+    text leaf#3 = "b"
+    create leaf#4
+    attach leaf#4 -> box#1 before end
+    text leaf#4 = "c"
+  ok   a b c
+    detach leaf#3 from box#1
+    create leaf#5
+    attach leaf#5 -> box#1 before end
+    text leaf#5 = "d"
+    move leaf#4 before leaf#2
+    text leaf#4 = "C"
+  ok   order and values follow the source
+  ok   keys 3 and 1 keep their nodes
+  ok   one row created, one removed
+  duplicate keys: java.lang.IllegalArgumentException: Duplicate key '1' in a keyed foreach.
+  ok   duplicate keys are refused
+== dynamic: a new value tears the old content down first (6.7)
+    create box#1
+    attach box#1 -> screen#0 before end
+    create leaf#2
+    attach leaf#2 -> box#1 before end
+    text leaf#2 = "mode 1"
+    create leaf#3
+    attach leaf#3 -> box#1 before end
+  ok   mode 1, first
+    detach leaf#2 from box#1
+    create leaf#4
+    attach leaf#4 -> box#1 before leaf#3
+    text leaf#4 = "mode 2"
+  ok   the old content is detached before the new is created
+  ok   mode 2 in the same place
+    detach leaf#3 from box#1
+    create leaf#5
+    attach leaf#5 -> box#1 before end
+  ok   a component holder swaps the component
+== move: native nodes move, components stay; context values are checked (6.5)
+    create box#1
+    attach box#1 -> screen#0 before end
+    create box#2
+    attach box#2 -> box#1 before end
+    create leaf#3
+    attach leaf#3 -> box#2 before end
+    text leaf#3 = "a"
+    create leaf#4
+    attach leaf#4 -> box#2 before end
+    text leaf#4 = "b"
+    create leaf#5
+    attach leaf#5 -> box#2 before end
+    text leaf#5 = "p"
+    create leaf#6
+    attach leaf#6 -> box#2 before end
+    text leaf#6 = "q"
+    create box#7
+    attach box#7 -> box#1 before end
+    create leaf#8
+    attach leaf#8 -> box#7 before end
+    text leaf#8 = "c"
+    detach leaf#3 from box#2
+    attach leaf#3 -> box#7 before end
+  ok   to another host
+  ok   one detach, one attach
+    move leaf#3 before leaf#8
+  ok   within one host: one native move
+    detach leaf#5 from box#2
+    attach leaf#5 -> box#7 before leaf#8
+    detach leaf#6 from box#2
+    attach leaf#6 -> box#7 before leaf#8
+  ok   a virtual component moves its nodes in order
+    create box#9
+    attach box#9 -> box#1 before end
+    create leaf#10
+    attach leaf#10 -> box#9 before end
+    text leaf#10 = "x"
+    create box#11
+    attach box#11 -> box#1 before end
+  ok   a move across context values is refused
+== reorderChildren: the fewest native moves, around a pinned child (6.5)
+    create box#1
+    attach box#1 -> screen#0 before end
+    create box#2
+    attach box#2 -> box#1 before end
+    create leaf#3
+    attach leaf#3 -> box#2 before end
+    text leaf#3 = "0"
+    create leaf#4
+    attach leaf#4 -> box#2 before end
+    text leaf#4 = "1"
+    create leaf#5
+    attach leaf#5 -> box#2 before end
+    text leaf#5 = "2"
+    create leaf#6
+    attach leaf#6 -> box#2 before end
+    text leaf#6 = "3"
+    create leaf#7
+    attach leaf#7 -> box#2 before end
+    text leaf#7 = "4"
+    create leaf#8
+    attach leaf#8 -> box#2 before end
+    text leaf#8 = "5"
+    move leaf#8 before leaf#3
+  ok   a rotation is one move
+    move leaf#3 before leaf#8
+    move leaf#4 before leaf#3
+    move leaf#5 before leaf#4
+    move leaf#6 before leaf#5
+    move leaf#7 before leaf#6
+  ok   a reversal of six is five moves
+    move leaf#7 before end
+    move leaf#6 before leaf#7
+    move leaf#4 before leaf#5
+    move leaf#3 before leaf#4
+    move leaf#8 before leaf#3
+  ok   reversed again
+  ok   the pinned child does not move
+== slots: a named place is emptied before it is filled (6.2)
+    create box#1
+    attach box#1 -> screen#0 before end
+    create frame#2
+    attach frame#2 -> box#1 before end
+    create leaf#3
+    slot frame#2.top = leaf#3
+    text leaf#3 = "title"
+    create leaf#4
+    slot frame#2.center = leaf#4
+    text leaf#4 = "on"
+  tree screen#0[box#1[frame#2{top: leaf#3"title", center: leaf#4"on"}]]
+    slot frame#2.center = -
+    create leaf#5
+    slot frame#2.center = leaf#5
+    text leaf#5 = "off"
+  ok   the center is emptied before its new content is created
+  ok   the center shows 'off'
+    create leaf#6
+  ok   a filled slot refuses a second child
+    create frame#7
+    attach frame#7 -> box#1 before end
+    create box#8
+    slot frame#7.center = box#8
+    slot frame#7.center = -
+    detach frame#7 from box#1
+  ok   top inside a box inside a frame is refused (D2)
+  ok   and rolled back: only the first frame remains
+== detached children and a bound cell (6.2, 6.8)
+    create box#1
+    attach box#1 -> screen#0 before end
+    create box#2
+    attach box#2 -> box#1 before end
+    create leaf#3
+    attach leaf#3 -> box#2 before end
+    text leaf#3 = "x"
+    create leaf#4
+    slot cell#99.graphic = leaf#4
+    text leaf#4 = "row 1"
+  ok   the owner's physical children are unchanged
+  ok   the cell shows row 1
+    text leaf#4 = "row 2"
+  ok   another item in a bound cell is one write
+  ok   the owner holds one detached child
+  ok   a virtual detached root that is no slot is refused
+    detach box#2 from box#1
+    slot cell#99.graphic = -
+  ok   releasing the owner releases the detached subtree
+  ok   nothing listens after the release
+== rollback: a failing block leaves nothing behind (6.5)
+    create box#1
+    attach box#1 -> screen#0 before end
+    create leaf#2
+    attach leaf#2 -> box#1 before end
+    text leaf#2 = "before"
+    create box#3
+    attach box#3 -> box#1 before end
+    create leaf#4
+    attach leaf#4 -> box#3 before end
+    text leaf#4 = "1"
+    create leaf#5
+    attach leaf#5 -> box#3 before end
+    text leaf#5 = "2"
+    detach box#3 from box#1
+  ok   the failure is rethrown
+  ok   the cleanup failure is attached to it
+  ok   nothing remains attached or in the tree
+    create box#6
+    attach box#6 -> box#1 before end
+    create leaf#7
+    attach leaf#7 -> box#6 before end
+    text leaf#7 = "inner"
+    detach box#6 from box#1
+  ok   a failing compose is rolled back
+== dispose: children in reverse, then own subscriptions last in, first out (6.5)
+    create box#1
+    attach box#1 -> screen#0 before end
+  closed child 2, child 1, own 3, own 1
+  ok   order: child 2, child 1, own 3, own 1
+  ok   a failing cleanup does not stop the next and is thrown at the end
+  ok   a released component refuses new subscriptions
+== batch: the writes of a handler reach a text once (9.4, ADR-UI10)
+    create box#1
+    attach box#1 -> screen#0 before end
+    create leaf#2
+    attach leaf#2 -> box#1 before end
+    text leaf#2 = "Ada Lovelace"
+    text leaf#2 = "Grace Hopper"
+  ok   two writes in a handler, one text write
+    text leaf#2 = "Ada Hopper"
+    text leaf#2 = "Ada Lovelace"
+  ok   without a batch, two text writes
+== a plain value registers nothing (8.4, D4)
+    create box#1
+    attach box#1 -> screen#0 before end
+    create leaf#2
+    attach leaf#2 -> box#1 before end
+    text leaf#2 = "static"
+    create leaf#3
+    attach leaf#3 -> box#1 before end
+    text leaf#3 = "held"
+  ok   a plain text owns no subscription
+  ok   a holder owns one
+== release: nothing reaches a released subtree (M1, M2)
+    create box#1
+    attach box#1 -> screen#0 before end
+    create box#2
+    attach box#2 -> box#1 before end
+    create leaf#3
+    attach leaf#3 -> box#2 before end
+    text leaf#3 = "a"
+    create leaf#4
+    attach leaf#4 -> box#2 before end
+    text leaf#4 = "is a"
+    detach box#2 from box#1
+  ok   one native detach for the whole subtree
+  ok   a write after the release reaches nothing
+== thread guard: structure changes off the UI thread are refused (T3)
+    create box#1
+    attach box#1 -> screen#0 before end
+  ok   a mount off the UI thread is refused
+    create box#2
+    attach box#2 -> screen#0 before end
+    create leaf#3
+    attach leaf#3 -> box#2 before end
+    text leaf#3 = "y"
+  ok   with the guard off it is allowed
+== adoption: nodes that exist already are bound, not created (6.4)
+    adopt s:box#1 for Box
+    adopt s:leaf#2 for Leaf
+    text s:leaf#2 = "A"
+    adopt s:leaf#3 for Leaf
+    text s:leaf#3 = "B"
+  ok   three nodes adopted, none created
+  ok   the root is bound to the existing node
+    create leaf#1
+    attach leaf#1 -> s:box#1 before end
+    text leaf#1 = "C"
+  ok   afterwards new nodes are created and attached
+== compile-time rules (8.2, D3) and the ergonomics of the statements
+    create box#1
+    attach box#1 -> screen#0 before end
+  ok   spacing compiles inside a box
+  ok   spacing does not compile inside a frame
+  ok   a text is a String or a holder of one (TextValue)
+  dynamic(mode)(m => leaf(m.toString)) compiles: true
+  dynamic(comp) compiles: true
+  dynamic(comp)(c => leaf("x")) compiles: false
+  foreach(data, _._1)(...) compiles: true
+== 75 checks, 0 failed

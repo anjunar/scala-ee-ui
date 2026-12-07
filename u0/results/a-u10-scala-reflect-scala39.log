@@ -1,0 +1,82 @@
+[info] welcome to sbt 2.0.11 (Oracle Corporation Java 25.0.4.1)
+[info] loading project definition from C:\Users\Patrick\IdeaProjects\scala-ee-ui\u0\scala-reflect-1.1.5-scala39\project
+[info] set current project to scala-reflect-root (in build file:/C:/Users/Patrick/IdeaProjects/scala-ee-ui/u0/scala-reflect-1.1.5-scala39/)
+[info] ReflectClassLoaderSpec:
+[info] ReflectClassLoader
+[info] - should load registered classes
+[info] - should delegate to parent classloader
+[info] - should check type assignability
+[info] - should find subtypes
+[info] - should create instances via factory
+[info] ReflectClassLoaderBuilder
+[info] - should build classloader with registered classes
+[info] ReflectClassLoaderWithResources
+[info] - should load resources
+[info] - should combine classloading and resources
+[info] ReflectClassLoaderApiSpec:
+[info] ReflectClassLoaderBuilder
+[info] - should allow registration without Manifest
+[info] - should allow registration of existentially typed classes without Manifest
+[info] - should create instances from existentially typed registrations
+[info] ReflectClassLoader
+[info] - should allow direct registration without Manifest
+[info] ReflectRegistry
+[info] - should allow registration without Manifest
+[info] ReflectInfrastructureSpec:
+[info] ReflectRegistry
+[info] - should bind runtime classes registered after the descriptor
+[info] ReflectClassLoader
+[info] - should create instances by simple name when the type name does not match
+[info] ClassDescriptor.maybeResolve
+[info] - should return the descriptor itself when it already carries property metadata
+[info] ClassDescriptor.resolve
+[info] - should merge missing property accessors from the registered descriptor
+[info] - should throw for unresolved descriptors without metadata
+[info] PropertyAccessor
+[info] - should use the provided setter implementation
+[info] MethodSupportSpec:
+[info] - method references retain overloads, generics and typed calls without invoking the selector
+[info] - inherited generic arguments and separate parameter lists remain resolved
+[info] - parameterless and empty-argument methods remain unevaluated until explicitly selected
+[info] - computed selectors, bound arguments and incompatible callable types fail compilation
+[info] ReflectMacrosSpec:
+[info] ReflectMacros.reflect
+[info] - should extract class descriptor for simple case class
+[info] - should extract properties with correct types
+[info] - should extract base types
+[info] - should extract annotations from class
+[info] - should extract annotations from properties
+[info] ReflectMacros.reflectType
+[info] - should handle parameterized types
+[info] - should handle array types
+[info] ReflectRegistry
+[info] - should register and load class descriptors
+[info] - should check type assignability
+[info] PropertyAccessor
+[info] - should create read-only accessor for val
+[info] - should create a writing accessor for a var
+[info] PropertySupportSpec:
+[info] PropertySupport.makeProperty
+[info] - should extract correct property name from lambda selector
+[info] - should extract correct property name for id field
+[info] - should extract correct property name for value field
+[info] - should get correct value from instance
+[info] - should have correct descriptor
+[info] - should extract property from base trait
+[info] - should extract all properties including inherited
+[info] - should extract links property from trait
+[info] - should extract all properties from entity with links
+[info] - should extract links from abstract base class hierarchy
+[info] - should extract all properties from concrete entity
+[info] - should work with multiple inheritance levels
+[info] - should work with abstract base schema class
+[info] - should work with multiple traits and inline def
+[info] - should restore missing registered properties during descriptor resolution
+[info] Run completed in 215 milliseconds.
+[info] Total number of tests run: 49
+[info] Suites: completed 6, aborted 0
+[info] Tests: succeeded 49, failed 0, canceled 0, ignored 0, pending 0
+[info] All tests passed.
+[success] elapsed time: 1 s, cache 100%, 25 disk cache hits
+[info] Running reflect.MethodSupportSmoke.
+[success] elapsed time: 2 s, cache 100%, 19 disk cache hits

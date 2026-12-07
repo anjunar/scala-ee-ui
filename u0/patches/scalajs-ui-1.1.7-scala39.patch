@@ -1,0 +1,12 @@
+diff -ruN -x target -x node_modules -x dist -x .bsp -x .idea -x .sbt -x robots.txt -x sitemap.xml scalajs-ui-1.1.7/build.sbt scalajs-ui-1.1.7-scala39/build.sbt
+--- scalajs-ui-1.1.7/build.sbt	2026-11-05 07:56:10.000000000 +0100
++++ scalajs-ui-1.1.7-scala39/build.sbt	2026-12-07 03:31:04.636932600 +0100
+@@ -25,7 +25,7 @@
+ organizationName     := "Anjunar"
+ organizationHomepage := Some(uri("https://github.com/anjunar"))
+ 
+-scalaVersion := "3.3.8"
++scalaVersion := "3.9.0"
+ 
+ homepage := Some(uri("https://github.com/anjunar/scalajs-ui"))
+ description := "Reactive UI framework for Scala.js with lifecycle control, typed forms, routing, tables, and a composable DSL."

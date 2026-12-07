@@ -1,0 +1,45 @@
+[info] welcome to sbt 2.1.2 (Oracle Corporation Java 25.0.4.1)
+[info] loading project definition from C:\Users\Patrick\IdeaProjects\scala-ee-ui\u0\family\project
+[info] resolving key references (53863 settings) ...
+[info] set current project to u0-family (in build file:/C:/Users/Patrick/IdeaProjects/scala-ee-ui/u0/family/)
+[info] [check-interleave] compiling 1 Scala source to C:\Users\Patrick\IdeaProjects\scala-ee-ui\u0\family\target\out\sjs1\scala-3.9.0\check-interleave\classes ...
+[info] [check-interleave] done compiling
+[info] reflectionGenerate[check_interleave_check_interleave]: classes=8 written=0 unchanged=13 deleted=0 warnings=0 infos=1 encoded-bytes=5168 generator-ms=1368 type-infos=8 type-bytes=965 in 1458 ms (class loader, new, layout ${OUT}/sjs1/scala-3.9.0/check-interleave/src_managed/reflect;${OUT}/sjs1/scala-3.9.0/check-interleave/resource_managed/reflect;${OUT}/sjs1/scala-3.9.0/check-interleave/reflect-diagnostics/reflect;${OUT}/sjs1/scala-3.9.0/check-interleave/reflect-archive/check_interleave_check_interleave.zip)
+[info] [reflection] info R122 com/anjunar/scalaee/ui/u0/markup/MContainer.tasty: 15 classes are outside the selection and not described (reflectionScope Annotated, reflectionInclude, reflectionExclude, @unreflected): com.anjunar.scalaee.ui.u0.markup.MContainer, com.anjunar.scalaee.ui.u0.markup.MDocument, com.anjunar.scalaee.ui.u0.markup.MElement, com.anjunar.scalaee.ui.u0.markup.MNode, com.anjunar.scalaee.ui.u0.markup.MNode, com.anjunar.scalaee.ui.u0.markup.MText, com.anjunar.scalaee.ui.u0.markup.Markup$package, com.anjunar.scalaee.ui.u0.markup.Page, com.anjunar.scalaee.ui.u0.markup.RenderDispatcher, u0.checks.Interleave, u0.checks.Ledger, u0.checks.Mode, u0.checks.Probe, u0.checks.Render, u0.checks.Spec
+[info] reflectionGenerate[check_interleave_check_interleave]: first read of 0 written files (0 bytes) in 4 ms
+[info] reflectionGenerate[check_interleave_check_interleave]: declared the output archive (11833 bytes) in 2 ms; body 1468 ms
+[info] cdiValidate[check-interleave]: forked JVM in 497 ms, exit 0
+[info] summary level=application beans=5 errors=0 warnings=0 bootstrap-ms=250
+[info] reflectionModuleList[check-interleave/compile]: modules=4 written=0 problems=0 ids=check_interleave_check_interleave,com_anjunar_scala_ee_annotation,com_anjunar_scala_ee_cdi_api,com_anjunar_scala_ee_cdi_runtime
+[info] Fast optimizing C:\Users\Patrick\IdeaProjects\scala-ee-ui\u0\family\target\out\sjs1\scala-3.9.0\check-interleave\check-interleave-fastopt
+[info] Running u0.checks.Interleave.
+RUN|A-U5 two renders|render EC: every continuation inside the render's snapshot (2.0, 10.3)
+RENDER|bob|ok|<html><body><h1>profile of bob</h1><ul><li>menu 1 for bob</li><li>profile of bob for bob</li><li>orders of bob for bob</li></ul></body></html>
+RENDER|alice|ok|<html><body><h1>profile of alice</h1><ul><li>menu 1 for alice</li><li>profile of alice for alice</li><li>orders of alice for alice</li></ul></body></html>
+DELIVERY|turn boundaries 16|not idle 0
+LEDGER|request beans created 2|destroyed 2|each once
+VERDICT|A-U5 two renders|isolated|delivery idle at every boundary
+RUN|A-U5 forty renders|render EC: every continuation inside the render's snapshot (2.0, 10.3)
+DELIVERY|turn boundaries 320|not idle 0
+LEDGER|request beans created 40|destroyed 40|each once
+VERDICT|A-U5 forty renders|isolated|delivery idle at every boundary
+RUN|control: propagating|Contexts.propagating(queue): the snapshot of the task that completes the future
+RENDER|bob|FAIL|<html><body><h1>profile of bob</h1><ul><li>menu 1 for alice</li></ul></body></html>|items [menu 1 for alice]|title listener saw [bob, <no request>]|errors [reported: com.anjunar.scalaee.cdi.context.ContextNotActiveException: No request context (@RequestScoped) is active on thread main]
+RENDER|alice|FAIL|<html><body><h1>profile of alice</h1><ul><li>menu 1 for alice</li></ul></body></html>|items [menu 1 for alice]|title listener saw [alice, <no request>]|errors [reported: com.anjunar.scalaee.cdi.context.ContextNotActiveException: No request context (@RequestScoped) is active on thread main]
+DELIVERY|turn boundaries 12|not idle 0
+LEDGER|request beans created 2|destroyed 2|each once
+VERDICT|control: propagating|not isolated: 2 of 2 renders wrong|delivery idle at every boundary
+RUN|control: plain|the plain queue EC, no snapshot
+RENDER|bob|FAIL|<html><body><h1>profile of bob</h1><ul></ul></body></html>|items []|title listener saw [bob, <no request>]|errors [reported: com.anjunar.scalaee.cdi.context.ContextNotActiveException: No request context (@RequestScoped) is active on thread main; reported: com.anjunar.scalaee.cdi.context.ContextNotActiveException: No request context (@RequestScoped) is active on thread main]
+RENDER|alice|FAIL|<html><body><h1>profile of alice</h1><ul></ul></body></html>|items []|title listener saw [alice, <no request>]|errors [reported: com.anjunar.scalaee.cdi.context.ContextNotActiveException: No request context (@RequestScoped) is active on thread main; reported: com.anjunar.scalaee.cdi.context.ContextNotActiveException: No request context (@RequestScoped) is active on thread main]
+DELIVERY|turn boundaries 12|not idle 0
+LEDGER|request beans created 2|destroyed 2|each once
+VERDICT|control: plain|not isolated: 2 of 2 renders wrong|delivery idle at every boundary
+RUN|control: no empty snapshot|render EC, first turn outside the empty snapshot (S0's A-S5)
+RENDER|bob|FAIL|<html><body><h1>profile of bob</h1><ul><li>menu 1 for alice</li><li>profile of bob for alice</li><li>orders of alice for alice</li></ul></body></html>|items [menu 1 for alice; profile of bob for alice; orders of alice for alice]|title listener saw [bob, alice]
+RENDER|alice|FAIL|<html><body><h1>profile of alice</h1><ul><li>menu 1 for alice</li><li>profile of alice for alice</li><li>orders of alice for alice</li></ul></body></html>|errors [a request context was already active]
+DELIVERY|turn boundaries 16|not idle 0
+LEDGER|request beans created 1|destroyed 1|[alice]
+VERDICT|control: no empty snapshot|not isolated: 2 of 2 renders wrong|delivery idle at every boundary
+RESULT|A-U4 and A-U5 hold; the controls fail as expected
+[success] elapsed time: 10 s, cache 64%, 9 disk cache hits, 5 onsite tasks

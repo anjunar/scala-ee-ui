@@ -1,0 +1,386 @@
+// Scala EE UI (docs/ARCHITECTURE.md). Phase UI1: the neutral core and its test kit (22.1).
+//
+// core/         scala-ee-ui-core: the kernel (components, runtime, hosts, slots, detached children, cells), the DSL's
+//               base, the statements, Context, TextValue and i18n, the dispatcher's and the error handler's interfaces,
+//               the root's environment (5.1). Depends on Scala EE Property and on nothing else (5.3)
+// testkit/      scala-ee-ui-testkit: the headless backend that records native operations, the manual dispatcher with
+//               virtual time, the probe (18.3) and the conformance scenarios of 18.2
+// conformance/  the Tier-0 program: the scenarios on the headless backend, the same program on the JVM, Node.js and
+//               Scala Native, its log compared with conformance/golden/tier0.log (18.1); and the benchmark of B-UI1
+// sample/       the sample application's shared module (22.4): the task board's model, view model, validated form and
+//               REST interface; it names no type of Scala EE UI (5.3). sample-check renders it on the headless backend
+//               and validates its form
+//
+// Scala EE Property: the JVM and Scala.js rows from ~/.ivy2/local (1.0.0-SNAPSHOT). Its Scala Native rows are not
+// published (Property's Q-P14, Q-P57; XR-UI1), so this build's Native rows compile Property's core sources from the
+// neighbouring repository, read only, and are not published either. They exist to run Tier 0 on Scala Native.
+//
+// Checks (from PowerShell: sbt --server "..."; Scala Native needs LLVM, $env:LLVM_BIN = 'C:/Program Files/LLVM/bin'):
+//   tier0Check   links and runs the conformance program on the JVM, on Node.js and as a Scala Native binary and compares
+//                each log with conformance/golden/tier0.log; fails on a difference or on a line with FAIL
+//   kernelBench  B-UI1: the benchmark on the three platforms (Scala.js fullLinkJS, Scala Native release-fast)
+//   scanCheck    5.3, 18.4: the core's and the test kit's class files reference no type outside scala, java.lang,
+//                java.util, java.math, Scala EE Property and Scala EE UI, and none of Remote (B-UI10); the core's JVM
+//                row depends on Property alone; the sample's shared module names no type of Scala EE UI
+//   sampleCheck  22.4: the sample's check program on the JVM and on Node.js
+
+import org.scalajs.linker.interface.ModuleKind
+
+import scala.sys.process.*
+
+lazy val scalaV      = "3.9.0"
+lazy val familyV     = "1.0.0-SNAPSHOT"
+lazy val reflectionV = "1.0.0"
+
+ThisBuild / organization  := "com.anjunar"
+ThisBuild / scalaVersion  := scalaV
+ThisBuild / scalacOptions ++= Seq("-deprecation", "-feature", "-unchecked")
+ThisBuild / versionScheme := Some("early-semver")
+ThisBuild / licenses      := List(License.MIT)
+ThisBuild / homepage      := Some(uri("https://github.com/anjunar/scala-ee-ui"))
+
+/** Property's core sources, for the Scala Native rows only (XR-UI1). Read only. */
+lazy val propertySources = file("../scala-ee-property/core/src/main/scala").getCanonicalFile
+
+lazy val withProperty = Seq(libraryDependencies += "com.anjunar" %% "scala-ee-property" % familyV)
+lazy val nativeRow = Seq(
+  publish / skip := true,
+  // The benchmark needs an optimised binary; Scala Native links in debug mode by default (S2, F7).
+  nativeConfig ~= (_.withMode(scala.scalanative.build.Mode.releaseFast))
+)
+
+lazy val core = projectMatrix
+  .in(file("core"))
+  .withId("core")
+  .settings(name := "scala-ee-ui-core")
+  .jvmPlatform(scalaVersions = Seq(scalaV), settings = withProperty)
+  .jsPlatform(scalaVersions = Seq(scalaV), settings = withProperty)
+  .nativePlatform(scalaVersions = Seq(scalaV), settings = nativeRow :+ (Compile / unmanagedSourceDirectories += propertySources))
+
+lazy val testkit = projectMatrix
+  .in(file("testkit"))
+  .withId("testkit")
+  .dependsOn(core)
+  .settings(name := "scala-ee-ui-testkit")
+  .jvmPlatform(scalaVersions = Seq(scalaV))
+  .jsPlatform(scalaVersions = Seq(scalaV))
+  .nativePlatform(scalaVersions = Seq(scalaV), settings = nativeRow)
+
+def platformSources(project: String, dir: String) =
+  Compile / unmanagedSourceDirectories += (ThisBuild / baseDirectory).value / project / "src" / "main" / dir
+
+lazy val conformance = projectMatrix
+  .in(file("conformance"))
+  .withId("conformance")
+  .dependsOn(testkit)
+  .settings(
+    name                := "scala-ee-ui-conformance",
+    publish / skip      := true,
+    Compile / mainClass := Some("com.anjunar.scalaee.ui.conformance.Main")
+  )
+  .jvmPlatform(scalaVersions = Seq(scalaV), settings = Seq(platformSources("conformance", "scala-jvm")))
+  .jsPlatform(
+    scalaVersions = Seq(scalaV),
+    settings = Seq(scalaJSUseMainModuleInitializer := true, platformSources("conformance", "scala-js"))
+  )
+  .nativePlatform(scalaVersions = Seq(scalaV), settings = nativeRow :+ platformSources("conformance", "scala-native"))
+
+lazy val sample = projectMatrix
+  .in(file("sample/shared"))
+  .withId("sample")
+  .enablePlugins(ScalaEeReflectionPlugin)
+  .settings(
+    name           := "scala-ee-ui-sample",
+    publish / skip := true,
+    // Reflection describes every class of the module (its default scope, All): Validation reads the form's constraints,
+    // JAX-RS's client the trait's shape.
+    libraryDependencies ++= Seq(
+      "com.anjunar" %% "scala-ee-property"   % familyV,
+      "com.anjunar" %% "scala-ee-validation" % familyV,
+      "com.anjunar" %% "scala-ee-jax-rs-api" % familyV
+    )
+  )
+  .jvmPlatform(scalaVersions = Seq(scalaV))
+  .jsPlatform(scalaVersions = Seq(scalaV))
+
+lazy val sampleProgram = projectMatrix
+  .in(file("sample/check"))
+  .withId("sample-check")
+  .dependsOn(sample, testkit)
+  .enablePlugins(ScalaEeReflectionPlugin)
+  .settings(
+    name                := "scala-ee-ui-sample-check",
+    publish / skip      := true,
+    reflectionScope     := ReflectionScope.Annotated,
+    Compile / mainClass := Some("com.anjunar.scalaee.ui.sample.check.Main"),
+    libraryDependencies ++= Seq(
+      "com.anjunar" %% "scala-ee-validation-property" % familyV,
+      // The client, its JSON layer and the mapper: the check makes the REST interface's proxy.
+      "com.anjunar" %% "scala-ee-jax-rs-json-mapper" % familyV
+    )
+  )
+  .jvmPlatform(scalaVersions = Seq(scalaV))
+  .jsPlatform(scalaVersions = Seq(scalaV), settings = Seq(scalaJSUseMainModuleInitializer := true))
+
+// Phase UI2: the browser (12.1). scalajs-ui 1.1.7's core without its kernel, on the core above; the string backend is
+// its own module (5.1). Both are Scala.js only.
+lazy val scalajsDomV = "2.8.1"
+
+lazy val browser = projectMatrix
+  .in(file("browser"))
+  .withId("browser")
+  .dependsOn(core)
+  .settings(name := "scala-ee-ui-browser")
+  .jsPlatform(scalaVersions = Seq(scalaV), settings = Seq(libraryDependencies += "org.scala-js" %% "scalajs-dom" % scalajsDomV))
+
+lazy val ssr = projectMatrix
+  .in(file("ssr"))
+  .withId("ssr")
+  .dependsOn(browser)
+  .settings(name := "scala-ee-ui-ssr")
+  .jsPlatform(scalaVersions = Seq(scalaV))
+
+// B-UI3 for the statements: S1's corpus on this kernel, its markup compared with 1.1.7's (markup/golden).
+lazy val markup = projectMatrix
+  .in(file("markup"))
+  .withId("markup")
+  .dependsOn(ssr)
+  .settings(
+    name                := "scala-ee-ui-markup",
+    publish / skip      := true,
+    Compile / mainClass := Some("com.anjunar.scalaee.ui.markup.Main")
+  )
+  .jsPlatform(scalaVersions = Seq(scalaV), settings = Seq(scalaJSUseMainModuleInitializer := true))
+
+// The sample's web view (22.4): the task board in the browser's DSL, rendered by the server and hydrated (the slice).
+lazy val sampleWeb = projectMatrix
+  .in(file("sample/web"))
+  .withId("sample-web")
+  .dependsOn(sample, browser)
+  .enablePlugins(ScalaEeReflectionPlugin)
+  .settings(
+    name            := "scala-ee-ui-sample-web",
+    publish / skip  := true,
+    reflectionScope := ReflectionScope.Annotated,
+    libraryDependencies += "com.anjunar" %% "scala-ee-validation-property" % familyV
+  )
+  .jsPlatform(scalaVersions = Seq(scalaV))
+
+// The Playwright suite's test application (npm/browser-tests): 1.1.7's core fixture on this kernel and the sample's
+// slice, linked as an ES module into target/browser-tests. npm/browser-tests/server.mjs serves it and renders the
+// sample's page with it on Node.js.
+lazy val browserTests = projectMatrix
+  .in(file("browser-tests"))
+  .withId("browser-tests")
+  .dependsOn(ssr, sampleWeb)
+  // The application module: Reflection gathers the descriptors of its dependencies here (the sample's form).
+  .enablePlugins(ScalaEeReflectionPlugin)
+  .settings(name := "scala-ee-ui-browser-tests", publish / skip := true, reflectionScope := ReflectionScope.Annotated)
+  .jsPlatform(
+    scalaVersions = Seq(scalaV),
+    settings = Seq(
+      scalaJSLinkerConfig ~= (_.withModuleKind(ModuleKind.ESModule)),
+      Compile / fastLinkJS / scalaJSLinkerOutputDirectory := (ThisBuild / baseDirectory).value / "target" / "browser-tests",
+      Compile / fullLinkJS / scalaJSLinkerOutputDirectory := (ThisBuild / baseDirectory).value / "target" / "browser-tests"
+    )
+  )
+
+lazy val coreJVM          = core.jvm(scalaV)
+lazy val testkitJVM        = testkit.jvm(scalaV)
+lazy val conformanceJVM    = conformance.jvm(scalaV)
+lazy val conformanceJS     = conformance.js(scalaV)
+lazy val conformanceNative = conformance.native(scalaV)
+lazy val sampleJVM         = sample.jvm(scalaV)
+lazy val sampleCheckJVM    = sampleProgram.jvm(scalaV)
+lazy val sampleCheckJS     = sampleProgram.js(scalaV)
+lazy val markupJS          = markup.js(scalaV)
+
+lazy val tier0Check  = taskKey[Unit]("Tier 0 on the JVM, Node.js and Scala Native, compared with conformance/golden/tier0.log")
+lazy val kernelBench = taskKey[Unit]("B-UI1: the kernel's benchmark on the JVM, Node.js and Scala Native")
+lazy val scanCheck   = taskKey[Unit]("5.3, 18.4: the class-file scan of the core and the test kit, and the core's dependencies")
+lazy val sampleCheck  = taskKey[Unit]("22.4: the sample's check program on the JVM and Node.js")
+lazy val markupCheck  = taskKey[Unit]("B-UI3 for the statements and a whole document: S1's corpus on this kernel, compared with 1.1.7's markup")
+lazy val markupBench  = taskKey[Unit]("A-UI4 on Node.js: S1's server-render benchmark on this kernel")
+
+/** The entries of a corpus run, `scenario|step` with its markup, in order; a textarea's markup spans lines. */
+def markupEntries(text: String): Seq[(String, String)] = {
+  val from = text.indexOf("CMP|")
+  if (from < 0) Nil
+  else
+    text.substring(from).split("\nCMP\\|").toSeq.map(_.stripPrefix("CMP|").stripSuffix("\n")).filter(_.nonEmpty).map {
+      entry =>
+        val parts = entry.split("\\|", 3)
+        if (parts.length < 3) (entry, "") else (s"${parts(0)}|${parts(1)}", parts(2))
+    }
+}
+
+/** Where 2.0's markup differs from 1.1.7's on purpose, with the reason; every other state must be identical. */
+lazy val markupDeviations: Map[String, String] = Map(
+  "stranger|add c" ->
+    "F8: 1.1.7 put the new row's nodes after a component mounted behind the Foreach's back and the row before it; the positions come from the children list, as in S1",
+  "stranger|add c, children" ->
+    "the same order; the core's row class is Foreach's Row, 1.x's was ForeachItem (its anchors keep that name, D2)"
+)
+
+/** Runs `main` with `args` on each platform and returns its output per platform; a non-zero exit fails. */
+def runOn(
+    platforms: Seq[(String, Seq[String])],
+    log: Logger
+): Seq[(String, String)] =
+  platforms.map { case (name, cmd) =>
+    val out  = new StringBuilder
+    val code = Process(cmd).!(ProcessLogger(l => out.append(l).append('\n'), l => log.warn(s"[$name] $l")))
+    if (code != 0) sys.error(s"$name exited with $code")
+    name -> out.toString
+  }
+
+def jvmCommand(cp: Seq[java.io.File], main: String, args: Seq[String]): Seq[String] =
+  Seq(sys.props("java.home") + "/bin/java", "-Xss4m", "-cp", cp.mkString(java.io.File.pathSeparator), main) ++ args
+
+lazy val root = project
+  .in(file("."))
+  .aggregate(
+    (core.projectRefs ++ testkit.projectRefs ++ conformance.projectRefs ++ sample.projectRefs ++ sampleProgram.projectRefs ++
+      browser.projectRefs ++ ssr.projectRefs ++ markup.projectRefs ++ sampleWeb.projectRefs ++ browserTests.projectRefs)*
+  )
+  .settings(
+    name           := "scala-ee-ui",
+    publish / skip := true,
+    tier0Check := Def.uncached {
+      val conv   = fileConverter.value
+      val cp     = (conformanceJVM / Runtime / fullClasspath).value.map(e => conv.toPath(e.data).toFile)
+      val _      = (conformanceJS / Compile / fastLinkJS).value
+      val jsDir  = (conformanceJS / Compile / fastLinkJS / scalaJSLinkerOutputDirectory).value
+      val native = conv.toPath((conformanceNative / Compile / nativeLink).value).toFile
+      val log    = streams.value.log
+      val base   = (ThisBuild / baseDirectory).value
+      val golden = base / "conformance" / "golden" / "tier0.log"
+      val outDir = base / "target" / "tier0"
+      IO.createDirectory(outDir)
+      val main = "com.anjunar.scalaee.ui.conformance.Main"
+      val results = runOn(
+        Seq(
+          "jvm"    -> jvmCommand(cp, main, Nil),
+          "node"   -> Seq("node", (jsDir / "main.js").getAbsolutePath),
+          "native" -> Seq(native.getAbsolutePath)
+        ),
+        log
+      )
+      results.foreach { case (name, text) => IO.write(outDir / s"tier0-$name.log", text) }
+      if (!golden.exists()) {
+        IO.write(golden, results.head._2)
+        log.warn(s"golden file written from the JVM run: $golden; read it before trusting it")
+      }
+      val expected = IO.read(golden)
+      val differing = results.filter { case (name, text) =>
+        val same = text == expected
+        log.info(s"$name: ${if (same) "identical to golden" else "DIFFERS from golden"} (${text.linesIterator.size} lines)")
+        !same
+      }
+      val failed = results.flatMap { case (name, text) => text.linesIterator.filter(_.contains("FAIL")).map(l => s"$name: $l") }
+      failed.foreach(l => log.error(l))
+      if (differing.nonEmpty || failed.nonEmpty) sys.error("tier0Check failed")
+    },
+    kernelBench := Def.uncached {
+      val conv   = fileConverter.value
+      val cp     = (conformanceJVM / Runtime / fullClasspath).value.map(e => conv.toPath(e.data).toFile)
+      val _      = (conformanceJS / Compile / fullLinkJS).value
+      val jsDir  = (conformanceJS / Compile / fullLinkJS / scalaJSLinkerOutputDirectory).value
+      val native = conv.toPath((conformanceNative / Compile / nativeLink).value).toFile
+      val log    = streams.value.log
+      val outDir = (ThisBuild / baseDirectory).value / "target" / "bench"
+      IO.createDirectory(outDir)
+      val main = "com.anjunar.scalaee.ui.conformance.Main"
+      runOn(
+        Seq(
+          "jvm"    -> jvmCommand(cp, main, Seq("bench")),
+          "node"   -> Seq("node", (jsDir / "main.js").getAbsolutePath, "bench"),
+          "native" -> Seq(native.getAbsolutePath, "bench")
+        ),
+        log
+      ).foreach { case (name, text) =>
+        IO.write(outDir / s"bench-$name.log", text)
+        log.info(s"== $name\n$text")
+      }
+    },
+    scanCheck := Def.uncached {
+      val conv = fileConverter.value
+      val log  = streams.value.log
+      val coreClasses    = (coreJVM / Compile / classDirectory).value
+      val testkitClasses = (testkitJVM / Compile / classDirectory).value
+      val _              = (testkitJVM / Compile / compile).value
+      val sampleClasses  = (sampleJVM / Compile / classDirectory).value
+      val _              = (sampleJVM / Compile / compile).value
+      val coreDeps = (coreJVM / Compile / externalDependencyClasspath).value
+        .map(e => conv.toPath(e.data).getFileName.toString)
+      val problems = Scans.neutral("scala-ee-ui-core", coreClasses, log) ++
+        Scans.neutral("scala-ee-ui-testkit", testkitClasses, log) ++
+        Scans.dependencies("scala-ee-ui-core", coreDeps, Seq("scala3-library_3", "scala-library", "scala-ee-property_3"), log) ++
+        Scans.viewModel("scala-ee-ui-sample", sampleClasses, "com/anjunar/scalaee/ui/sample/", log)
+      problems.foreach(p => log.error(p))
+      if (problems.nonEmpty) sys.error("scanCheck failed")
+    },
+    sampleCheck := Def.uncached {
+      val conv  = fileConverter.value
+      val cp    = (sampleCheckJVM / Runtime / fullClasspath).value.map(e => conv.toPath(e.data).toFile)
+      val _     = (sampleCheckJS / Compile / fastLinkJS).value
+      val jsDir = (sampleCheckJS / Compile / fastLinkJS / scalaJSLinkerOutputDirectory).value
+      val log   = streams.value.log
+      val outDir = (ThisBuild / baseDirectory).value / "target" / "sample"
+      IO.createDirectory(outDir)
+      val results = runOn(
+        Seq(
+          "jvm"  -> jvmCommand(cp, "com.anjunar.scalaee.ui.sample.check.Main", Nil),
+          "node" -> Seq("node", (jsDir / "main.js").getAbsolutePath)
+        ),
+        log
+      )
+      results.foreach { case (name, text) =>
+        IO.write(outDir / s"sample-$name.log", text)
+        log.info(s"== $name\n$text")
+      }
+      val failed = results.flatMap { case (name, text) => text.linesIterator.filter(_.contains("FAIL")).map(l => s"$name: $l") }
+      failed.foreach(l => log.error(l))
+      if (results.map(_._2).distinct.size != 1) log.error("the JVM's and Node.js's logs differ")
+      if (failed.nonEmpty || results.map(_._2).distinct.size != 1) sys.error("sampleCheck failed")
+    },
+    markupCheck := Def.uncached {
+      val _      = (markupJS / Compile / fastLinkJS).value
+      val jsDir  = (markupJS / Compile / fastLinkJS / scalaJSLinkerOutputDirectory).value
+      val log    = streams.value.log
+      val base   = (ThisBuild / baseDirectory).value
+      val outDir = base / "target" / "markup"
+      IO.createDirectory(outDir)
+      val (_, text) = runOn(Seq("node" -> Seq("node", (jsDir / "main.js").getAbsolutePath)), log).head
+      IO.write(outDir / "markup-2.0.txt", text)
+      val expected = markupEntries(IO.read(base / "markup" / "golden" / "markup-1.1.7.txt"))
+      val actual   = markupEntries(text).toMap
+      var problems = 0
+      var same     = 0
+      expected.foreach { case (key, markup) =>
+        actual.get(key) match {
+          case Some(found) if found == markup => same += 1
+          case Some(found) if markupDeviations.contains(key) =>
+            log.info(s"$key: differs as intended (${markupDeviations(key)})\n  1.1.7: $markup\n  2.0:   $found")
+          case Some(found) =>
+            problems += 1
+            log.error(s"$key: DIFFERS\n  1.1.7: $markup\n  2.0:   $found")
+          case None =>
+            problems += 1
+            log.error(s"$key: MISSING")
+        }
+      }
+      val extra = markupEntries(text).map(_._1).filterNot(expected.map(_._1).toSet)
+      extra.foreach { key => problems += 1; log.error(s"$key: not in 1.1.7's run: ${actual(key)}") }
+      log.info(s"B-UI3 (statements, document): $same of ${expected.size} states identical to 1.1.7, ${markupDeviations.size} intended")
+      if (problems > 0) sys.error("markupCheck failed")
+    },
+    markupBench := Def.uncached {
+      val _     = (markupJS / Compile / fullLinkJS).value
+      val jsDir = (markupJS / Compile / fullLinkJS / scalaJSLinkerOutputDirectory).value
+      val log   = streams.value.log
+      runOn(Seq("node" -> Seq("node", (jsDir / "main.js").getAbsolutePath, "bench")), log).foreach { case (_, text) =>
+        text.linesIterator.filter(_.startsWith("BENCH|")).foreach(l => log.info(l))
+      }
+    }
+  )
