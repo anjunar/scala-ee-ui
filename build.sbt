@@ -413,11 +413,9 @@ lazy val browserTests = projectMatrix
     name            := "scala-ee-ui-browser-tests",
     publish / skip  := true,
     reflectionScope := ReflectionScope.Annotated,
-    cdiApplication  := true,
-    // The CDI plug-in adds the container's runtime in Runtime, as a JVM application runs it; Scala.js links Compile's
-    // class path, so without this the program finds no CDIProvider. Moved to Compile until CDI's plug-in does so for a
-    // Scala.js or Scala Native application (XR-UI9, docs/ui5/report.md F2).
-    libraryDependencies ~= (_.map(m => if (m.name == "scala-ee-cdi-runtime") m.withConfigurations(None) else m))
+    // The CDI plug-in puts the container's runtime in Compile on Scala.js, which links Compile's class path (XR-UI9,
+    // met by CDI on 2026-12-07; docs/ui5/report.md F2).
+    cdiApplication  := true
   )
   .jsPlatform(
     scalaVersions = Seq(scalaV),

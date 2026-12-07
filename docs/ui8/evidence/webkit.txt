@@ -8,3 +8,9 @@ npm/browser-tests, all projects (chromium, firefox through EMBER_FIREFOX_CHANNEL
 
 site, all projects (server, chromium, firefox, webkit):
   344 passed (1.3m)       before: 273 in server, Chromium and Firefox; WebKit adds 71
+
+XR-UI9, met by CDI the same day (dbe2a6e, published locally): browser-tests without its workaround; the runtime is on
+Compile / fullClasspath of browser-testsJS (scala-ee-cdi-runtime_sjs1_3). tier0Check (1072 lines on the JVM, Node.js and
+native), tier1Check (99 checks), scanCheck, sampleCheck (21 and 21), markupCheck (47 of 49, 2 intended), rulesCheck and
+siteCheck green; npm/browser-tests 123 of 123 and site 344 of 344 in three browsers (the site after sbt shutdown and a
+fresh link: the server's incremental linker had written a source map vite could not read).
