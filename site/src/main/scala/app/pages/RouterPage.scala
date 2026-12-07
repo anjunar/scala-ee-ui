@@ -1,17 +1,16 @@
 package app.pages
 
 import app.components.Showcase
-import ui.core.component.AbstractComponent
-import ui.core.dsl.ClassDsl.classes
-import ui.core.layout.TextComponent.text
-import ui.core.layout.VBox.vbox
-import ui.core.render.Cursor
-import ui.core.i18n.i18n
-import ui.router.Router
-import ui.router.RouterLink.routerLink
+import com.anjunar.scalaee.ui.component.AbstractComponent
+import com.anjunar.scalaee.ui.html.ClassDsl.classes
+import com.anjunar.scalaee.ui.html.TextComponent.text
+import com.anjunar.scalaee.ui.html.VBox.vbox
+import com.anjunar.scalaee.ui.i18n.i18n
+import com.anjunar.scalaee.ui.router.Router
+import com.anjunar.scalaee.ui.router.RouterLink.routerLink
 
 object RouterPage {
-  def render()(using AbstractComponent, Cursor): Unit = {
+  def render()(using AbstractComponent): Unit = {
     Showcase.showcasePage(
       i18n"Router & route model",
       i18n"Base path, locale prefix and explicit route context now live in one coherent flow."

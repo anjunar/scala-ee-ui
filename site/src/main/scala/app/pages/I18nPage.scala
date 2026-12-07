@@ -1,12 +1,11 @@
 package app.pages
 
 import app.components.Showcase
-import ui.core.component.AbstractComponent
-import ui.core.render.Cursor
-import ui.core.i18n.{I18nRuntime, i18n}
+import com.anjunar.scalaee.ui.component.AbstractComponent
+import com.anjunar.scalaee.ui.i18n.{I18nRuntime, i18n}
 
 object I18nPage {
-  def render()(using AbstractComponent, Cursor): Unit = {
+  def render()(using AbstractComponent): Unit = {
     val locale =
       I18nRuntime.require.locale
 

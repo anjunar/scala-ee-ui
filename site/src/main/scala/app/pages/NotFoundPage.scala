@@ -1,14 +1,13 @@
 package app.pages
 
 import app.components.Showcase
-import ui.core.component.AbstractComponent
-import ui.core.dsl.ClassDsl.classes
-import ui.core.dsl.EventDsl.onClick
-import ui.core.i18n.i18n
-import ui.core.layout.Button.button
-import ui.core.render.Cursor
-import ui.router.Router
-import ui.router.Route
+import com.anjunar.scalaee.ui.component.AbstractComponent
+import com.anjunar.scalaee.ui.html.ClassDsl.classes
+import com.anjunar.scalaee.ui.html.EventDsl.onClick
+import com.anjunar.scalaee.ui.i18n.i18n
+import com.anjunar.scalaee.ui.html.Button.button
+import com.anjunar.scalaee.ui.router.Router
+import com.anjunar.scalaee.ui.router.Route
 
 /** The page behind `/404`.
   *
@@ -33,7 +32,7 @@ object NotFoundPage {
       }
     }
 
-  private[pages] def homeButton()(using AbstractComponent, Cursor): Unit =
+  private[pages] def homeButton()(using AbstractComponent): Unit =
     button(i18n"Return to overview") {
       classes = Seq("calm-action", "calm-action--primary")
       onClick { _ => Router.navigate("/") }

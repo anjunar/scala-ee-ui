@@ -1,19 +1,18 @@
 package app.pages
 
 import app.components.Showcase.*
-import ui.core.component.AbstractComponent
-import ui.core.component.AbstractComponent.addDisposable
-import ui.core.dsl.ClassDsl.{classIf, classes}
-import ui.core.dsl.StyleDsl.*
-import ui.core.layout.Div.div
-import ui.core.layout.HBox.hbox
-import ui.core.layout.TextComponent.text
-import ui.core.layout.VBox.vbox
-import ui.core.render.Cursor
-import ui.core.state.Property
-import ui.forms.ComboBox
-import ui.forms.ComboBox.*
-import ui.core.i18n.i18n
+import com.anjunar.scalaee.ui.component.AbstractComponent
+import com.anjunar.scalaee.ui.component.AbstractComponent.addDisposable
+import com.anjunar.scalaee.ui.html.ClassDsl.{classIf, classes}
+import com.anjunar.scalaee.ui.html.StyleDsl.*
+import com.anjunar.scalaee.ui.html.Div.div
+import com.anjunar.scalaee.ui.html.HBox.hbox
+import com.anjunar.scalaee.ui.html.TextComponent.text
+import com.anjunar.scalaee.ui.html.VBox.vbox
+import com.anjunar.scalaee.property.Property
+import com.anjunar.scalaee.ui.forms.ComboBox
+import com.anjunar.scalaee.ui.forms.ComboBox.*
+import com.anjunar.scalaee.ui.i18n.i18n
 
 object ComboBoxPage {
   final case class Member(id: Int, name: String, role: String, avatarColor: String)
@@ -25,7 +24,7 @@ object ComboBoxPage {
     Member(4, "Diana Java", "Backend Lead", "#f59e0b")
   )
 
-  def render()(using AbstractComponent, Cursor): Unit = {
+  def render()(using AbstractComponent): Unit = {
     val status = Property("No team member selected.")
 
     showcasePage(i18n"ComboBox", i18n"Typed selection with stable identity and reactive state.") {
@@ -72,7 +71,7 @@ object ComboBoxPage {
               converter = _.name
               identityBy = _.id
 
-              addDisposable(selection.observe { selected =>
+              own(selection.observe { selected =>
                 status.set(
                   selected.headOption
                     .map(member => s"Selected: ${member.name} — ${member.role}")
@@ -175,7 +174,7 @@ object ComboBoxPage {
     }
   }
 
-  private def avatar(member: Member, size: Int)(using AbstractComponent, Cursor): Unit =
+  private def avatar(member: Member, size: Int)(using AbstractComponent): Unit =
     div {
       style {
         width = s"${size}px"
@@ -193,7 +192,7 @@ object ComboBoxPage {
       text(member.name.take(1)) {}
     }
 
-  private def memberCopy(member: Member)(using AbstractComponent, Cursor): Unit =
+  private def memberCopy(member: Member)(using AbstractComponent): Unit =
     vbox {
       classes = Seq("form-page__combo-copy")
       div { classes = Seq("form-page__combo-label"); text(member.name) {} }

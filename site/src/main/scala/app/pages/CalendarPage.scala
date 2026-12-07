@@ -1,22 +1,21 @@
 package app.pages
 
 import app.components.Showcase.*
-import ui.control.calendar.{Calendar, CalendarFormat}
-import ui.control.calendar.Calendar.*
-import ui.core.component.AbstractComponent
-import ui.core.dsl.ClassDsl.classes
-import ui.core.dsl.StyleDsl.*
-import ui.core.i18n.{I18nRuntime, i18n}
-import ui.core.layout.Div.div
-import ui.core.layout.TextComponent.text
-import ui.core.layout.VBox.vbox
-import ui.core.render.Cursor
-import ui.core.state.Property
+import com.anjunar.scalaee.ui.control.calendar.{Calendar, CalendarFormat}
+import com.anjunar.scalaee.ui.control.calendar.Calendar.*
+import com.anjunar.scalaee.ui.component.AbstractComponent
+import com.anjunar.scalaee.ui.html.ClassDsl.classes
+import com.anjunar.scalaee.ui.html.StyleDsl.*
+import com.anjunar.scalaee.ui.i18n.{I18nRuntime, i18n}
+import com.anjunar.scalaee.ui.html.Div.div
+import com.anjunar.scalaee.ui.html.TextComponent.text
+import com.anjunar.scalaee.ui.html.VBox.vbox
+import com.anjunar.scalaee.property.Property
 
 import java.time.{DayOfWeek, LocalDate}
 
 object CalendarPage {
-  def render()(using AbstractComponent, Cursor): Unit =
+  def render()(using AbstractComponent): Unit =
     showcasePage(i18n"Calendar", i18n"A month to look at and a day to choose.") {
       vbox {
         style { gap = "34px" }
@@ -79,14 +78,14 @@ calendar(chosen) {
   /** Follows the page's language with names and button labels. */
   private def localized(calendar: Calendar)(using AbstractComponent): Unit = {
     val runtime = I18nRuntime.require
-    calendar.addDisposable(runtime.locale.observe { value =>
+    calendar.own(runtime.locale.observe { value =>
       calendar.localeProperty.set(value.code)
       calendar.formatProperty.set(CalendarFormat.intl(value.code))
     })
-    calendar.addDisposable(
+    calendar.own(
       runtime.text(i18n"Previous month").observe(calendar.previousMonthLabelProperty.set)
     )
-    calendar.addDisposable(
+    calendar.own(
       runtime.text(i18n"Next month").observe(calendar.nextMonthLabelProperty.set)
     )
   }

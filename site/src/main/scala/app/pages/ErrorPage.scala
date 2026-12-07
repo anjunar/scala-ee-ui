@@ -1,9 +1,9 @@
 package app.pages
 
 import app.components.Showcase
-import ui.core.component.AbstractComponent
-import ui.core.i18n.i18n
-import ui.router.Route
+import com.anjunar.scalaee.ui.component.AbstractComponent
+import com.anjunar.scalaee.ui.i18n.i18n
+import com.anjunar.scalaee.ui.router.Route
 
 /** The page behind `/500`.
   *

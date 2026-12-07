@@ -1,12 +1,11 @@
 package app.pages
 
 import app.components.Showcase
-import ui.core.component.AbstractComponent
-import ui.core.render.Cursor
-import ui.core.i18n.i18n
+import com.anjunar.scalaee.ui.component.AbstractComponent
+import com.anjunar.scalaee.ui.i18n.i18n
 
 object RenderingPage {
-  def render()(using AbstractComponent, Cursor): Unit = {
+  def render()(using AbstractComponent): Unit = {
     Showcase.showcasePage(
       i18n"Rendering, SSR & hydration",
       i18n"The app shell is server-rendered, hydrated on the client and still keeps route loading honest."

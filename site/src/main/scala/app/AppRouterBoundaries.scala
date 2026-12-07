@@ -1,6 +1,6 @@
 package app
 
-import ui.router.RouteFailure
+import com.anjunar.scalaee.ui.router.RouteFailure
 
 /** How the demo answers a request that cannot be served.
   *

@@ -1,10 +1,10 @@
 package app
 
 import app.pages.*
-import ui.router.Route
-import ui.router.RouteContext
+import com.anjunar.scalaee.ui.router.Route
+import com.anjunar.scalaee.ui.router.RouteContext
 
-import ui.core.component.AbstractComponent
+import com.anjunar.scalaee.ui.component.AbstractComponent
 
 import scala.concurrent.ExecutionContext.Implicits.global
 import scala.concurrent.{Future, Promise}

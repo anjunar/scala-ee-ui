@@ -1,6 +1,6 @@
 package app.i18n
 
-import ui.core.i18n.{CatalogEntry, I18n, I18nLocale, MessageCatalog, RuntimeMessage}
+import com.anjunar.scalaee.ui.i18n.{CatalogEntry, I18n, I18nLocale, MessageCatalog, RuntimeMessage}
 
 private[app] object TranslationSupport {
   private val German = I18nLocale("de")

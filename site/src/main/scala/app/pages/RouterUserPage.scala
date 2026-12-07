@@ -1,17 +1,16 @@
 package app.pages
 
 import app.components.Showcase
-import ui.core.component.AbstractComponent
-import ui.core.dsl.ClassDsl.classes
-import ui.core.dsl.EventDsl.onClick
-import ui.core.layout.Button.button
-import ui.core.layout.VBox.vbox
-import ui.core.render.Cursor
-import ui.core.i18n.i18n
-import ui.router.{RouteContext, Router}
+import com.anjunar.scalaee.ui.component.AbstractComponent
+import com.anjunar.scalaee.ui.html.ClassDsl.classes
+import com.anjunar.scalaee.ui.html.EventDsl.onClick
+import com.anjunar.scalaee.ui.html.Button.button
+import com.anjunar.scalaee.ui.html.VBox.vbox
+import com.anjunar.scalaee.ui.i18n.i18n
+import com.anjunar.scalaee.ui.router.{RouteContext, Router}
 
 object RouterUserPage {
-  def render(context: RouteContext)(using AbstractComponent, Cursor): Unit = {
+  def render(context: RouteContext)(using AbstractComponent): Unit = {
     vbox {
       classes = Seq("router-nested-demo__child")
 

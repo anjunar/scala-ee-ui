@@ -3,18 +3,17 @@ package app.pages
 import scala.concurrent.Future
 
 import app.components.Showcase.*
-import ui.control.datagrid.DataGrid.*
-import ui.core.component.AbstractComponent
-import ui.core.remote.{RemoteListProperty, RemoteLoader, RemotePage}
-import ui.core.dsl.ClassDsl.{classIf, classes}
-import ui.core.dsl.EventDsl.onClick
-import ui.core.dsl.StyleDsl.*
-import ui.core.layout.Div.div
-import ui.core.layout.TextComponent.text
-import ui.core.layout.VBox.vbox
-import ui.core.render.Cursor
-import ui.core.state.{ListProperty, Property}
-import ui.core.i18n.i18n
+import com.anjunar.scalaee.ui.control.datagrid.DataGrid.*
+import com.anjunar.scalaee.ui.component.AbstractComponent
+import com.anjunar.scalaee.ui.control.data.{RemoteListProperty, RemoteLoader, RemotePage}
+import com.anjunar.scalaee.ui.html.ClassDsl.{classIf, classes}
+import com.anjunar.scalaee.ui.html.EventDsl.onClick
+import com.anjunar.scalaee.ui.html.StyleDsl.*
+import com.anjunar.scalaee.ui.html.Div.div
+import com.anjunar.scalaee.ui.html.TextComponent.text
+import com.anjunar.scalaee.ui.html.VBox.vbox
+import com.anjunar.scalaee.property.{ListProperty, Property}
+import com.anjunar.scalaee.ui.i18n.i18n
 
 import scala.scalajs.js
 
@@ -108,7 +107,7 @@ object DataGridPage {
     remote
   }
 
-  def render(tiles: RemoteListProperty[Tile, TileQuery])(using AbstractComponent, Cursor): Unit = {
+  def render(tiles: RemoteListProperty[Tile, TileQuery])(using AbstractComponent): Unit = {
     val selectedIndex = Property(-1)
     val status        = selectedIndex.map {
       case index if index >= 0 => s"Selected card ${index + 1} of 180"

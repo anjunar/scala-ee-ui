@@ -2,39 +2,39 @@ package app
 
 import app.AppTheme.Mode
 import app.pages.*
-import ui.core.component.AbstractComponent
-import ui.core.document.DocumentHead
-import ui.core.dsl.ClassDsl.{classIf, classes}
-import ui.core.dsl.DslLayer.render
-import ui.core.dsl.DslLayer.child
-import ui.core.dsl.EventDsl.onClick
-import ui.core.dsl.StyleDsl.*
-import ui.core.layout.Anchor.*
-import ui.core.layout.Button.button
-import ui.core.layout.Div.div
-import ui.core.layout.Drawer
-import ui.core.layout.Drawer.*
-import ui.core.layout.HBox.hbox
-import ui.core.layout.Image.*
-import ui.core.layout.TextComponent.text
-import ui.core.layout.VBox.vbox
-import ui.core.render.Cursor
-import ui.core.request.RequestContext
-import ui.core.i18n.{I18nRuntime, RuntimeMessage, i18n}
-import ui.viewport.Viewport.viewport
-import ui.router.Router
-import ui.router.Router.router
-import ui.router.RouterLink.*
-import ui.router.RouterConfig
+import com.anjunar.scalaee.ui.component.AbstractComponent
+import com.anjunar.scalaee.ui.html.DocumentHead
+import com.anjunar.scalaee.ui.html.ClassDsl.{classIf, classes}
+import com.anjunar.scalaee.ui.dsl.DslLayer.render
+import com.anjunar.scalaee.ui.dsl.DslLayer.child
+import com.anjunar.scalaee.ui.html.EventDsl.onClick
+import com.anjunar.scalaee.ui.html.StyleDsl.*
+import com.anjunar.scalaee.ui.html.Anchor.*
+import com.anjunar.scalaee.ui.html.Button.button
+import com.anjunar.scalaee.ui.html.Div.div
+import com.anjunar.scalaee.ui.html.Drawer
+import com.anjunar.scalaee.ui.html.Drawer.*
+import com.anjunar.scalaee.ui.html.HBox.hbox
+import com.anjunar.scalaee.ui.html.Image.*
+import com.anjunar.scalaee.ui.html.TextComponent.text
+import com.anjunar.scalaee.ui.html.VBox.vbox
+import com.anjunar.scalaee.ui.browser.RequestContext
+import com.anjunar.scalaee.ui.i18n.{I18nRuntime, RuntimeMessage, i18n}
+import com.anjunar.scalaee.ui.viewport.Viewport.viewport
+import com.anjunar.scalaee.ui.router.Router
+import com.anjunar.scalaee.ui.router.Router.router
+import com.anjunar.scalaee.ui.router.RouterLink.*
+import com.anjunar.scalaee.ui.router.RouterConfig
 import org.scalajs.dom
 
 import scala.concurrent.ExecutionContext.Implicits.global
-import ui.router.RouteContext
+import com.anjunar.scalaee.ui.router.RouteContext
+import com.anjunar.scalaee.ui.html.ElementComponent
 
 class App(
     request: RequestContext,
     initialUrl: String | Null = null
-) extends AbstractComponent {
+) extends ElementComponent {
 
   val tagName = "app"
 
@@ -132,14 +132,14 @@ class App(
   private[app] def ssrStatus: Int =
     appRouter.responseStatus.get
 
-  override def compose(cursor: Cursor): Unit = {
+  override def compose(): Unit = {
     RequestContext.provide(request)(using this)
     I18nRuntime.provide(i18nRuntime)(using this)
     AppTheme.provide(appTheme)(using this)
     Router.provide(appRouter)(using this)
 
     appTheme.install(this)
-    render(this, cursor) {
+    render(this) {
       div {
         classes = Seq("app-shell")
         app.AppElement.element("header") {

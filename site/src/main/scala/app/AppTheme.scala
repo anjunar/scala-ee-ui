@@ -1,8 +1,8 @@
 package app
 
-import ui.core.component.AbstractComponent
-import ui.core.di.Context
-import ui.core.state.{Disposable, Property, ReadOnlyProperty}
+import com.anjunar.scalaee.ui.component.AbstractComponent
+import com.anjunar.scalaee.ui.context.Context
+import com.anjunar.scalaee.property.{Subscription, Property, ReadOnlyProperty}
 import scala.scalajs.js
 import scala.scalajs.js.annotation.JSImport
 
@@ -26,7 +26,7 @@ final class AppTheme private (initialUrl: String) {
       design.set(state.design)
       storageAvailable.set(state.storageAvailable)
     }
-    owner.addDisposable(Disposable(cancel()))
+    owner.own(Subscription(cancel()))
   }
   def set(value: AppTheme.Mode): Unit = controller.setColorScheme(value.value)
   def setDesign(value: String): Unit  = controller.setDesign(value)

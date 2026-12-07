@@ -1,20 +1,21 @@
 package app
 
 import app.AppElement.element
-import ui.core.component.AbstractComponent
-import ui.core.dsl.ClassDsl.classes
-import ui.core.dsl.DslLayer.{child, render}
-import ui.core.dsl.EventDsl.on
-import ui.core.i18n.i18n
-import ui.core.layout.TextComponent.text
-import ui.core.render.Cursor
-import ui.core.state.ReadOnlyProperty
-import ui.core.text.TextValue.asReadOnlyProperty
+import com.anjunar.scalaee.ui.component.AbstractComponent
+import com.anjunar.scalaee.ui.html.ClassDsl.classes
+import com.anjunar.scalaee.ui.dsl.DslLayer.{child, render}
+import com.anjunar.scalaee.ui.html.EventDsl.on
+import com.anjunar.scalaee.ui.i18n.i18n
+import com.anjunar.scalaee.ui.html.TextComponent.text
+import com.anjunar.scalaee.property.ReadOnlyProperty
+import com.anjunar.scalaee.ui.text.TextValue.asReadOnlyProperty
 import org.scalajs.dom
+import com.anjunar.scalaee.ui.browser.Rendering
+import com.anjunar.scalaee.ui.html.ElementComponent
 
-final class PreferenceControls(theme: AppTheme) extends AbstractComponent {
+final class PreferenceControls(theme: AppTheme) extends ElementComponent {
   val tagName                                = "div"
-  override def compose(cursor: Cursor): Unit = render(this, cursor) {
+  override def compose(): Unit = render(this) {
     addClass("preferences")
     element("label") {
       summon[AppElement].setAttribute("for", "design-choice")
@@ -64,9 +65,9 @@ final class PreferenceControls(theme: AppTheme) extends AbstractComponent {
       initial: String,
       value: ReadOnlyProperty[String],
       change: String => Unit
-  ) extends AbstractComponent {
+  ) extends ElementComponent {
     val tagName                                = "select"
-    override def compose(cursor: Cursor): Unit = render(this, cursor) {
+    override def compose(): Unit = render(this) {
       setAttribute("id", id)
       setAttribute("disabled", "")
       options.foreach { case (key, label) =>
@@ -80,9 +81,9 @@ final class PreferenceControls(theme: AppTheme) extends AbstractComponent {
         change(event.raw.asInstanceOf[dom.Event].target.asInstanceOf[dom.html.Select].value)
       }
     }
-    override def afterCompose(cursor: Cursor): Unit = if (cursor.isBrowser) {
+    override def afterCompose(): Unit = if (Rendering.isBrowser) {
       removeAttribute("disabled")
-      addDisposable(value.observe(v => setProperty("value", v)))
+      own(value.observe(v => setProperty("value", v)))
     }
   }
 }

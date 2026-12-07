@@ -1,21 +1,20 @@
 package app.pages
 
 import app.components.Showcase.*
-import ui.core.component.AbstractComponent
-import ui.core.dsl.ClassDsl.classes
-import ui.core.dsl.EventDsl.onClick
-import ui.core.dsl.StyleDsl.*
-import ui.core.layout.Button.button
-import ui.core.layout.Div.div
-import ui.core.layout.HBox.hbox
-import ui.core.layout.TextComponent.text
-import ui.core.layout.VBox.vbox
-import ui.core.render.Cursor
-import ui.core.i18n.{I18nRuntime, i18n}
+import com.anjunar.scalaee.ui.component.AbstractComponent
+import com.anjunar.scalaee.ui.html.ClassDsl.classes
+import com.anjunar.scalaee.ui.html.EventDsl.onClick
+import com.anjunar.scalaee.ui.html.StyleDsl.*
+import com.anjunar.scalaee.ui.html.Button.button
+import com.anjunar.scalaee.ui.html.Div.div
+import com.anjunar.scalaee.ui.html.HBox.hbox
+import com.anjunar.scalaee.ui.html.TextComponent.text
+import com.anjunar.scalaee.ui.html.VBox.vbox
+import com.anjunar.scalaee.ui.i18n.{I18nRuntime, i18n}
 import org.scalajs.dom
 
 object ButtonPage {
-  def render()(using AbstractComponent, Cursor): Unit = {
+  def render()(using AbstractComponent): Unit = {
     val i18nRuntime = I18nRuntime.require
 
     showcasePage(i18n"Button", i18n"The pulse of your app.") {

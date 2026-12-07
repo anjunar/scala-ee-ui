@@ -3,27 +3,26 @@ package app.pages
 import scala.concurrent.Future
 
 import app.components.Showcase.*
-import ui.control.table.TableColumn.*
-import ui.control.table.TableView.*
-import ui.control.table.{ColumnResizePolicy, CustomColumnResizePolicy, TableCell, TableColumn, TableDirection, TableRow, TableSelectionMode, TableSort, TableView}
-import ui.core.component.AbstractComponent
-import ui.core.remote.{RemoteListProperty, RemoteLoader, RemotePage, RemoteSort}
-import ui.core.dsl.AttributeDsl.setAttribute
-import ui.core.dsl.ClassDsl.{addClass, classIf, classes}
-import ui.core.dsl.EventDsl.{on, onClick}
-import ui.core.layout.Condition.when
-import ui.viewport.Overlay.overlay
+import com.anjunar.scalaee.ui.control.table.TableColumn.*
+import com.anjunar.scalaee.ui.control.table.TableView.*
+import com.anjunar.scalaee.ui.control.table.{ColumnResizePolicy, CustomColumnResizePolicy, TableCell, TableColumn, TableDirection, TableRow, TableSelectionMode, TableSort, TableView}
+import com.anjunar.scalaee.ui.component.AbstractComponent
+import com.anjunar.scalaee.ui.control.data.{RemoteListProperty, RemoteLoader, RemotePage, RemoteSort}
+import com.anjunar.scalaee.ui.html.AttributeDsl.setAttribute
+import com.anjunar.scalaee.ui.html.ClassDsl.{addClass, classIf, classes}
+import com.anjunar.scalaee.ui.html.EventDsl.{on, onClick}
+import com.anjunar.scalaee.ui.statement.Condition.when
+import com.anjunar.scalaee.ui.viewport.Overlay.overlay
 // minWidth/maxWidth exist in both DSLs. This page bounds column resizing, not boxes, so the
 // style variants are hidden rather than every column having to qualify its own setters.
-import ui.core.dsl.StyleDsl.{maxWidth as _, minWidth as _, *}
-import ui.core.layout.Div.div
-import ui.core.layout.Button.button
-import ui.core.layout.HBox.hbox
-import ui.core.layout.TextComponent.text
-import ui.core.layout.VBox.vbox
-import ui.core.render.Cursor
-import ui.core.state.{ListProperty, Property, ReadOnlyProperty}
-import ui.core.i18n.{RuntimeMessage, i18n}
+import com.anjunar.scalaee.ui.html.StyleDsl.{maxWidth as _, minWidth as _, *}
+import com.anjunar.scalaee.ui.html.Div.div
+import com.anjunar.scalaee.ui.html.Button.button
+import com.anjunar.scalaee.ui.html.HBox.hbox
+import com.anjunar.scalaee.ui.html.TextComponent.text
+import com.anjunar.scalaee.ui.html.VBox.vbox
+import com.anjunar.scalaee.property.{ListProperty, Property, ReadOnlyProperty}
+import com.anjunar.scalaee.ui.i18n.{RuntimeMessage, i18n}
 import org.scalajs.dom
 
 import scala.scalajs.js
@@ -136,7 +135,7 @@ object TableViewPage {
       label: RuntimeMessage,
       value: ReadOnlyProperty[String],
       wide: Boolean = false
-  )(using AbstractComponent, Cursor): Unit =
+  )(using AbstractComponent): Unit =
     div {
       classes =
         if (wide) Seq("table-demo__stat", "table-demo__stat--wide") else Seq("table-demo__stat")
@@ -146,8 +145,8 @@ object TableViewPage {
 
   /** One labelled block of the control bar: its buttons plus the hints that explain them. */
   private def controlGroup(label: RuntimeMessage, hints: RuntimeMessage*)(
-      actions: AbstractComponent ?=> Cursor ?=> Unit
-  )(using AbstractComponent, Cursor): Unit =
+      actions: AbstractComponent ?=> Unit
+  )(using AbstractComponent): Unit =
     div {
       classes = Seq("table-demo__group")
       div { classes = Seq("table-demo__group-label"); text(label) {} }
@@ -195,7 +194,7 @@ object TableViewPage {
         reading.rating.set(rating)
     }
 
-  def render(books: RemoteListProperty[Book, BookQuery])(using AbstractComponent, Cursor): Unit = {
+  def render(books: RemoteListProperty[Book, BookQuery])(using AbstractComponent): Unit = {
     val status       = Property("Double-click a row to inspect it.")
     val lastEdit     = Property("—")
     val loadedStatus = books.totalCountProperty.flatMap { totalCount =>
@@ -413,7 +412,7 @@ object TableViewPage {
                 rowFactory = _ =>
                   new TableRow[Book] {
                     private val tooltipOpen = Property(false)
-                    override protected def renderContent(using AbstractComponent, Cursor): Unit = {
+                    override protected def renderContent(using AbstractComponent): Unit = {
                       addClass("book-row")
                       on("mouseenter") { _ => tooltipOpen.set(true) }
                       on("mouseleave") { _ => tooltipOpen.set(false) }

@@ -1,24 +1,23 @@
 package app.pages
 
 import app.components.Showcase
-import ui.core.component.AbstractComponent
-import ui.core.component.AbstractComponent.*
-import ui.core.dsl.ClassDsl.classes
-import ui.core.dsl.EventDsl.onClick
-import ui.core.dsl.StyleDsl.*
-import ui.core.layout.Button.{button, buttonType}
-import ui.core.layout.Div.div
-import ui.core.layout.TextComponent.text
-import ui.core.layout.VBox.vbox
-import ui.core.render.Cursor
-import ui.core.state.Property
+import com.anjunar.scalaee.ui.component.AbstractComponent
+import com.anjunar.scalaee.ui.component.AbstractComponent.*
+import com.anjunar.scalaee.ui.html.ClassDsl.classes
+import com.anjunar.scalaee.ui.html.EventDsl.onClick
+import com.anjunar.scalaee.ui.html.StyleDsl.*
+import com.anjunar.scalaee.ui.html.Button.{button, buttonType}
+import com.anjunar.scalaee.ui.html.Div.div
+import com.anjunar.scalaee.ui.html.TextComponent.text
+import com.anjunar.scalaee.ui.html.VBox.vbox
+import com.anjunar.scalaee.property.Property
 import ui.editor.Editor.*
 import ui.editor.plugins.*
-import ui.core.i18n.i18n
-import ui.router.RouteContext
+import com.anjunar.scalaee.ui.i18n.i18n
+import com.anjunar.scalaee.ui.router.RouteContext
 
 object EditorPage {
-  def render(_context: RouteContext)(using AbstractComponent, Cursor): Unit = {
+  def render(_context: RouteContext)(using AbstractComponent): Unit = {
     val document       = initialDocument()
     val state          = Property(document)
     val editorEditable = Property(true)
@@ -60,7 +59,7 @@ object EditorPage {
             codePlugin()
             horizontalRulePlugin()
 
-            addDisposable(valueProperty.observe(state.set))
+            own(valueProperty.observe(state.set))
           }
 
           div {

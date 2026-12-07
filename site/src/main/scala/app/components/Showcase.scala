@@ -1,39 +1,39 @@
 package app.components
 
-import ui.core.component.AbstractComponent
-import ui.core.dsl.ClassDsl.classes
-import ui.core.dsl.DslLayer.{child, render, renderInto}
-import ui.core.dsl.EventDsl.onClick
-import ui.core.layout.Button.button
-import ui.core.layout.Div
-import ui.core.layout.Div.div
-import ui.core.layout.Heading
-import ui.core.layout.TextComponent.text
-import ui.core.layout.VBox.vbox
-import ui.core.render.Cursor
-import ui.core.state.{Property, ReadOnlyProperty}
-import ui.core.i18n.RuntimeMessage
+import com.anjunar.scalaee.ui.component.AbstractComponent
+import com.anjunar.scalaee.ui.html.ClassDsl.classes
+import com.anjunar.scalaee.ui.dsl.DslLayer.{child, render, renderInto}
+import com.anjunar.scalaee.ui.html.EventDsl.onClick
+import com.anjunar.scalaee.ui.html.Button.button
+import com.anjunar.scalaee.ui.html.Div
+import com.anjunar.scalaee.ui.html.Div.div
+import com.anjunar.scalaee.ui.html.Heading
+import com.anjunar.scalaee.ui.html.TextComponent.text
+import com.anjunar.scalaee.ui.html.VBox.vbox
+import com.anjunar.scalaee.property.{Property, ReadOnlyProperty}
+import com.anjunar.scalaee.ui.i18n.RuntimeMessage
 import org.scalajs.dom
 
 import scala.annotation.targetName
 import scala.concurrent.ExecutionContext.Implicits.global
 import scala.scalajs.js.JSConverters.*
 import scala.util.{Failure, Success}
+import com.anjunar.scalaee.ui.browser.Rendering
 
 object Showcase {
 
   def showcasePage(
       title: String,
       subtitle: String
-  )(content: AbstractComponent ?=> Cursor ?=> Unit)(using AbstractComponent, Cursor): Unit =
+  )(content: AbstractComponent ?=> Unit)(using AbstractComponent): Unit =
     showcasePage(Property(title), Property(subtitle))(content)
 
   def showcasePage(
       title: RuntimeMessage,
       subtitle: RuntimeMessage
   )(
-      content: AbstractComponent ?=> Cursor ?=> Unit
-  )(using parent: AbstractComponent, cursor: Cursor): Unit = {
+      content: AbstractComponent ?=> Unit
+  )(using parent: AbstractComponent): Unit = {
     var contentHost: Div = null
 
     vbox {
@@ -59,21 +59,21 @@ object Showcase {
   def showcasePage(
       title: ReadOnlyProperty[String],
       subtitle: ReadOnlyProperty[String]
-  )(content: AbstractComponent ?=> Cursor ?=> Unit)(using AbstractComponent, Cursor): Unit =
+  )(content: AbstractComponent ?=> Unit)(using AbstractComponent): Unit =
     renderShowcasePage(title, subtitle)(content)
 
   def sectionIntro(
       kicker: String,
       title: String,
       body: String
-  )(using AbstractComponent, Cursor): Unit =
+  )(using AbstractComponent): Unit =
     sectionIntro(Property(kicker), Property(title), Property(body))
 
   def sectionIntro(
       kicker: RuntimeMessage,
       title: RuntimeMessage,
       body: RuntimeMessage
-  )(using AbstractComponent, Cursor): Unit = {
+  )(using AbstractComponent): Unit = {
     vbox {
       classes = Seq("showcase-section-intro")
       div { classes = Seq("showcase-section-intro__kicker"); text(kicker) {} }
@@ -86,7 +86,7 @@ object Showcase {
       kicker: ReadOnlyProperty[String],
       title: ReadOnlyProperty[String],
       body: ReadOnlyProperty[String]
-  )(using AbstractComponent, Cursor): Unit = {
+  )(using AbstractComponent): Unit = {
     vbox {
       classes = Seq("showcase-section-intro")
       div { classes = Seq("showcase-section-intro__kicker"); text(kicker) {} }
@@ -95,7 +95,7 @@ object Showcase {
     }
   }
 
-  def metricStrip(items: (String, String)*)(using AbstractComponent, Cursor): Unit = {
+  def metricStrip(items: (String, String)*)(using AbstractComponent): Unit = {
     div {
       classes = Seq("showcase-metric-strip")
 
@@ -112,7 +112,7 @@ object Showcase {
   @targetName("metricStripMessages")
   def metricStrip(
       items: (RuntimeMessage, RuntimeMessage)*
-  )(using AbstractComponent, Cursor): Unit = {
+  )(using AbstractComponent): Unit = {
     div {
       classes = Seq("showcase-metric-strip")
 
@@ -126,7 +126,7 @@ object Showcase {
     }
   }
 
-  def insightGrid(items: (String, String, String)*)(using AbstractComponent, Cursor): Unit = {
+  def insightGrid(items: (String, String, String)*)(using AbstractComponent): Unit = {
     div {
       classes = Seq("showcase-insight-grid")
 
@@ -142,10 +142,7 @@ object Showcase {
   }
 
   @targetName("insightGridMessages")
-  def insightGrid(items: (RuntimeMessage, RuntimeMessage, RuntimeMessage)*)(using
-      AbstractComponent,
-      Cursor
-  ): Unit = {
+  def insightGrid(items: (RuntimeMessage, RuntimeMessage, RuntimeMessage)*)(using AbstractComponent): Unit = {
     div {
       classes = Seq("showcase-insight-grid")
 
@@ -160,10 +157,7 @@ object Showcase {
     }
   }
 
-  def noteBlock(title: RuntimeMessage, body: RuntimeMessage)(using
-      AbstractComponent,
-      Cursor
-  ): Unit = {
+  def noteBlock(title: RuntimeMessage, body: RuntimeMessage)(using AbstractComponent): Unit = {
     vbox {
       classes = Seq("showcase-note")
       div { classes = Seq("showcase-note__title"); text(title) {} }
@@ -171,10 +165,7 @@ object Showcase {
     }
   }
 
-  def patternList(title: RuntimeMessage, items: RuntimeMessage*)(using
-      AbstractComponent,
-      Cursor
-  ): Unit = {
+  def patternList(title: RuntimeMessage, items: RuntimeMessage*)(using AbstractComponent): Unit = {
     vbox {
       classes = Seq("showcase-pattern-list")
       div { classes = Seq("showcase-pattern-list__title"); text(title) {} }
@@ -190,7 +181,7 @@ object Showcase {
   def componentShowcase(
       title: String,
       summary: String = ""
-  )(content: AbstractComponent ?=> Cursor ?=> Unit)(using AbstractComponent, Cursor): Unit =
+  )(content: AbstractComponent ?=> Unit)(using AbstractComponent): Unit =
     renderComponentShowcase(Property(title), Option.when(summary.nonEmpty)(Property(summary)))(
       content
     )
@@ -199,8 +190,8 @@ object Showcase {
       title: RuntimeMessage,
       summary: RuntimeMessage
   )(
-      content: AbstractComponent ?=> Cursor ?=> Unit
-  )(using parent: AbstractComponent, cursor: Cursor): Unit = {
+      content: AbstractComponent ?=> Unit
+  )(using parent: AbstractComponent): Unit = {
     var contentHost: Div = null
 
     vbox {
@@ -225,15 +216,15 @@ object Showcase {
   def apiSection(
       title: String,
       summary: String = ""
-  )(content: AbstractComponent ?=> Cursor ?=> Unit)(using AbstractComponent, Cursor): Unit =
+  )(content: AbstractComponent ?=> Unit)(using AbstractComponent): Unit =
     renderApiSection(Property(title), Option.when(summary.nonEmpty)(Property(summary)))(content)
 
   def apiSection(
       title: RuntimeMessage,
       summary: RuntimeMessage
   )(
-      content: AbstractComponent ?=> Cursor ?=> Unit
-  )(using parent: AbstractComponent, cursor: Cursor): Unit = {
+      content: AbstractComponent ?=> Unit
+  )(using parent: AbstractComponent): Unit = {
     var contentHost: Div = null
 
     vbox {
@@ -255,7 +246,7 @@ object Showcase {
     }
   }
 
-  def codeBlock(language: String, code: String)(using AbstractComponent, Cursor): Unit = {
+  def codeBlock(language: String, code: String)(using AbstractComponent): Unit = {
     val copyLabel = Property("Copy")
 
     vbox {
@@ -266,7 +257,7 @@ object Showcase {
         button(copyLabel) {
           classes = Seq("code-block__copy")
           onClick { _ =>
-            if (Cursor.isBrowser) {
+            if (Rendering.isBrowser) {
               try {
                 dom.window.navigator.clipboard.writeText(code).toFuture.onComplete {
                   case Success(_) => copyLabel.set("Copied")
@@ -283,7 +274,7 @@ object Showcase {
     }
   }
 
-  def stateChip(label: String, modifier: String)(using AbstractComponent, Cursor): Unit = {
+  def stateChip(label: String, modifier: String)(using AbstractComponent): Unit = {
     div {
       classes = Seq("app-state-chip", s"is-$modifier")
       text(label) {}
@@ -294,8 +285,8 @@ object Showcase {
       title: ReadOnlyProperty[String],
       subtitle: ReadOnlyProperty[String]
   )(
-      content: AbstractComponent ?=> Cursor ?=> Unit
-  )(using parent: AbstractComponent, cursor: Cursor): Unit = {
+      content: AbstractComponent ?=> Unit
+  )(using parent: AbstractComponent): Unit = {
     var contentHost: Div = null
 
     vbox {
@@ -322,8 +313,8 @@ object Showcase {
       title: ReadOnlyProperty[String],
       summary: Option[ReadOnlyProperty[String]]
   )(
-      content: AbstractComponent ?=> Cursor ?=> Unit
-  )(using parent: AbstractComponent, cursor: Cursor): Unit = {
+      content: AbstractComponent ?=> Unit
+  )(using parent: AbstractComponent): Unit = {
     var contentHost: Div = null
 
     vbox {
@@ -351,8 +342,8 @@ object Showcase {
       title: ReadOnlyProperty[String],
       summary: Option[ReadOnlyProperty[String]]
   )(
-      content: AbstractComponent ?=> Cursor ?=> Unit
-  )(using parent: AbstractComponent, cursor: Cursor): Unit = {
+      content: AbstractComponent ?=> Unit
+  )(using parent: AbstractComponent): Unit = {
     var contentHost: Div = null
 
     vbox {

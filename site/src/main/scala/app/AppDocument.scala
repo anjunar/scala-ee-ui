@@ -1,13 +1,14 @@
 package app
 
-import ui.core.component.AbstractComponent
-import ui.core.document.{DocumentHead, HeadEntry}
-import ui.core.dsl.DslLayer.{child, render}
-import ui.core.layout.Body.body
-import ui.core.layout.Head.head
-import ui.core.layout.Html
-import ui.core.render.Cursor
-import ui.core.request.RequestContext
+import com.anjunar.scalaee.ui.component.AbstractComponent
+import com.anjunar.scalaee.ui.html.{DocumentHead, HeadEntry}
+import com.anjunar.scalaee.ui.dsl.DslLayer.{child, render}
+import com.anjunar.scalaee.ui.html.Body.body
+import com.anjunar.scalaee.ui.html.Head.head
+import com.anjunar.scalaee.ui.html.Html
+import com.anjunar.scalaee.ui.browser.RequestContext
+import com.anjunar.scalaee.ui.browser.Rendering
+import com.anjunar.scalaee.ui.html.ElementComponent
 
 /** The whole document, `<html>` included.
   *
@@ -32,15 +33,15 @@ final class AppDocument(
 
   private[app] def ssrStatus: Int = app.ssrStatus
 
-  override def compose(cursor: Cursor): Unit = {
-    if (!cursor.isBrowser) {
+  override def compose(): Unit = {
+    if (!Rendering.isBrowser) {
       val preferences = DesignPreferences.serverPreferences(initialUrl)
       setAttribute("data-design", preferences.design)
       setAttribute("data-color-scheme", preferences.colorScheme)
     }
     DocumentHead.provide(documentHead)(using this)
 
-    render(this, cursor) {
+    render(this) {
       head {}
 
       body {
@@ -56,13 +57,13 @@ final class AppDocument(
   /** After the body composed, so the bundle's script and stylesheet land behind the metadata the
     * page registered rather than in front of it.
     */
-  override def afterCompose(cursor: Cursor): Unit =
+  override def afterCompose(): Unit =
     documentHead.bind(clientAssets*)(using this)
 
-  private final class Root extends AbstractComponent {
+  private final class Root extends ElementComponent {
     val tagName = "div"
 
-    override def compose(cursor: Cursor): Unit =
+    override def compose(): Unit =
       setAttribute("id", "root")
   }
 }

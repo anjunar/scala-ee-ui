@@ -1,6 +1,6 @@
 package app
 
-import ui.core.i18n.{I18nLocale, RuntimeMessage}
+import com.anjunar.scalaee.ui.i18n.{I18nLocale, RuntimeMessage}
 
 final case class NavEntry(
     zoneMessage: RuntimeMessage,

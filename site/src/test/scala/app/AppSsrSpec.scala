@@ -1,17 +1,16 @@
 package app
 
-import ui.core.async.AsyncRenderContext
-import ui.core.component.Runtime
-import ui.core.i18n.I18nRuntime
-import ui.core.render.SsrCursor
-import ui.core.request.RequestContext
+import com.anjunar.scalaee.ui.browser.AsyncRenderContext
+import com.anjunar.scalaee.ui.component.Runtime
+import com.anjunar.scalaee.ui.i18n.I18nRuntime
+import com.anjunar.scalaee.ui.browser.RequestContext
 import org.scalatest.flatspec.AsyncFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import scala.concurrent.ExecutionContext
 import scala.concurrent.Future
 import scala.scalajs.concurrent.JSExecutionContext
-import ui.core.document.HeadEntry
+import com.anjunar.scalaee.ui.html.HeadEntry
 
 /** The seam where SSR, the router, i18n, the theme and the request context meet.
   *

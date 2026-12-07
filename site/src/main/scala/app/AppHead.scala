@@ -1,10 +1,10 @@
 package app
 
 import scala.scalajs.js
-import ui.core.component.AbstractComponent
-import ui.core.document.{DocumentHead, HeadEntry}
-import ui.core.i18n.{I18nLocale, I18nRuntime}
-import ui.router.Router
+import com.anjunar.scalaee.ui.component.AbstractComponent
+import com.anjunar.scalaee.ui.html.{DocumentHead, HeadEntry}
+import com.anjunar.scalaee.ui.i18n.{I18nLocale, I18nRuntime}
+import com.anjunar.scalaee.ui.router.Router
 
 /** Everything the demo puts into the document head.
   *
@@ -22,14 +22,14 @@ final class AppHead(
 
   def install(owner: AbstractComponent): Unit = {
     documentHead.batch {
-      siteEntries.foreach(entry => owner.addDisposable(documentHead.push(entry)))
+      siteEntries.foreach(entry => owner.own(documentHead.push(entry)))
     }
 
     val page = documentHead.handle(owner)
 
-    owner.addDisposable(router.state.observe(_ => updatePage(page)))
-    owner.addDisposable(router.responseStatus.observeWithoutInitial(_ => updatePage(page)))
-    owner.addDisposable(i18n.locale.observeWithoutInitial(_ => updatePage(page)))
+    owner.own(router.state.observe(_ => updatePage(page)))
+    owner.own(router.responseStatus.onChange((_, _) => updatePage(page)))
+    owner.own(i18n.locale.onChange((_, _) => updatePage(page)))
 
   }
 

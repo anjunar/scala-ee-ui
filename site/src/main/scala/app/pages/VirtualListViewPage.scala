@@ -1,17 +1,16 @@
 package app.pages
 
 import app.components.Showcase.*
-import ui.control.virtuallist.VirtualListView.*
-import ui.core.component.AbstractComponent
-import ui.core.dsl.ClassDsl.classes
-import ui.core.dsl.StyleDsl.*
-import ui.core.layout.Div.div
-import ui.core.layout.TextComponent.text
-import ui.core.layout.VBox.vbox
-import ui.core.render.Cursor
-import ui.core.state.ListProperty
-import ui.core.state.ListDataSource
-import ui.core.i18n.i18n
+import com.anjunar.scalaee.ui.control.virtuallist.VirtualListView.*
+import com.anjunar.scalaee.ui.component.AbstractComponent
+import com.anjunar.scalaee.ui.html.ClassDsl.classes
+import com.anjunar.scalaee.ui.html.StyleDsl.*
+import com.anjunar.scalaee.ui.html.Div.div
+import com.anjunar.scalaee.ui.html.TextComponent.text
+import com.anjunar.scalaee.ui.html.VBox.vbox
+import com.anjunar.scalaee.property.ListProperty
+import com.anjunar.scalaee.ui.control.data.ListDataSource
+import com.anjunar.scalaee.ui.i18n.i18n
 
 object VirtualListViewPage {
 
@@ -35,7 +34,7 @@ object VirtualListViewPage {
     showcaseItems
   }
 
-  def render(showcaseItems: ListDataSource[ShowcaseItem])(using AbstractComponent, Cursor): Unit = {
+  def render(showcaseItems: ListDataSource[ShowcaseItem])(using AbstractComponent): Unit = {
 
     showcasePage(i18n"VirtualListView", i18n"Variable heights with a stable visible window.") {
       vbox {

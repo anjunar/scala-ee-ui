@@ -1,21 +1,20 @@
 package app.pages
 
 import app.components.Showcase.*
-import ui.core.component.AbstractComponent
-import ui.core.dsl.ClassDsl.classes
-import ui.core.dsl.EventDsl.onClick
-import ui.core.dsl.StyleDsl.*
-import ui.core.layout.Button.button
-import ui.core.layout.Div.div
-import ui.core.layout.TextComponent.text
-import ui.core.layout.VBox.vbox
-import ui.core.render.Cursor
-import ui.core.i18n.{I18nRuntime, RuntimeMessage, i18n}
-import ui.core.i18n.I18n
-import ui.core.i18n.I18nLocale
+import com.anjunar.scalaee.ui.component.AbstractComponent
+import com.anjunar.scalaee.ui.html.ClassDsl.classes
+import com.anjunar.scalaee.ui.html.EventDsl.onClick
+import com.anjunar.scalaee.ui.html.StyleDsl.*
+import com.anjunar.scalaee.ui.html.Button.button
+import com.anjunar.scalaee.ui.html.Div.div
+import com.anjunar.scalaee.ui.html.TextComponent.text
+import com.anjunar.scalaee.ui.html.VBox.vbox
+import com.anjunar.scalaee.ui.i18n.{I18nRuntime, RuntimeMessage, i18n}
+import com.anjunar.scalaee.ui.i18n.I18n
+import com.anjunar.scalaee.ui.i18n.I18nLocale
 
 object OverviewPage {
-  def render()(using AbstractComponent, Cursor): Unit = {
+  def render()(using AbstractComponent): Unit = {
     val runtime = I18nRuntime.require
     showcasePage(
       i18n"Welcome to Scala JS UI 1.0",
@@ -123,10 +122,7 @@ vbox {
     }
   }
 
-  private def i18nSample(source: String, resolved: RuntimeMessage)(using
-      AbstractComponent,
-      Cursor
-  ): Unit = {
+  private def i18nSample(source: String, resolved: RuntimeMessage)(using AbstractComponent): Unit = {
     vbox {
       classes = Seq("i18n-demo__sample")
       div { classes = Seq("i18n-demo__label"); text(i18n"Source") {} }

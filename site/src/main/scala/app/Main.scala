@@ -1,10 +1,9 @@
 package app
 
-import ui.core.async.AsyncRenderContext
-import ui.core.component.{AbstractComponent, Runtime}
-import ui.core.document.ClientAssetsJson
-import ui.core.render.{Cursor, DomCursor, HydratingCursor}
-import ui.core.request.{RequestContext, RequestHeaders, RequestHeadersJson}
+import com.anjunar.scalaee.ui.browser.AsyncRenderContext
+import com.anjunar.scalaee.ui.component.{AbstractComponent, Runtime}
+import com.anjunar.scalaee.ui.html.ClientAssetsJson
+import com.anjunar.scalaee.ui.browser.{RequestContext, RequestHeaders, RequestHeadersJson}
 import org.scalajs.dom
 
 import scala.concurrent.{ExecutionContext, Future}
@@ -20,7 +19,7 @@ object Main {
       request: RequestContext,
       initialUrl: String
   ): AbstractComponent =
-    Runtime.mount(new AppDocument(request, initialUrl), cursor)
+    Runtime.mount(new AppDocument(request, initialUrl))
 
   @JSExportTopLevel("boot")
   def boot(): js.Promise[Unit] = {
@@ -125,7 +124,7 @@ object Main {
 
     Runtime
       .renderToStringAsync { cursor =>
-        Runtime.mount(document, cursor)
+        Runtime.mount(document)
       }
       .map { html =>
         ssrResponse(s"<!doctype html>$html", status = document.ssrStatus)

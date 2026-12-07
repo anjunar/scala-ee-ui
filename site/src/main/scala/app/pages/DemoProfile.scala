@@ -2,29 +2,28 @@ package app.pages
 
 import app.AppI18n
 import app.components.Showcase
-import ui.core.component.AbstractComponent
-import ui.core.dsl.ClassDsl.classes
-import ui.core.dsl.EventDsl.onClick
-import ui.core.layout.Button.button
-import ui.core.layout.Div.div
-import ui.core.layout.TextComponent.text
-import ui.core.layout.VBox.vbox
-import ui.core.render.Cursor
-import ui.core.state.Property
-import ui.forms.Form.form
-import ui.forms.Input.input
-import ui.forms.InputContainer.inputContainer
-import ui.forms.validators.{EmailConstraint, NotBlank}
-import ui.core.i18n.{I18nRuntime, i18n}
+import com.anjunar.scalaee.ui.component.AbstractComponent
+import com.anjunar.scalaee.ui.html.ClassDsl.classes
+import com.anjunar.scalaee.ui.html.EventDsl.onClick
+import com.anjunar.scalaee.ui.html.Button.button
+import com.anjunar.scalaee.ui.html.Div.div
+import com.anjunar.scalaee.ui.html.TextComponent.text
+import com.anjunar.scalaee.ui.html.VBox.vbox
+import com.anjunar.scalaee.property.Property
+import com.anjunar.scalaee.ui.forms.Form.form
+import com.anjunar.scalaee.ui.forms.Input.input
+import com.anjunar.scalaee.ui.forms.InputContainer.inputContainer
+import com.anjunar.scalaee.validation.constraints.{Email, NotBlank}
+import com.anjunar.scalaee.ui.i18n.{I18nRuntime, i18n}
 
 import scala.annotation.meta.field
-import ui.forms.Input.inputType
+import com.anjunar.scalaee.ui.forms.Input.inputType
 
 private final class DemoProfile(
     @(NotBlank @field)("Name is required")
     var name: Property[String] = Property(""),
     @(NotBlank @field)("Email is required")
-    @(EmailConstraint @field)()
+    @(Email @field)()
     var email: Property[String] = Property("")
 )
 

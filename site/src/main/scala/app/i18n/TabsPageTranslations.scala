@@ -1,7 +1,7 @@
 package app.i18n
 
 import app.i18n.TranslationSupport.de
-import ui.core.i18n.{CatalogEntry, i18n}
+import com.anjunar.scalaee.ui.i18n.{CatalogEntry, i18n}
 
 object TabsPageTranslations {
   val entries: Seq[CatalogEntry] = Seq(

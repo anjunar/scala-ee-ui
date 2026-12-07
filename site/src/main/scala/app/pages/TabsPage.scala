@@ -1,22 +1,21 @@
 package app.pages
 
 import app.components.Showcase.*
-import ui.control.tabs.Tabs.*
-import ui.core.component.AbstractComponent
-import ui.core.dsl.ClassDsl.classes
-import ui.core.dsl.EventDsl.onClick
-import ui.core.dsl.StyleDsl.*
-import ui.core.layout.Button.button
-import ui.core.layout.Div.div
-import ui.core.layout.TextComponent.text
-import ui.core.layout.VBox.vbox
-import ui.core.render.Cursor
-import ui.core.state.Property
-import ui.core.text.TextValue
-import ui.core.i18n.i18n
+import com.anjunar.scalaee.ui.control.tabs.Tabs.*
+import com.anjunar.scalaee.ui.component.AbstractComponent
+import com.anjunar.scalaee.ui.html.ClassDsl.classes
+import com.anjunar.scalaee.ui.html.EventDsl.onClick
+import com.anjunar.scalaee.ui.html.StyleDsl.*
+import com.anjunar.scalaee.ui.html.Button.button
+import com.anjunar.scalaee.ui.html.Div.div
+import com.anjunar.scalaee.ui.html.TextComponent.text
+import com.anjunar.scalaee.ui.html.VBox.vbox
+import com.anjunar.scalaee.property.Property
+import com.anjunar.scalaee.ui.text.TextValue
+import com.anjunar.scalaee.ui.i18n.i18n
 
 object TabsPage {
-  def render()(using AbstractComponent, Cursor): Unit =
+  def render()(using AbstractComponent): Unit =
     showcasePage(i18n"Tabs", i18n"Focused views without losing the surrounding context.") {
       vbox {
         style { gap = "34px" }
@@ -101,12 +100,7 @@ object TabsPage {
       }
     }
 
-  private def panel[Title, Summary](title: Title, summary: Summary)(using
-      AbstractComponent,
-      Cursor,
-      TextValue[Title],
-      TextValue[Summary]
-  ): Unit =
+  private def panel[Title, Summary](title: Title, summary: Summary)(using AbstractComponent, TextValue[Title], TextValue[Summary]): Unit =
     vbox {
       classes = Seq("docs-card")
       style { gap = "8px" }
@@ -118,12 +112,7 @@ object TabsPage {
       title: Title,
       summary: Summary,
       counter: Property[Int]
-  )(using
-      AbstractComponent,
-      Cursor,
-      TextValue[Title],
-      TextValue[Summary]
-  ): Unit =
+  )(using AbstractComponent, TextValue[Title], TextValue[Summary]): Unit =
     vbox {
       classes = Seq("docs-card")
       style { gap = "12px" }

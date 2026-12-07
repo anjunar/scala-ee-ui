@@ -1,9 +1,9 @@
 package app
 
 import app.i18n.*
-import ui.core.state.ReadOnlyProperty
-import ui.core.i18n.*
-import ui.forms.validators.ValidationI18n
+import com.anjunar.scalaee.property.ReadOnlyProperty
+import com.anjunar.scalaee.ui.i18n.*
+import com.anjunar.scalaee.validation.constraints.ValidationI18n
 
 object AppI18n {
   val German: I18nLocale  = I18nLocale("de")
