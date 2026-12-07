@@ -493,13 +493,19 @@ object Viewport {
     }
   }
 
+  /** The body's components go into the content host, before the windows, overlays and notifications; a setter of the
+    * body, such as `classes`, reaches the viewport, the one `ClassDsl` among the two. 1.1.7 mounted the body's
+    * components at its cursor in the content host. Without a cursor a component goes into its parent, which is the
+    * innermost given component: the content host comes after the viewport for that reason. In the opposite order the
+    * viewport, a component too, was the parent and the body ended up after the notification host (UI8, B-UI3).
+    */
   def viewport(
-      body: AbstractComponent ?=> Viewport ?=> Unit = {}
+      body: Viewport ?=> AbstractComponent ?=> Unit = {}
   )(using parent: AbstractComponent): Viewport = {
     val mounted = Runtime.mount(new Viewport(), parent)
 
     renderInto(mounted.contentHost) {
-      body(using mounted.contentHost)(using mounted)
+      body(using mounted)(using mounted.contentHost)
     }
 
     mounted

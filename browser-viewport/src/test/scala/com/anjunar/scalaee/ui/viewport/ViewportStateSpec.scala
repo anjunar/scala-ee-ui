@@ -4,6 +4,9 @@ import com.anjunar.scalaee.ui.component.{AbstractComponent, Runtime}
 import com.anjunar.scalaee.ui.html.ElementComponent
 import com.anjunar.scalaee.ui.dsl.DslLayer.render
 import com.anjunar.scalaee.ui.ssr.{SsrRoot, UiServer}
+import com.anjunar.scalaee.ui.html.ClassDsl.{classes, classes_=}
+import com.anjunar.scalaee.ui.html.Div.div
+import com.anjunar.scalaee.ui.html.TextComponent.text
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -82,6 +85,25 @@ class ViewportStateSpec extends AnyFlatSpec with Matchers {
     html.indexOf("C") should be < html.indexOf("D")
 
     Runtime.unmount(root)
+  }
+
+  "A viewport's body" should "be rendered into its content host, before its windows and notifications" in {
+    // 1.1.7's markup (B-UI3): the body's components are inside scalajs-ui-viewport__content, while a setter of the body
+    // such as classes reaches the viewport itself. The site's router outlet is such a body (UI8).
+    val html = UiServer.renderToString()(new ElementComponent {
+      override val tagName: String = "main"
+      override def compose(): Unit =
+        render(this) {
+          Viewport.viewport {
+            classes = Seq("app-content-viewport")
+            div { classes = Seq("page"); text("Page") {} }
+          }
+        }
+    })
+
+    html should include("""class="scalajs-ui-viewport app-content-viewport"""")
+    html should include regex """class="scalajs-ui-viewport__content"[^>]*><div class="page">Page</div></div>"""
+    html.indexOf("Page") should be < html.indexOf("scalajs-ui-viewport-notification-host")
   }
 
   private final class ViewportRoot(capture: Viewport => Unit) extends ElementComponent {
