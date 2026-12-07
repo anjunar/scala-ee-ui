@@ -69,3 +69,12 @@ With 1 and 2 the keystroke is 2.3 times 1.1.7's in Chromium's script time, 1.4 t
 with its paths, violations and messages, against 1.1.7's two hand-written checks. Scala EE UI's own part is about a
 quarter, which is about what all of 1.1.7's keystroke costs. Scala EE UI's owner set B-U5's keystroke ceiling to 3 times 1.1.7's, to be met once this request is in
 (Q-UI12 (b), 2026-12-07).
+
+## Answer
+
+Applied in Validation on the owner's word of 2026-12-07, in Validation's `e85ce7a` (draft 0.16) and published to the
+local repository: points 1 and 3 as asked, point 2 by keeping the list of every violation only from the first call of
+`violations` on and `isValid` by a walk that allocates nothing. Validation's suites pass on the JVM and Node.js, with a
+new check of every field against `validate` after each of 400 random steps and one of `Int` printing. B-U5 measured
+again: a keystroke 1.8 times 1.1.7's in Chromium and 2.5 times in Firefox, within the ceiling of 3 (`docs/ui4/report.md`,
+section 5.1).

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Built, 2026-12-07, but for B-U5's keystroke (F5, XR-UI8; ceiling 3 times 1.1.7's by Q-UI12 (b)). A working note, not a report; `docs/ui4/report.md` is the report |
+| Status | Done, 2026-12-07; B-U5 met after XR-UI8 was applied in Validation (ceiling 3 times 1.1.7's by Q-UI12 (b); report 5.1). A working note, not a report; `docs/ui4/report.md` is the report |
 | Order | the owner, through the coordinator: drive scala-ee-ui, UI4 after UI3 ("weiter"). Local commits and `publishLocal` without asking; nothing is pushed |
 | Exit (22.1) | As 2.0's U2 and U3: the forms' suites, a misspelt field does not compile, `ui.forms.validators` and `scala-reflect` are gone, the pilot's four guards are gone, B-U5 |
 

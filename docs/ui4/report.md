@@ -2,11 +2,11 @@
 
 | | |
 |---|---|
-| Status | Built, 2026-12-07, but for B-U5's keystroke. Product code, not a spike. Committed locally; nothing is pushed or published |
+| Status | Done, 2026-12-07. Product code, not a spike. Committed locally; nothing is pushed or published |
 | Exit (ARCHITECTURE 22.1) | As 2.0's U2 and U3: the forms' suites, a misspelt field does not compile, `ui.forms.validators` and `scala-reflect` are gone, the pilot's four guards are gone, B-U5 |
 | Code | `forms/` (new), `browser-forms/`, `browser-tests/` (the form fixture), `browser-bench/` (B-U5's form); the build in `build.sbt` |
 | Working note | `docs/ui4/plan.md` holds every decision (D1 to D16) and every finding (F1 to F7) in full; this report sums them up |
-| Answer | Every exit criterion holds but one. The forms' suites pass on the JVM, Node.js, Chromium and Firefox; a misspelt field does not compile; `ui.forms.validators`, scala-reflect and the guards are gone. B-U5's mount is faster than 1.1.7's, but a keystroke costs 10 times 1.1.7's script time in Chromium, 3 times with layout. The cause is in Validation: `LiveValidation` publishes every field on every change (F5). With that and one more change there (XR-UI8, `docs/ui4/xr-ui8.md`) a keystroke is 2.3 times 1.1.7's, 1.4 times with layout, measured with a patched copy; 1.25 needs more than XR-UI8 asks. The owner set the keystroke's ceiling with Q-UI12 (b): 3 times 1.1.7's after XR-UI8. On the way a difference between the platforms turned up in Validation: an `Int` that a `Float` holds only approximately prints differently on Scala.js (F6) |
+| Answer | Every exit criterion holds. The forms' suites pass on the JVM, Node.js, Chromium and Firefox; a misspelt field does not compile; `ui.forms.validators`, scala-reflect and the guards are gone. B-U5's mount is faster than 1.1.7's, but a keystroke costs 10 times 1.1.7's script time in Chromium, 3 times with layout. The cause is in Validation: `LiveValidation` publishes every field on every change (F5). With that and one more change there (XR-UI8, `docs/ui4/xr-ui8.md`) a keystroke is 2.3 times 1.1.7's, 1.4 times with layout, measured with a patched copy; 1.25 needs more than XR-UI8 asks. The owner set the keystroke's ceiling with Q-UI12 (b): 3 times 1.1.7's after XR-UI8. The owner had XR-UI8 applied in Validation the same day (its `e85ce7a`); measured again, a keystroke costs 1.8 times 1.1.7's in Chromium and 2.5 times in Firefox, 1.25 and 1.75 with layout, and B-U5 is met (section 5.1). On the way a difference between the platforms turned up in Validation, an `Int` that a `Float` holds only approximately printed differently on Scala.js (F6), and XR-UI8 removed it too |
 
 ## 1. What was built
 
@@ -31,7 +31,7 @@ declares them (`reflectionScope := ReflectionScope.Annotated` and `@reflect` on 
 | The four guards | none left in the forms (F4) |
 | Playwright, `npm/browser-tests`, Chromium | 38 of 38, among them the two hydration tests of the forms, now with typed fields |
 | Playwright, Firefox | 38 of 38, in the installed Firefox (161) through Playwright's BiDi channel, `EMBER_FIREFOX_CHANNEL=moz-firefox` (F2) |
-| B-U5 | mount met, keystroke not (section 5) |
+| B-U5 | met: the mount 0.85 to 0.95 of 1.1.7's (ceiling 1.25), a keystroke 1.8 to 2.5 times (ceiling 3, Q-UI12) after XR-UI8 (section 5.1) |
 
 ## 3. The DSL
 
@@ -129,6 +129,27 @@ about a quarter, about what all of 1.1.7's keystroke costs. So 1.25 is not reach
 Validation to check one property about as fast as 1.1.7's validators do. The request to Validation is
 `docs/ui4/xr-ui8.md`; the owner set the keystroke's ceiling with Q-UI12 (b): at most 3 times 1.1.7's after XR-UI8 (ARCHITECTURE 21.3, E-UI4).
 
+
+### 5.1 After XR-UI8
+
+The owner decided Q-UI12 as (b) and had XR-UI8 applied in Validation (its `e85ce7a`, published locally): a change
+publishes only the fields it can change, the list of every violation is kept only once someone asks for it, and an
+`Int` prints its digits on Scala.js. Validation's suites pass on the JVM and Node.js; this repository's suites and
+Playwright (76 of 76 in Chromium and Firefox) pass against it unchanged. B-U5 again, alternating, pinned, six runs each;
+the ratios are those of the medians:
+
+| | 1.1.7 | 2.0 | Ratio | Ceiling | |
+|---|---|---|---|---|---|
+| Chromium, mount | 2.98 ms | 2.80 ms | 0.94 | 1.25 | met |
+| Chromium, mount with layout | 4.64 ms | 4.41 ms | 0.95 | 1.25 | met |
+| Firefox, mount | 6.58 ms | 5.57 ms | 0.85 | 1.25 | met |
+| Firefox, mount with layout | 7.57 ms | 6.59 ms | 0.87 | 1.25 | met |
+| Chromium, keystroke | 11.5 µs | 21 µs | 1.83 | 3 | met |
+| Chromium, keystroke with layout | 50 µs | 62.5 µs | 1.25 | 3 | met |
+| Firefox, keystroke | 20 µs | 49.5 µs | 2.48 | 3 | met |
+| Firefox, keystroke with layout | 80 µs | 140 µs | 1.75 | 3 | met |
+
+The keystroke is faster than variant C of section 5 because the formatter no longer takes the `Float` path.
 ## 6. Findings
 
 * **F1.** Reflection describes public classes only (Refl. 7.4). The tests' models were `private`, and the form's model
@@ -173,6 +194,5 @@ B-U5: `sbt --server "browser-benchJS/fullLinkJS"`, then in `u0/bench`, in a Powe
 
 ## 8. Next
 
-**UI5**, CDI and REST, which does not wait for B-U5: the container in the tree puts its validator and resolver where the
-forms look for them (D3), and the JAX-RS proxy client gets its form sessions (2.0, section 9). B-U5's keystroke is
-measured again when Validation has answered XR-UI8, against the ceiling the owner set with Q-UI12.
+**UI5**, CDI and REST: the container in the tree puts its validator and resolver where the
+forms look for them (D3), and the JAX-RS proxy client gets its form sessions (2.0, section 9).
