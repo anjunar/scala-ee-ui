@@ -2,7 +2,8 @@ package com.anjunar.scalaee.ui.router
 
 import com.anjunar.scalaee.ui.component.{AbstractComponent, Runtime}
 import com.anjunar.scalaee.ui.dsl.DslLayer
-import com.anjunar.scalaee.ui.i18n.I18nLocale
+import com.anjunar.scalaee.ui.html.ElementComponent
+import com.anjunar.scalaee.ui.i18n.{I18nConfig, I18nLocale, I18nResolver, I18nRuntime, MessageCatalog}
 import com.anjunar.scalaee.ui.html.Anchor.*
 import com.anjunar.scalaee.ui.html.TextComponent.text
 import com.anjunar.scalaee.ui.browser.testkit.{TestElement, TestRender, TestRoot}
@@ -12,6 +13,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import scala.collection.mutable
+import scala.concurrent.{ExecutionContext, Future}
 import scala.scalajs.js
 
 class RouterLinkSpec extends AnyFlatSpec with Matchers {
@@ -191,6 +193,42 @@ class RouterLinkSpec extends AnyFlatSpec with Matchers {
 
     hosts.last.fireClick() shouldBe false
     navigations.toSeq shouldBe Seq("/users/7")
+
+    Runtime.unmount(root)
+  }
+
+  it should "take its own tree's locale when its router is not mounted yet, as a header's link before the outlet" in {
+    // UI8: the site's header links are composed before the router, its outlet; the router is in no tree then and asked
+    // its environment for the i18n runtime ("Component 'Router' is not in a tree").
+    given ExecutionContext = ExecutionContext.parasitic
+    val languages = I18nConfig(I18nResolver(MessageCatalog.empty), Seq(I18nLocale("de"), I18nLocale.En))
+    val history   = new TestRouterHistory("/app/de/users")
+    val router    = new Router(
+      Seq(Route.view("/users")(_ => Future.successful(Route.component { text("users") {} }))),
+      history.url,
+      RouterConfig(basePath = "/app"),
+      history
+    )
+    var linkHost: TestElement = null
+    val testRoot = new TestRoot(onCreate = host => if (host.tagName == "a") linkHost = host)
+
+    val root = TestRender.mount(
+      new ElementComponent {
+        val tagName = "main"
+        override def compose(): Unit = {
+          Router.provide(router)(using this)
+          DslLayer.render(this) {
+            routerLink("/users", activeClass = "selected") {}
+            DslLayer.child(router) {}
+          }
+        }
+      },
+      testRoot,
+      I18nRuntime.managed(languages, I18nLocale("de"))
+    )
+
+    linkHost.attribute("href") shouldBe Some("/app/de/users")
+    linkHost.classNames should contain("selected")
 
     Runtime.unmount(root)
   }

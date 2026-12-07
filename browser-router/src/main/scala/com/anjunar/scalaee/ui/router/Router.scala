@@ -138,15 +138,28 @@ class Router private[router] (
     installPopStateListener()
   }
 
-  def hrefFor(path: String): String = {
-    val resolved =
-      RouterUrlResolver.resolve(path, config, I18nRuntime.current(using this), Some(currentLocale))
-
-    resolved.url
-  }
+  def hrefFor(path: String): String =
+    hrefFor(path, None)
 
   def appPathFor(path: String): String =
-    RouterUrlResolver.resolve(path, config, I18nRuntime.current(using this)).path
+    appPathFor(path, None)
+
+  /** `hrefFor` for a link that gives its own tree's runtime, which is the router's own before it is mounted. */
+  private[router] def hrefFor(path: String, asking: Option[I18nRuntime]): String = {
+    val runtime = i18n(asking)
+    RouterUrlResolver.resolve(path, config, runtime, Some(currentLocale(runtime))).url
+  }
+
+  private[router] def appPathFor(path: String, asking: Option[I18nRuntime]): String =
+    RouterUrlResolver.resolve(path, config, i18n(asking)).path
+
+  /** The i18n runtime of the router's tree (6.6), `None` for a tree without catalogues. A router is made and provided
+    * by the component that holds it and mounted later as the outlet, so a link composed before the outlet, a header's,
+    * asks it while it is in no tree yet; that link gives its own tree's runtime, the tree the router will be mounted
+    * in (UI8). 1.x found none there either, through its lexical lookup, and fell back to the state's locale.
+    */
+  private def i18n(asking: Option[I18nRuntime]): Option[I18nRuntime] =
+    if (isBound) I18nRuntime.current(using this) else asking
 
   private def prepareInitialHydrationRoute(): Unit = {
     resolveCurrentRoute(hydrating = true)
@@ -496,7 +509,10 @@ class Router private[router] (
     } runtime.setLocale(locale)
 
   private def currentLocale: I18nLocale =
-    I18nRuntime.current(using this).map(_.locale.get).getOrElse {
+    currentLocale(I18nRuntime.current(using this))
+
+  private def currentLocale(runtime: Option[I18nRuntime]): I18nLocale =
+    runtime.map(_.locale.get).getOrElse {
       stateProperty.get.locale.getOrElse(I18nLocale.En)
     }
 

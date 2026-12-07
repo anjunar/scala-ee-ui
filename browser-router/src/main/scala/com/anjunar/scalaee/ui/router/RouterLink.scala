@@ -94,12 +94,14 @@ object RouterLink {
 
   private def routerHandler(using link: Anchor): Option[RouterLinkHandler] =
     Router.current(using link).map { router =>
+      // The link's own tree's runtime, for a router that is not mounted yet (a header's link before the outlet).
+      val runtime = I18nRuntime.current(using link)
       RouterLinkHandler(
         navigate = path => router.navigate(path),
         currentPath = router.state.map(_.path),
-        hrefForAppPath = path => router.hrefFor(path),
-        appPathFor = path => router.appPathFor(path),
-        locale = I18nRuntime.current(using link).map(_.locale)
+        hrefForAppPath = path => router.hrefFor(path, runtime),
+        appPathFor = path => router.appPathFor(path, runtime),
+        locale = runtime.map(_.locale)
       )
     }
 
