@@ -41,7 +41,7 @@ object Showcase {
 
       vbox {
         classes = Seq("showcase-page__header")
-        div { classes = Seq("showcase-page__eyebrow"); text("scalajs-ui") {} }
+        div { classes = Seq("showcase-page__eyebrow"); text("Scala EE UI") {} }
         child(new Heading(1)) { classes = Seq("showcase-page__title"); text(title) {} }
         div { classes = Seq("showcase-page__subtitle"); text(subtitle) {} }
       }
@@ -294,7 +294,7 @@ object Showcase {
 
       vbox {
         classes = Seq("showcase-page__header")
-        div { classes = Seq("showcase-page__eyebrow"); text("scalajs-ui") {} }
+        div { classes = Seq("showcase-page__eyebrow"); text("Scala EE UI") {} }
         child(new Heading(1)) { classes = Seq("showcase-page__title"); text(title) {} }
         div { classes = Seq("showcase-page__subtitle"); text(subtitle) {} }
       }

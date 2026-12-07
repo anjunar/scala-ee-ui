@@ -8,7 +8,7 @@ object OverviewPageTranslations {
   private val group = ""
 
   val entries: Seq[CatalogEntry] = Seq(
-    de(i18n"Welcome to Scala JS UI 1.0", "Willkommen bei Scala JS UI 1.0"),
+    de(i18n"Welcome to Scala EE UI", "Willkommen bei Scala EE UI"),
     de(
       i18n"Reactive Scala.js interfaces with SSR and hydration built into the same component model.",
       "Reaktive Scala.js-Oberflächen mit SSR und Hydration im selben Komponentenmodell."
@@ -39,8 +39,8 @@ object OverviewPageTranslations {
       "Vollständiges HTML auf dem Server rendern und anschließend denselben Baum im Browser hydrieren."
     ),
     de(
-      i18n"The declarative Scala DSL, reactive properties, router, forms, and lifecycle-aware components share one runtime. The TypeScript packages expose that runtime through a typed facade.",
-      "Die deklarative Scala-DSL, reaktive Properties, Router, Formulare und lebenszyklusgebundene Komponenten teilen sich eine Runtime. Die TypeScript-Pakete stellen sie über eine typisierte Fassade bereit."
+      i18n"The declarative Scala DSL, reactive properties, router, forms, and lifecycle-aware components share one kernel. JavaFX uses the same kernel through its own module.",
+      "Die deklarative Scala-DSL, reaktive Properties, Router, Formulare und lebenszyklusgebundene Komponenten teilen sich einen Kern. JavaFX nutzt denselben Kern über sein eigenes Modul."
     ),
     de(i18n"Message-centered I18n", "Nachrichtenzentrierte i18n"),
     de(

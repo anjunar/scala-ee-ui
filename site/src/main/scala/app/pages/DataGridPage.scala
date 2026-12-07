@@ -125,7 +125,7 @@ object DataGridPage {
 
         componentShowcase(
           i18n"Remote card grid",
-          i18n"The scrolling header and every card are composed through contextual Scala JS UI 1.0 DSL renderers."
+          i18n"The scrolling header and every card are composed through contextual Scala EE UI DSL renderers."
         ) {
           vbox {
             style { gap = "16px" }

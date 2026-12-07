@@ -33,7 +33,7 @@ object LayoutPageTranslations {
       i18n"A denser layout shows how navigation, content, and detail areas emerge from a few building blocks.",
       "Ein dichteres Layout zeigt, wie Navigation, Inhalt und Detailbereiche aus wenigen Bausteinen entstehen."
     ),
-    de(i18n"Scala JS UI 1.0", "Scala JS UI 1.0"),
+    de(i18n"Scala EE UI", "Scala EE UI"),
     de(i18n"Components", "Komponenten"),
     de(i18n"Forms", "Formulare"),
     de(i18n"Data", "Daten"),

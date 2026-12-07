@@ -1,13 +1,13 @@
 {
-  "name": "scalajs-ui",
-  "siteUrl": "https://anjunar.github.io/scalajs-ui",
-  "basePath": "/scalajs-ui",
-  "title": "scalajs-ui | Scala.js UI Library",
-  "description": "scalajs-ui is a Scala.js UI library for declarative components, SSR, hydration, typed controls, runtime metadata, and source-first I18n.",
-  "shortDescription": "Declarative Scala.js UI with SSR, hydration, typed controls, runtime metadata, and source-first I18n.",
+  "name": "Scala EE UI",
+  "siteUrl": "https://anjunar.github.io/scala-ee-ui",
+  "basePath": "/scala-ee-ui",
+  "title": "Scala EE UI · One kernel. Native widgets.",
+  "description": "Scala EE UI is a UI framework of the Scala EE family: one kernel and the same DSL in the browser, on the server and in JavaFX, with SSR, hydration, typed forms, rich controls and source-first i18n.",
+  "shortDescription": "One kernel, native widgets: the same Scala DSL in the browser, on the server and in JavaFX.",
   "author": "Patrick Bittner",
   "authorUrl": "https://github.com/anjunar",
-  "codeRepository": "https://github.com/anjunar/scalajs-ui",
-  "themeStorageKey": "scalajs-ui.theme",
+  "codeRepository": "https://github.com/anjunar/scala-ee-ui",
+  "themeStorageKey": "scala-ee-ui.theme",
   "localizedLanguages": ["de", "en"]
 }

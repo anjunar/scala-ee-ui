@@ -22,7 +22,7 @@ object RouterPage {
       )
 
       Showcase.metricStrip(
-        "basePath" -> "/scalajs-ui",
+        "basePath" -> "/scala-ee-ui",
         "locale"   -> "/de or /en",
         "load"     -> "Future[AbstractComponent]"
       )

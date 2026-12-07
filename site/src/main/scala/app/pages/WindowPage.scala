@@ -24,7 +24,7 @@ object WindowPage {
         sectionIntro(
           i18n"Space management",
           i18n"The viewport is the stage for things that live above the page.",
-          i18n"Notifications, windows, and overlays need a central order. Scala JS UI 1.0 gathers those concerns in the viewport so pages do not have to manage global UI layers on their own."
+          i18n"Notifications, windows, and overlays need a central order. Scala EE UI gathers those concerns in the viewport so pages do not have to manage global UI layers on their own."
         )
 
         metricStrip(

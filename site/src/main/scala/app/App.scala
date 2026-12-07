@@ -51,7 +51,7 @@ class App(
 
   private val navigationEntries =
     Seq(
-      NavEntry(i18n"Welcome", i18n"Discover", i18n"Scala JS UI 1.0 at a glance", "/overview"),
+      NavEntry(i18n"Welcome", i18n"Discover", i18n"Scala EE UI at a glance", "/overview"),
       NavEntry(i18n"Interaction", i18n"Actions", i18n"The pulse of the app", "/button"),
       NavEntry(i18n"Interaction", i18n"Images", i18n"Visual identity", "/image"),
       NavEntry(i18n"Architecture", i18n"Layout", i18n"Room for design", "/layout"),
@@ -133,13 +133,13 @@ class App(
         classes = Seq("app-shell")
         app.AppElement.element("header") {
           classes = Seq("site-header")
-          routerLink("/") { classes = Seq("brand"); text("Scala JS UI 1.0 API") {} }
+          routerLink("/") { classes = Seq("brand"); text("Scala EE UI") {} }
+          // 1.x switched here between its Scala and TypeScript demos; the facade ended with 1.x (2.0, Q-U4). The landing
+          // page hides the rail, so the header leads to the components.
           hbox {
-            classes = Seq("app-toolbar__api-switch")
-            div { classes = Seq("is-active"); text("Scala") {} }
-            routerLink() {
-              href = "https://anjunar.github.io/scalajs-ui/typescript/"; text("TypeScript") {}
-            }
+            classes = Seq("site-header__links")
+            routerLink("/overview") { text(i18n"Components") {} }
+            routerLink() { href = SiteConfig.codeRepository; text("GitHub") {} }
           }
           button(AppI18n.localeLabel(i18nRuntime.locale)) {
             classes = Seq("locale-choice")
@@ -188,9 +188,9 @@ class App(
         }
         app.AppElement.element("footer") {
           classes = Seq("app-footer")
-          text(i18n"Scala JS UI 1.0 · Scala.js and TypeScript · one runtime.") {}
-          routerLink() { href = "https://github.com/anjunar/scalajs-ui"; text("GitHub") {} }
-          text("v1.1.7") {}
+          text(i18n"Scala EE UI · the browser, the server and JavaFX · one kernel.") {}
+          routerLink() { href = SiteConfig.codeRepository; text("GitHub") {} }
+          text(s"v${app.landing.LandingSources.release}") {}
         }
       }
     }

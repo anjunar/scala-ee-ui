@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://anjunar.github.io/scalajs-ui/sitemap.xml
+Sitemap: https://anjunar.github.io/scala-ee-ui/sitemap.xml

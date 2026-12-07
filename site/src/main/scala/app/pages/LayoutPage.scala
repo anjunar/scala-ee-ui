@@ -36,7 +36,7 @@ object LayoutPage {
             classes = Seq("layout-shell-demo")
             vbox {
               classes = Seq("layout-shell-demo__rail")
-              div { classes = Seq("layout-shell-demo__brand"); text(i18n"Scala JS UI 1.0") {} }
+              div { classes = Seq("layout-shell-demo__brand"); text(i18n"Scala EE UI") {} }
               div { classes = "layout-shell-demo__nav is-active"; text(i18n"Components") {} }
               div { classes = Seq("layout-shell-demo__nav"); text(i18n"Forms") {} }
               div { classes = Seq("layout-shell-demo__nav"); text(i18n"Data") {} }

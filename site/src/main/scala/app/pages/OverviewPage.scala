@@ -17,7 +17,7 @@ object OverviewPage {
   def render()(using AbstractComponent): Unit = {
     val runtime = I18nRuntime.require
     showcasePage(
-      i18n"Welcome to Scala JS UI 1.0",
+      i18n"Welcome to Scala EE UI",
       i18n"Reactive Scala.js interfaces with SSR and hydration built into the same component model."
     ) {
       vbox {
@@ -52,7 +52,7 @@ vbox {
         sectionIntro(
           i18n"One component model",
           i18n"Render complete HTML on the server, then hydrate the same tree in the browser.",
-          i18n"The declarative Scala DSL, reactive properties, router, forms, and lifecycle-aware components share one runtime. The TypeScript packages expose that runtime through a typed facade."
+          i18n"The declarative Scala DSL, reactive properties, router, forms, and lifecycle-aware components share one kernel. JavaFX uses the same kernel through its own module."
         )
         componentShowcase(
           i18n"Message-centered I18n",
