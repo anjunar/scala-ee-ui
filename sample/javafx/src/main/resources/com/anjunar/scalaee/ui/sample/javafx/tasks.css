@@ -1,0 +1,8 @@
+/* The task board's look in JavaFX (sample/javafx); the web view's is in sample/web. */
+.task-board { -fx-padding: 24; }
+.task-board__title { -fx-font-size: 22px; -fx-font-weight: bold; }
+.message { -fx-text-fill: #b3261e; }
+.open { -fx-text-fill: -fx-mid-text-color; }
+.task { -fx-alignment: center-left; -fx-padding: 4 0; }
+.task:done > .label { -fx-opacity: 0.6; }
+.task:done > .label .text { -fx-strikethrough: true; }

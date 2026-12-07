@@ -24,6 +24,7 @@
 // browser-testkit   scala-ee-ui-browser-testkit: test nodes and a test root for the browser modules' suites on Node.js
 // markup/       B-UI3: S1's corpus on this kernel, its markup compared with 1.1.7's (markup/golden/markup-1.1.7.txt)
 // sample/web    the sample's web view (sample-web), rendered on Node.js and hydrated in a browser
+// sample/javafx the sample's JavaFX view (sample-javafx, UI8 D6): the same board in JavaFX's DSL, its suite on the FX thread
 // browser-tests the test application of the Playwright suite in npm/browser-tests: 1.1.7's core fixture, the moves,
 //               the sample, a page of the demo, the router's and the forms' hydrations, the statements' late mounts
 //               (fastLinkJS into target/browser-tests)
@@ -46,6 +47,8 @@
 //   markupCheck  B-UI3: the corpus's markup on this kernel against markup/golden/markup-1.1.7.txt
 //   markupBench  A-UI4: S1's server-render benchmark on this kernel, on Node.js
 //   tier1Check   Tier 1 for the browser's string backend on Node.js; fails on a line with FAIL
+//   rulesCheck   UI8: the rule set ScalaEeUi over its fixtures, compared with the expected files
+//   siteCheck    UI8: the site's Scala suite and link, its starter linked, its JavaFX snippet compiled; then site/test
 // The Playwright suite, with Tier 1 for the DOM and the hydrating backend: browser-testsJS/fastLinkJS, then in
 // npm/browser-tests
 //   node ..\..\node_modules\@playwright\test\cli.js test --project=chromium --project=firefox
@@ -459,6 +462,22 @@ lazy val javafxTerminal = projectMatrix
   .withId("javafx-terminal")
   .dependsOn(javafxControls % "compile->compile;test->test")
   .settings(name := "scala-ee-ui-javafx-terminal")
+  .jvmPlatform(scalaVersions = Seq(scalaV), settings = javafxModule)
+
+// The sample's JavaFX view (22.4, G7; UI8 D6): the shared module unchanged, bound by JavaFX's DSL. `sample-javafx/run`
+// opens it; its suite drives it on the FX thread, locally and through TaskSync against a server in memory.
+lazy val sampleJavafx = projectMatrix
+  .in(file("sample/javafx"))
+  .withId("sample-javafx")
+  .dependsOn(sample, javafxControls % "compile->compile;test->test")
+  .settings(
+    name                := "scala-ee-ui-sample-javafx",
+    publish / skip      := true,
+    Compile / mainClass := Some("com.anjunar.scalaee.ui.sample.javafx.Main"),
+    run / fork          := true,
+    run / javaOptions += "--enable-native-access=ALL-UNNAMED",
+    libraryDependencies += "com.anjunar" %% "scala-ee-validation-property" % familyV
+  )
   .jvmPlatform(scalaVersions = Seq(scalaV), settings = javafxModule)
 
 // B-UI6: the JavaFX budgets (17.2), the program of spikes/b-ui6-baseline on this port. Run through `bench/b-ui6.ps1`.
