@@ -570,6 +570,9 @@ lazy val siteSnippets = projectMatrix
   .settings(publish / skip := true)
   .jvmPlatform(scalaVersions = Seq(scalaV))
 
+lazy val siteStarterJS   = siteStarter.js(scalaV)
+lazy val siteSnippetsJVM = siteSnippets.jvm(scalaV)
+
 // UI8: the rule set of 19.1 (scalajs-ui 2.0's ScalajsUi2 with this document's rows) as one Scalafix rule, ScalaEeUi.
 // Scala 2.13, as Scalafix's rules are; published as scala-ee-ui-rules for an application's scalafixDependencies.
 lazy val rules = project
@@ -606,6 +609,7 @@ lazy val tier1Check   = taskKey[Unit]("Tier 1 for the browser's string backend o
 lazy val rulesPrepare = taskKey[Unit]("rulesCheck, step 1: the fixtures' inputs copied into rules/fixtures/work")
 lazy val rulesCompare = taskKey[Unit]("rulesCheck, step 3: the rewritten fixtures compared with their expected files")
 lazy val rulesCheck   = taskKey[Unit]("UI8: the rule set ScalaEeUi over its fixtures, compared with the expected files")
+lazy val siteCheck    = taskKey[Unit]("UI8: the site's Scala suite and link, the starter linked as a reader builds it, the JavaFX snippet compiled; site/test is the Playwright suite")
 
 /** The entries of a corpus run, `scenario|step` with its markup, in order; a textarea's markup spans lines. */
 def markupEntries(text: String): Seq[(String, String)] = {
@@ -780,6 +784,18 @@ lazy val root = project
           rulesPrepare,
           (rulesFixtures / Compile / scalafix).toTask(" file:rules/src/main/scala/com/anjunar/scalaee/ui/rules/ScalaEeUi.scala"),
           rulesCompare
+        )
+        .value
+    ),
+    // What the landing page shows has to build: the starter (site/starter) and the JavaFX snippet. The Playwright suite in
+    // site/test needs the site linked and a browser; it runs from site/ after this check (docs/ui8/plan.md, D3).
+    siteCheck := Def.uncached(
+      Def
+        .sequential(
+          (siteJS / Test / test).toTask(""),
+          siteJS / Compile / fastLinkJS,
+          siteStarterJS / Compile / fastLinkJS,
+          siteSnippetsJVM / Compile / compile
         )
         .value
     ),

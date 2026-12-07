@@ -4,6 +4,7 @@ import com.anjunar.scalaee.ui.browser.AsyncRenderContext
 import com.anjunar.scalaee.ui.component.Runtime
 import com.anjunar.scalaee.ui.i18n.I18nRuntime
 import com.anjunar.scalaee.ui.browser.RequestContext
+import com.anjunar.scalaee.ui.ssr.{SsrRoot, UiServer}
 import org.scalatest.flatspec.AsyncFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -17,9 +18,13 @@ import com.anjunar.scalaee.ui.html.HeadEntry
   * Every module below has tests; this layer had none, which is why P4-1 (hydration against async
   * loaders) and the empty-text hydration fault both got as far as they did.
   *
-  * Hydration itself cannot be exercised here: `HydratingCursor` needs a real DOM, and
-  * `scalajs-env-jsdom-nodejs` has no Scala 3 build, so sbt 2 cannot load it. See CHANGE.md P5-6.
+  * Hydration itself is not exercised here but in the site's Playwright suite (`site/test`, UI8 D3).
   * What is covered is the server half plus the router driving the mounted tree.
+  *
+  * UI8 moved this suite from 1.1.7 through the rule set and finished it by hand: a tree is mounted
+  * into an `SsrRoot` with the environment of the URL's locale, as `Main.render` mounts it, where 1.x
+  * mounted it into an `SsrCursor`; `/` is the landing page (D4), so what 1.1.7 asked of its start
+  * page is asked of `/overview`; the product is Scala EE UI at `/scala-ee-ui`.
   */
 class AppSsrSpec extends AsyncFlatSpec with Matchers {
 
@@ -36,26 +41,41 @@ class AppSsrSpec extends AsyncFlatSpec with Matchers {
   private def documentFor(request: RequestContext, url: String): AppDocument =
     new AppDocument(request, url)
 
-  private def mounted(url: String, request: RequestContext = desktopRequest): AppDocument = {
-    val document = documentFor(request, url)
-    Runtime.mount(document, new SsrCursor())
-    document
-  }
+  /** The server's render of `document`, which starts at `url`, as `Main.render` makes it. */
+  private def render(document: AppDocument, url: String): Future[String] =
+    UiServer.renderToStringAsync(UiServer.environment(Main.i18nFor(url)))(document)
+
+  private def render(url: String): Future[String] =
+    render(documentFor(desktopRequest, url), url)
+
+  private def mountedInto(
+      root: SsrRoot,
+      url: String,
+      request: RequestContext = desktopRequest
+  ): AppDocument =
+    Runtime.mountRoot(documentFor(request, url), root, UiServer.environment(Main.i18nFor(url)))
+
+  private def mounted(url: String, request: RequestContext = desktopRequest): AppDocument =
+    mountedInto(new SsrRoot(), url, request)
 
   "SSR" should "render the start route to the same HTML twice" in {
     for {
-      first <- Runtime.renderToStringAsync(cursor =>
-        Runtime.mount(documentFor(desktopRequest, "/"), cursor)
-      )
-      second <- Runtime.renderToStringAsync(cursor =>
-        Runtime.mount(documentFor(desktopRequest, "/"), cursor)
-      )
+      first  <- render("/")
+      second <- render("/")
     } yield {
       first should include("class=\"app-shell\"")
-      first should include("Welcome to")
-      first should include("<h1 class=\"showcase-page__title\">Welcome to")
-      first should not include "ui-drawer--open"
+      // The landing page takes the shell's whole width, and the server says so: the rail is not shown and then hidden.
+      first should include("class=\"shell--landing shell\"")
+      first should include("id=\"hero-title\"")
       second shouldBe first
+    }
+  }
+
+  it should "render the overview with its title and a closed drawer" in {
+    render("/overview").map { html =>
+      html should include("class=\"app-shell\"")
+      html should include("<h1 class=\"showcase-page__title\">Welcome to")
+      html should not include "ui-drawer--open"
     }
   }
 
@@ -65,11 +85,7 @@ class AppSsrSpec extends AsyncFlatSpec with Matchers {
         for {
           design <- Seq("atlas", "flora", "terra", "ember")
           scheme <- Seq("light", "dark")
-        } yield Runtime
-          .renderToStringAsync(cursor =>
-            Runtime
-              .mount(documentFor(desktopRequest, s"/?design=$design&colorScheme=$scheme"), cursor)
-          )
+        } yield render(s"/overview?design=$design&colorScheme=$scheme")
           .map { html =>
             html should include(s"data-design=\"$design\" data-color-scheme=\"$scheme\"")
             html should include(s"<option value=\"$design\" selected=\"\">")
@@ -83,22 +99,18 @@ class AppSsrSpec extends AsyncFlatSpec with Matchers {
   }
 
   it should "render route metadata in the document head" in {
-    Runtime
-      .renderToStringAsync(cursor =>
-        Runtime.mount(documentFor(desktopRequest, "/de/router"), cursor)
+    render("/de/router").map { html =>
+      html should startWith(
+        "<html data-design=\"ember\" data-color-scheme=\"dark\" lang=\"de\"><head>"
       )
-      .map { html =>
-        html should startWith(
-          "<html data-design=\"ember\" data-color-scheme=\"dark\" lang=\"de\"><head>"
-        )
-        html should include("<div id=\"root\"><app>")
-        html should include("<title data-ui-head=\"title\">Router | scalajs-ui</title>")
-        html should include(
-          "<link data-ui-head=\"link:canonical\" rel=\"canonical\" href=\"https://anjunar.github.io/scalajs-ui/de/router/\">"
-        )
-        html should include("hreflang=\"de\"")
-        html should not include "%SITE_"
-      }
+      html should include("<div id=\"root\"><app>")
+      html should include("<title data-ui-head=\"title\">Router | Scala EE UI</title>")
+      html should include(
+        "<link data-ui-head=\"link:canonical\" rel=\"canonical\" href=\"https://anjunar.github.io/scala-ee-ui/de/router/\">"
+      )
+      html should include("hreflang=\"de\"")
+      html should not include "%SITE_"
+    }
   }
 
   it should "keep document head entries and assets in stable order" in {
@@ -115,71 +127,54 @@ class AppSsrSpec extends AsyncFlatSpec with Matchers {
       )
     )
 
-    Runtime
-      .renderToStringAsync(cursor =>
-        Runtime.mount(new AppDocument(desktopRequest, "/en/", assets), cursor)
+    render(new AppDocument(desktopRequest, "/en/", assets), "/en/").map { html =>
+      html
+        .indexOf("data-ui-head=\"title\"") should be < html.indexOf("data-ui-head=\"asset:0\"")
+      html should include(
+        "<link data-ui-head=\"asset:0\" rel=\"stylesheet\" href=\"/assets/app.css\">"
       )
-      .map { html =>
-        html
-          .indexOf("data-ui-head=\"title\"") should be < html.indexOf("data-ui-head=\"asset:0\"")
-        html should include(
-          "<link data-ui-head=\"asset:0\" rel=\"stylesheet\" href=\"/assets/app.css\">"
-        )
-        html should include(
-          "<script data-ui-head=\"asset:1\" type=\"module\" src=\"/assets/app.js\"></script>"
-        )
-      }
+      html should include(
+        "<script data-ui-head=\"asset:1\" type=\"module\" src=\"/assets/app.js\"></script>"
+      )
+    }
   }
 
   it should "render an asynchronous route once its loader completed" in {
-    Runtime
-      .renderToStringAsync(cursor =>
-        Runtime.mount(documentFor(desktopRequest, "/rendering"), cursor)
-      )
-      .map { html =>
-        html should include("class=\"app-shell\"")
-        html should not include "ui:Route:pending"
-      }
+    render("/rendering").map { html =>
+      html should include("class=\"app-shell\"")
+      html should not include "ui:Route:pending"
+    }
   }
 
-  it should "render the Markdown editor writable with external mode actions" in {
-    Runtime
-      .renderToStringAsync(cursor => Runtime.mount(documentFor(desktopRequest, "/editor"), cursor))
-      .map { html =>
-        html should include("data-scalajs-ui-editor-format=\"markdown\"")
-        html should include(
-          "<textarea class=\"scalajs-ui-editor__markdown-textarea\" name=\"article\""
-        )
-        html should include("Readonly")
-        html should include("Markdown")
-        html should not include "scalajs-ui-editor__markdown-actions"
-      }
+  // The editor's page returns with scalajs-ember's port (Q-U5, 19.2; UI8 step 6), and these two with it.
+  ignore should "render the Markdown editor writable with external mode actions" in {
+    render("/editor").map { html =>
+      html should include("data-scalajs-ui-editor-format=\"markdown\"")
+      html should include(
+        "<textarea class=\"scalajs-ui-editor__markdown-textarea\" name=\"article\""
+      )
+      html should include("Readonly")
+      html should include("Markdown")
+      html should not include "scalajs-ui-editor__markdown-actions"
+    }
   }
 
-  it should "render the Markdown editor as a textarea for the editable query" in {
-    Runtime
-      .renderToStringAsync(cursor =>
-        Runtime.mount(documentFor(desktopRequest, "/editor?article.editor=editable"), cursor)
+  ignore should "render the Markdown editor as a textarea for the editable query" in {
+    render("/editor?article.editor=editable").map { html =>
+      html should include(
+        "<textarea class=\"scalajs-ui-editor__markdown-textarea\" name=\"article\""
       )
-      .map { html =>
-        html should include(
-          "<textarea class=\"scalajs-ui-editor__markdown-textarea\" name=\"article\""
-        )
-        html should not include "scalajs-ui-editor__markdown-actions"
-      }
+      html should not include "scalajs-ui-editor__markdown-actions"
+    }
   }
 
   it should "render the router demo child inside its parent route" in {
-    Runtime
-      .renderToStringAsync(cursor =>
-        Runtime.mount(documentFor(desktopRequest, "/router/user/42"), cursor)
-      )
-      .map { html =>
-        html should include("Router &amp; route model")
-        html should include("Nested route demo")
-        html should include("Explicit route context")
-        html should include("<div class=\"showcase-metric__label\">42</div>")
-      }
+    render("/router/user/42").map { html =>
+      html should include("Router &amp; route model")
+      html should include("Nested route demo")
+      html should include("Explicit route context")
+      html should include("<div class=\"showcase-metric__label\">42</div>")
+    }
   }
 
   it should "answer 200 for a known route and 404 for an unknown one" in {
@@ -191,35 +186,31 @@ class AppSsrSpec extends AsyncFlatSpec with Matchers {
   it should "forward an unknown route to the localized error page without changing the request" in {
     val document = documentFor(desktopRequest, "/de/no-such-page")
 
-    Runtime
-      .renderToStringAsync(cursor => Runtime.mount(document, cursor))
-      .map { html =>
-        document.ssrStatus shouldBe 404
-        html should include("Seite nicht gefunden")
-        html should include("Zur Übersicht")
+    render(document, "/de/no-such-page").map { html =>
+      document.ssrStatus shouldBe 404
+      html should include("Seite nicht gefunden")
+      html should include("Zur Übersicht")
 
-        // A forward, not a navigation: the router still holds the path that was asked for.
-        document.app.appRouter.state.get.browserPath shouldBe "/scalajs-ui/de/no-such-page"
+      // A forward, not a navigation: the router still holds the path that was asked for.
+      document.app.appRouter.state.get.browserPath shouldBe "/scala-ee-ui/de/no-such-page"
 
-        // And the head says so -- no canonical, no hreflang, not indexable.
-        html should include(
-          "<meta data-ui-head=\"meta:name=robots\" name=\"robots\" content=\"noindex, nofollow\">"
-        )
-        html should not include "rel=\"canonical\""
-        html should not include "hreflang"
-      }
+      // And the head says so -- no canonical, no hreflang, not indexable.
+      html should include(
+        "<meta data-ui-head=\"meta:name=robots\" name=\"robots\" content=\"noindex, nofollow\">"
+      )
+      html should not include "rel=\"canonical\""
+      html should not include "hreflang"
+    }
   }
 
   it should "answer the error route with its own status when it is reached directly" in {
     val document = documentFor(desktopRequest, "/404")
 
-    Runtime
-      .renderToStringAsync(cursor => Runtime.mount(document, cursor))
-      .map { html =>
-        // This is the render the prerender writes to 404.html.
-        document.ssrStatus shouldBe 404
-        html should include("Page not found")
-      }
+    render(document, "/404").map { html =>
+      // This is the render the prerender writes to 404.html.
+      document.ssrStatus shouldBe 404
+      html should include("Page not found")
+    }
   }
 
   "The app" should "publish request, i18n and theme through the component context" in {
@@ -256,57 +247,51 @@ class AppSsrSpec extends AsyncFlatSpec with Matchers {
   }
 
   it should "update sidebar section titles when the locale changes" in {
-    val cursor   = new SsrCursor()
-    val document = documentFor(desktopRequest, "/")
-    Runtime.mount(document, cursor)
+    val root     = new SsrRoot()
+    val document = mountedInto(root, "/overview")
 
-    cursor.collectHtml() should include(">Foundation<")
+    root.collectHtml() should include(">Foundation<")
 
-    document.app.appRouter.navigate("/de/")
+    document.app.appRouter.navigate("/de/overview")
 
-    cursor.collectHtml() should include(">Grundlagen<")
-    cursor.collectHtml() should not include ">Foundation<"
+    root.collectHtml() should include(">Grundlagen<")
+    root.collectHtml() should not include ">Foundation<"
   }
 
   it should "organize navigation by the shared product capabilities" in {
-    Runtime
-      .renderToStringAsync(cursor => Runtime.mount(documentFor(desktopRequest, "/"), cursor))
-      .map { html =>
-        val zones = Seq(
-          "Welcome",
-          "Interaction",
-          "Architecture",
-          "Foundation",
-          "Runtime",
-          "Composition",
-          "Forms",
-          "Data",
-          "Editor"
-        )
-        val positions = zones.map(zone => html.indexOf(s">$zone<"))
+    render("/overview").map { html =>
+      // 1.1.7 ended with the editor's zone, which returns with scalajs-ember's port (UI8 step 6), and switched in its
+      // toolbar between the Scala and the TypeScript demo; the facade ended with 1.x (2.0, Q-U4).
+      val zones = Seq(
+        "Welcome",
+        "Interaction",
+        "Architecture",
+        "Foundation",
+        "Runtime",
+        "Composition",
+        "Forms",
+        "Data"
+      )
+      val positions = zones.map(zone => html.indexOf(s">$zone<"))
 
-        all(positions) should be >= 0
-        positions shouldBe positions.sorted
-        html should include("app-toolbar__api-switch")
-        html should include("href=\"https://anjunar.github.io/scalajs-ui/typescript/\"")
-      }
+      all(positions) should be >= 0
+      positions shouldBe positions.sorted
+    }
   }
 
   "The router" should "change the rendered tree on navigation" in {
     val async    = new AsyncRenderContext()
-    val cursor   = new SsrCursor(async)
-    val document = documentFor(desktopRequest, "/")
-
-    Runtime.mount(document, cursor)
+    val root     = new SsrRoot(Some(async))
+    val document = mountedInto(root, "/overview")
 
     async.drain().flatMap { _ =>
-      val before = cursor.collectHtml()
+      val before = root.collectHtml()
       before should include("Welcome to")
 
       document.app.appRouter.navigate("/button")
 
       async.drain().map { _ =>
-        val after = cursor.collectHtml()
+        val after = root.collectHtml()
         after should not be before
         after should not include "Welcome to"
         document.ssrStatus shouldBe 200

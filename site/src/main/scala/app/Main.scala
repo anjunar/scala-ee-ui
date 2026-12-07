@@ -17,7 +17,7 @@ object Main {
   /** The runtime of a tree that starts at `url`, in the URL's locale: the root's, given to its environment (6.6). In
     * 1.x the `App` made it itself and provided it in its tree.
     */
-  private def i18nFor(url: String): I18nRuntime =
+  private[app] def i18nFor(url: String): I18nRuntime =
     I18nRuntime.managed(AppI18n.config, Router.localeOf(url, App.routerConfig, AppI18n.config))
 
   @JSExportTopLevel("boot")
