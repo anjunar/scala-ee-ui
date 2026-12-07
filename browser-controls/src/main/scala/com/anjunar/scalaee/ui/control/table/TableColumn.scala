@@ -73,13 +73,14 @@ class TableColumn[S, T](initialText: String = "") extends AbstractCustomComponen
       maxWidthProperty.get,
       resizableProperty.get
     )
-  private[control] val rendererRevisionProperty: Property[Int] = Property(0)
-
-  own(cellRenderer.onChange((_, _) => invalidateRenderer()))
-  own(cellFactoryProperty.onChange((_, _) => invalidateRenderer()))
-
-  private[control] def invalidateRenderer(): Unit =
-    rendererRevisionProperty.set(rendererRevisionProperty.get + 1)
+  /** What a row makes this column's cells with; a row makes them anew when it changes. 1.x counted revisions in a
+    * listener of the two holders. Property delivers a write made inside a batch when the batch ends, and a router
+    * mounts its page inside one, so the count of the column's own configuration arrived after the rows had made their
+    * cells with that configuration, and every cell was made twice (UI8, the landing page). A derived value is current
+    * when a row reads it and changes only when the renderer or the factory does.
+    */
+  private[control] val cellMaking: ReadOnlyProperty[(Option[CellRenderer[S]], Option[CellFactory[S, T]])] =
+    computed((cellRenderer(), cellFactoryProperty()))
 
   private[control] def attach(
       table: TableView[S],

@@ -45,13 +45,12 @@ object AppRoutes {
 
   def routes: Seq[Route] =
     Seq(
-      // The product's landing page (UI8, D4). Its TableView reads the first window of the books before it renders, as
-      // /table does, so that hydration finds the rows the server rendered and asks for nothing again.
+      // The product's landing page (UI8, D4). Its TableView starts from the source's first page, which the source holds
+      // from the start (initialItems), so the route has nothing to wait for: it answers at once, on the server and in
+      // the browser, and hydration adopts the page the server rendered. A route that waits, as /table does for its
+      // paged window, is answered later in the browser, and the router then renders that page anew (1.1.7's router).
       Route.view("/") { _ =>
-        val books = TableViewPage.createRemoteBooks(pageSize = 50)
-        loaded(books.reload(_.copy(offset = 0, limit = 160))) {
-          Route.component { LandingPage.render(books) }
-        }
+        Future.successful(Route.component { LandingPage.render(TableViewPage.createRemoteBooks(pageSize = 50)) })
       },
       Route.view("/overview") { _ =>
         Future.successful(Route.component {

@@ -14,7 +14,8 @@ import com.anjunar.scalaee.ui.dsl.DslLayer
 import com.anjunar.scalaee.ui.html.Div.div
 import com.anjunar.scalaee.ui.html.TextComponent.text
 import com.anjunar.scalaee.ui.browser.{RequestContext, RequestHeaders}
-import com.anjunar.scalaee.property.ListProperty
+import com.anjunar.scalaee.property.{ListProperty, Property}
+import com.anjunar.scalaee.ui.statement.dynamic
 import com.anjunar.scalaee.ui.control.data.ListDataSource
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -369,6 +370,45 @@ class TableViewSpec extends AnyFlatSpec with Matchers {
     relabelled should not include "numeric-header"
     relabelled should include("date-cell")
     relabelled should not include "numeric-cell"
+
+    Runtime.unmount(root)
+  }
+
+  "TableColumn cells" should "be made once when the table is mounted inside a batch, as a router mounts its page" in {
+    // A router mounts its page from a holder's delivery (dynamic), so the page, and the table's configuration with it,
+    // is composed inside Property's batch, whose writes are delivered when it ends (UI8: every cell of the landing
+    // page was made a second time after hydration, and its server node replaced).
+    var rendered                                = 0
+    var nameColumn: TableColumn[String, String] = null
+    val page                                    = new ElementComponent {
+      override val tagName: String = "section"
+      override def compose(): Unit =
+        DslLayer.render(this) {
+          tableView[String](ListProperty("Ada", "Cara")) {
+            nameColumn = column[String, String]("Name") {
+              cell { item => rendered += 1; text(item) {} }
+            }
+          }
+        }
+    }
+    val cursor = new SsrRoot()
+    val root   = Runtime.mountRoot(
+      new ElementComponent {
+        override val tagName: String = "main"
+        override def compose(): Unit =
+          DslLayer.render(this) { dynamic(Property[AbstractComponent](page)) }
+      },
+      cursor,
+      UiServer.environment()
+    )
+
+    rendered shouldBe 2
+    cursor.collectHtml() should include("Cara")
+
+    // A renderer set later makes the cells anew.
+    nameColumn.setCellRenderer(item => text(item.toUpperCase) {})
+    cursor.collectHtml() should include("CARA")
+    rendered shouldBe 2
 
     Runtime.unmount(root)
   }

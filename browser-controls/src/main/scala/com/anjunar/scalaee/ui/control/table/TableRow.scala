@@ -213,7 +213,7 @@ class TableRow[S] private[control] (
         requireTableView(),
         column => {
           val typedColumn = column.asInstanceOf[TableColumn[S, Any]]
-          dynamic(typedColumn.rendererRevisionProperty.map { _ =>
+          dynamic(typedColumn.cellMaking.map { _ =>
             val cell = typedColumn.cellFactoryProperty.get
               .fold(new TableCell[S, Any])(_(typedColumn))
             cell.bind(TableRow.this, typedColumn)
