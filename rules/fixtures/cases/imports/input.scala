@@ -13,6 +13,7 @@ import ui.core.state.{Disposable, ListProperty, Property}
 import ui.core.render.SsrTextNode
 import ui.router.*
 import ui.core.remote.RestRequest
+import ui.core.statement.KeyedChildren
 import org.scalajs.dom
 
 object ButtonPage {

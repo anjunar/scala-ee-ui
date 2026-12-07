@@ -27,3 +27,10 @@ object Lists {
   )
   val remoteOther = RemoteListProperty(load, query, initialItems = seed.toSeq)
 }
+
+final class Panel extends AbstractComponent {
+  override def dispose(): Unit = {
+    println("gone")
+    super.dispose()
+  }
+}

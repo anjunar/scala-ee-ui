@@ -12,6 +12,7 @@ import com.anjunar.scalaee.property.{Subscription, ListProperty, Property}
 import com.anjunar.scalaee.ui.ssr.SsrTextNode
 import com.anjunar.scalaee.ui.router.*
 import com.anjunar.scalaee.ui.control.data.RestRequest
+import com.anjunar.scalaee.ui.statement.KeyedChildren
 import org.scalajs.dom
 
 object ButtonPage {

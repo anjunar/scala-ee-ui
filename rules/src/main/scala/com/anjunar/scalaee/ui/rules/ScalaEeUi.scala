@@ -23,6 +23,7 @@ class ScalaEeUi extends SyntacticRule("ScalaEeUi") {
   override def fix(implicit doc: SyntacticDocument): Patch = {
     val cursors  = cursorNames(doc.tree)
     val renamed  = renamedNames(doc.tree)
+    val aliased  = shadowedRenames(doc.tree, renamed)
     val imports  = doc.tree.collect { case i: Import => i }
     val needed   = scala.collection.mutable.LinkedHashSet.empty[String]
     val patches  = Seq.newBuilder[Patch]
@@ -31,7 +32,7 @@ class ScalaEeUi extends SyntacticRule("ScalaEeUi") {
     patches += rewriteComponents(doc.tree, needed)
     patches += rewriteState(doc.tree)
     patches += rewriteForms(doc.tree)
-    patches += renameUses(doc.tree, renamed)
+    patches += renameUses(doc.tree, renamed, aliased)
     patches += reportByHand(doc.tree)
 
     // What the rewrites need is imported after the file's last import at the top of the file.
@@ -39,7 +40,7 @@ class ScalaEeUi extends SyntacticRule("ScalaEeUi") {
       case fqn if !imports.exists(i => importsName(i, split(fqn)._1, split(fqn)._2)) => s"import $fqn"
     }
     val last = imports.filter(i => i.parent.exists(p => p.is[Source] || p.is[Pkg.Body] || p.is[Pkg])).lastOption
-    imports.foreach(i => patches += rewriteImport(i, if (last.contains(i)) added else Nil))
+    imports.foreach(i => patches += rewriteImport(i, if (last.contains(i)) added else Nil, aliased))
     patches.result().asPatch
   }
 
@@ -86,6 +87,7 @@ class ScalaEeUi extends SyntacticRule("ScalaEeUi") {
     "ui.core.render.SsrCommentNode"         -> "com.anjunar.scalaee.ui.ssr.SsrCommentNode",
     "ui.core.render.SsrHostElement"         -> "com.anjunar.scalaee.ui.ssr.SsrHostElement",
     "ui.core.render.SsrNode"                -> "com.anjunar.scalaee.ui.ssr.SsrNode",
+    "ui.core.render.SsrCursor"              -> "com.anjunar.scalaee.ui.ssr.SsrRoot",
     "ui.core.render.SsrRawTextNode"         -> "com.anjunar.scalaee.ui.ssr.SsrRawTextNode",
     "ui.core.render.SsrTextNode"            -> "com.anjunar.scalaee.ui.ssr.SsrTextNode",
     "ui.core.state.ListDataSource"          -> "com.anjunar.scalaee.ui.control.data.ListDataSource",
@@ -107,14 +109,13 @@ class ScalaEeUi extends SyntacticRule("ScalaEeUi") {
 
   /** A renamed type whose companion's `apply` is another method now: `Disposable(f)` is `Subscription.onClose(f)`. */
   private val companionApplies: Map[String, String] = Map(
-    "Subscription" -> "Subscription.onClose"
+    "Subscription" -> "onClose"
   )
 
   /** Names that are gone; an import of one is dropped, a use of one is reported. */
   private val removed: Map[String, String] = Map(
     "ui.core.render.Cursor"                  -> "the cursor left the signatures (7.6)",
     "ui.core.render.DomCursor"               -> "boot code: UiBrowser.boot (12.1)",
-    "ui.core.render.SsrCursor"               -> "boot code: UiServer.renderToString (12.1)",
     "ui.core.render.HydratingCursor"         -> "boot code: UiBrowser.hydrate (12.1)",
     "ui.core.render.DeferredHydrationCursor" -> "boot code: a hydration boundary (12.1)"
   )
@@ -142,6 +143,10 @@ class ScalaEeUi extends SyntacticRule("ScalaEeUi") {
     "ui.forms.validators.FutureOrPresent"            -> "no time constraint in Validation 1.0",
     "ui.forms.validators.Past"                       -> "no time constraint in Validation 1.0",
     "ui.forms.validators.PastOrPresent"              -> "no time constraint in Validation 1.0",
+    "ui.core.statement.KeyedChildren" ->
+      "the core's keyed foreach, a row per key with a holder (F29); a group set from outside, with transferTo, is the application's own",
+    "ui.core.statement.KeyedChildren.keyedChildren" ->
+      "the core's keyed foreach, foreach(items, key)(row) (6.7)",
     "ui.control.table.TableColumnChildren"           -> "the table's columns",
     "ui.control.table.TableColumnList"               -> "the table's columns"
   )
@@ -174,6 +179,19 @@ class ScalaEeUi extends SyntacticRule("ScalaEeUi") {
       }
     }.flatten.toMap
 
+  /** The renamed names whose new simple name the file already uses for something of its own: ember's `Subscription`,
+    * from a wildcard import of its core, beside 1.1.7's `Disposable`, which is property's `Subscription` now. An import
+    * under the new name would shadow the file's own, so the import keeps the old simple name as its alias,
+    * `import com.anjunar.scalaee.property.Subscription as Disposable`, and the file's uses of it stay as they are.
+    */
+  private def shadowedRenames(tree: Tree, renamed: Map[String, String]): Set[String] = {
+    val targets = renamed.values.toSet
+    val used = tree.collect {
+      case n: Name if (n.is[Term.Name] || n.is[Type.Name]) && targets(n.value) && !insideImport(n) => n.value
+    }.toSet
+    renamed.collect { case (old, now) if used(now) => old }.toSet
+  }
+
   private def isOld(ref: Term.Ref): Boolean = ref.syntax == "ui" || ref.syntax.startsWith("ui.")
 
   /** Whether `i`, once rewritten, imports `name` from `pkg`, by name or by a wildcard. */
@@ -189,12 +207,12 @@ class ScalaEeUi extends SyntacticRule("ScalaEeUi") {
       }
     }
 
-  private def rewriteImport(i: Import, added: Seq[String])(implicit doc: SyntacticDocument): Patch = {
+  private def rewriteImport(i: Import, added: Seq[String], aliased: Set[String])(implicit doc: SyntacticDocument): Patch = {
     val indent = " " * i.pos.startColumn
     if (!i.importers.exists(im => isOld(im.ref))) {
       if (added.isEmpty) Patch.empty else Patch.addRight(i, added.map("\n" + indent + _).mkString)
     } else {
-      val lines = i.importers.flatMap(rewriteImporter) ++ added
+      val lines = i.importers.flatMap(rewriteImporter(_, aliased)) ++ added
       val lints = i.importers.flatMap(importerLints).asPatch
       if (lines.isEmpty) removeStatement(i) + lints
       else Patch.replaceTree(i, lines.mkString("\n" + indent)) + lints
@@ -202,7 +220,7 @@ class ScalaEeUi extends SyntacticRule("ScalaEeUi") {
   }
 
   /** The import lines for one importer: one per target package, in the order of first appearance. */
-  private def rewriteImporter(importer: Importer): Seq[String] =
+  private def rewriteImporter(importer: Importer, aliased: Set[String]): Seq[String] =
     if (!isOld(importer.ref)) Seq("import " + importer.syntax)
     else {
       val prefix  = importer.ref.syntax
@@ -211,7 +229,9 @@ class ScalaEeUi extends SyntacticRule("ScalaEeUi") {
       importer.importees.foreach {
         case Importee.Name(n) =>
           target(prefix + "." + n.value) match {
-            case To(fqn)   => val (p, name) = split(fqn); add(p, name)
+            case To(fqn) =>
+              val (p, name) = split(fqn)
+              add(p, if (aliased(n.value)) s"$name as ${n.value}" else name)
             case Gone(_)   => ()
             case Unchanged => add(prefix, n.value)
           }
@@ -351,14 +371,58 @@ class ScalaEeUi extends SyntacticRule("ScalaEeUi") {
         else byHand(clause.pos, "a cursor in an explicit parameter list: remove it and take what it gave from the browser module (19.1)")
     }
 
-    // Arguments: `render(this, cursor)`, `(using cursor)`.
+    // Arguments: `render(this, cursor)`, `(using cursor)`. The cursor's tokens go with the comma that separates them,
+    // and the other arguments keep theirs, so that what is rewritten inside them (a component composed in place) is
+    // rewritten once. A mount has its own rewrite below.
     val arguments = tree.collect {
-      case clause: Term.ArgClause if clause.values.exists(isCursorRef(_, cursors)) && clause.parent.exists(_.is[Term.Apply]) =>
+      case clause: Term.ArgClause
+          if clause.values.exists(isCursorRef(_, cursors)) && clause.parent.exists {
+            case a: Term.Apply => !isHandledMount(a, cursors)
+            case _             => false
+          } =>
         val kept    = clause.values.filterNot(isCursorRef(_, cursors))
         val isUsing = clause.mod.exists(_.is[Mod.Using])
         if (isUsing && kept.isEmpty) removeClause(clause)
-        else if (isUsing) Patch.replaceTree(clause, s"(using ${kept.map(_.pos.text).mkString(", ")})")
-        else Patch.replaceTree(clause, s"(${kept.map(_.pos.text).mkString(", ")})")
+        else clause.values.filter(isCursorRef(_, cursors)).map(removeArgument(clause, _)).asPatch
+    }
+
+    // Mounts (19.1): `Runtime.mount(c, cursor, Some(parent))` appended a child at its parent's end, through the cursor
+    // compose was given, `summon[Cursor]` or `Runtime.contentCursor(parent)`; the kernel places a child itself now, so
+    // it is `Runtime.mount(c, parent)`, with `Some(index)` as the index. `Runtime.mount(c, DomCursor.root(e))` is the
+    // client render of a tree into an element, `UiBrowser.render(e)(c)`.
+    val mounts = tree.collect {
+      case a: Term.Apply if childMount(a, cursors).nonEmpty =>
+        val m      = childMount(a, cursors).get
+        val values = a.argClause.values
+        val index = m.index.toList.flatMap { i =>
+          val renamed = i match {
+            case Term.Assign(name @ Term.Name("childIndex"), _) => Patch.replaceTree(name, "index")
+            case _                                             => Patch.empty
+          }
+          List(renamed, unwrapSome(someArg(i, "childIndex").get))
+        }
+        (removeTokensBetween(values.head, m.cursor) :: unwrapSome(someArg(m.parent, "parent").get) :: index).asPatch
+      case a @ Term.Apply.After_4_6_0(fun, Term.ArgClause(List(component, root), None)) if domRootOf(a).nonEmpty =>
+        needed += UiBrowserName
+        Patch.replaceTree(fun, s"UiBrowser.render(${domRootOf(a).get.syntax})") + removeTokensBetween(component, root)
+      // `Runtime.mount(c, root)` at a root the file made, in place or as a value in scope, `val cursor = new SsrCursor()`:
+      // a root is mounted with the environment of its render now, `Runtime.mountRoot(c, root, UiServer.environment())`.
+      case a @ Term.Apply.After_4_6_0(fun, Term.ArgClause(List(_, root), None)) if rootMount(a).nonEmpty =>
+        val kind = rootMount(a).get
+        needed += kind.environment
+        Patch.replaceTree(fun, "Runtime.mountRoot") + Patch.addRight(root, s", ${split(kind.environment)._2}.environment()")
+      // The roots themselves: `DomCursor.root(e)` is `new DomRoot(e)`, `HydratingCursor.root(t, async)` is
+      // `new HydratingRoot(t, Some(async))` (12.1). Not inside `Runtime.mount(c, DomCursor.root(e))`, which is
+      // `UiBrowser.render(e)(c)` as a whole.
+      case a @ Term.Apply.After_4_6_0(fun, Term.ArgClause(args, None)) if cursorRootCall(a).nonEmpty && !insideDomRootMount(a) =>
+        val kind = cursorRootCall(a).get
+        needed += kind.cls
+        val context = args.drop(1).map(c => Patch.addLeft(c, "Some(") + Patch.addRight(c, ")"))
+        (Patch.replaceTree(fun, s"new ${split(kind.cls)._2}") :: context).asPatch
+      // 1.x's `new SsrCursor(asyncContext)` took the context; `SsrRoot` takes it as an option.
+      case Term.New(init) if init.tpe.syntax == "SsrCursor" && init.argClauses.flatMap(_.values).size == 1 =>
+        val context = init.argClauses.head.values.head
+        Patch.addLeft(context, "Some(") + Patch.addRight(context, ")")
     }
 
     // Queries: `cursor.isBrowser`, `summon[Cursor].isBrowser`, `Cursor.isBrowser` to the browser module's functions.
@@ -372,13 +436,19 @@ class ScalaEeUi extends SyntacticRule("ScalaEeUi") {
           case Term.Name(v) => declaringDef(s, v).exists(isHookWithExplicitCursor(_, v))
           case _            => false
         }
-        if (!inHook) replaced
-        else if (name.value != "afterHydration") Patch.replaceTree(s, s"Rendering.${name.value}(using this)")
-        else
-          s.parent match {
-            case Some(a: Term.Apply) if a.fun eq s => replaced + Patch.addRight(a, "(using this)")
-            case _ => replaced + byHand(s.pos, "afterHydration without its callback: pass the component (using this)")
-          }
+        val callback = s.parent match {
+          case Some(a: Term.Apply) if (a.fun eq s) && name.value == "afterHydration" => hydrationCallback(a)
+          case _                                                                     => Patch.empty
+        }
+        callback + {
+          if (!inHook) replaced
+          else if (name.value != "afterHydration") Patch.replaceTree(s, s"Rendering.${name.value}(using this)")
+          else
+            s.parent match {
+              case Some(a: Term.Apply) if a.fun eq s => replaced + Patch.addRight(a, "(using this)")
+              case _ => replaced + byHand(s.pos, "afterHydration without its callback: pass the component (using this)")
+            }
+        }
     }
 
     // Every other use of a cursor is the application's own: reported (19.1, the by-hand column).
@@ -387,22 +457,210 @@ class ScalaEeUi extends SyntacticRule("ScalaEeUi") {
         byHand(s.pos, s"`${s.syntax}`: a cursor's operation (sub, before, fresh, claim…) has no counterpart; see 7.6 and 12.1")
       case n @ Term.Name(v) if cursors.contains(v) && !handledCursorUse(n) =>
         byHand(n.pos, s"the cursor `$v` is used beyond its signature: by hand (19.1)")
-      case n: Term.New if n.init.tpe.syntax.endsWith("Cursor") =>
+      case n: Term.New if n.init.tpe.syntax.endsWith("Cursor") && n.init.tpe.syntax != "SsrCursor" =>
         byHand(n.pos, s"a ${n.init.tpe.syntax} made by hand is boot code: UiBrowser.boot or UiServer.renderToString (12.1)")
       case g: Defn.GivenAlias if containsCursor(g.decltpe) =>
         byHand(g.pos, "a given cursor: the browser module's roots take its place (12.1)")
-      // Mounting at a cursor and rendering to a string are boot code (19.1, the by-hand column).
-      case a @ Term.Apply.After_4_6_0(Term.Select(Term.Name("Runtime"), Term.Name("mount")), Term.ArgClause(args, _))
-          if args.size >= 2 =>
-        byHand(
-          a.pos,
-          "Runtime.mount at a cursor is boot code: UiBrowser.render, UiBrowser.hydrate or UiBrowser.boot (12.1)"
-        )
+      // Mounting at any other cursor and rendering to a string are boot code (19.1, the by-hand column).
+      case a: Term.Apply if isRuntimeMount(a) && a.argClause.values.size >= 2 && !isHandledMount(a, cursors) =>
+        val values = a.argClause.values
+        if (values.size >= 3 && someArg(values(2), "parent").nonEmpty)
+          byHand(
+            a.pos,
+            "Runtime.mount of a child at a cursor's position: the kernel places a child itself, " +
+              "Runtime.mount(child, parent, index) (6.5)"
+          )
+        else
+          byHand(
+            a.pos,
+            "Runtime.mount at a cursor is boot code: UiBrowser.render, UiBrowser.hydrate or UiBrowser.boot (12.1)"
+          )
+      case a: Term.Apply if isContentCursor(a) && !a.parent.exists {
+            case clause: Term.ArgClause => clause.parent.exists { case m: Term.Apply => isHandledMount(m, cursors); case _ => false }
+            case _                      => false
+          } =>
+        byHand(a.pos, "Runtime.contentCursor: a child is mounted at its parent's end by Runtime.mount(child, parent) (6.5)")
       case s @ Term.Select(Term.Name("Runtime"), Term.Name(m)) if m == "renderToString" || m == "renderToStringAsync" =>
         byHand(s.pos, s"Runtime.$m is UiServer.$m(environment)(component) (12.1)")
     }
 
-    (functionTypes ++ clauses ++ arguments ++ queries ++ others).asPatch
+    (functionTypes ++ clauses ++ arguments ++ mounts ++ queries ++ others).asPatch
+  }
+
+  private val UiBrowserName = "com.anjunar.scalaee.ui.browser.UiBrowser"
+
+  /** 1.x's `afterHydration(() => body)` took a function; the browser module's takes a block, `afterHydration { body }`
+    * (12.1). A lambda loses its `() =>`, a function value is called. Kept as it was, the lambda would compile to a value
+    * that is discarded (Scala 3.9 warns, E190), and the callback would never run.
+    */
+  private def hydrationCallback(a: Term.Apply)(implicit doc: SyntacticDocument): Patch =
+    a.argClause.values match {
+      case List(arg) =>
+        val lambda = arg match {
+          case f: Term.Function                   => Some(f)
+          case Term.Block(List(f: Term.Function)) => Some(f)
+          case _                                  => None
+        }
+        lambda match {
+          case Some(f) if f.paramClause.values.isEmpty =>
+            val all   = doc.tree.tokens
+            val first = all.indexWhere(t => t.start == f.pos.start && !t.is[Token.Whitespace])
+            val arrow = all.indexWhere(t => t.is[Token.RightArrow], first)
+            val after = all.lift(arrow + 1)
+            // `(() => x)` to `(x)`; `{ () =>` at a line's end to `{`.
+            val trailing = after.filter(_.is[Token.Space]).toList
+            val leading  =
+              if (after.exists(t => t.is[Token.LF] || t.is[Token.CR])) all.lift(first - 1).filter(_.is[Token.Space]).toList
+              else Nil
+            Patch.removeTokens(leading ++ all.slice(first, arrow + 1) ++ trailing)
+          case Some(f) => byHand(f.pos, "afterHydration's callback takes no parameters: its body, as a block")
+          case None    => Patch.addRight(arg, "()")
+        }
+      case _ => Patch.empty
+    }
+
+  private def isRuntimeMount(a: Term.Apply): Boolean = a.fun match {
+    case Term.Select(Term.Name("Runtime"), Term.Name("mount")) => true
+    case _                                                     => false
+  }
+
+  /** `Runtime.contentCursor(owner)`: 1.x's cursor at the end of a mounted component's content. */
+  private def isContentCursor(t: Tree): Boolean = t match {
+    case Term.Apply.After_4_6_0(Term.Select(Term.Name("Runtime"), Term.Name("contentCursor")), _) => true
+    case _                                                                                       => false
+  }
+
+  /** A 1.x mount of a child at its parent's end: the cursor, `Some(parent)`, and `Some(index)` if one is given. */
+  private final case class ChildMount(cursor: Term, parent: Term, index: Option[Term])
+
+  private def childMount(a: Term.Apply, cursors: Set[String]): Option[ChildMount] =
+    if (!isRuntimeMount(a) || a.argClause.mod.nonEmpty) None
+    else
+      a.argClause.values match {
+        case _ :: cursor :: parent :: rest
+            if (isCursorValue(cursor, cursors) || isContentCursor(cursor)) && someArg(parent, "parent").nonEmpty &&
+              rest.size <= 1 && rest.forall(someArg(_, "childIndex").nonEmpty) =>
+          Some(ChildMount(cursor, parent, rest.headOption))
+        case _ => None
+      }
+
+  /** `Runtime.mount(c, DomCursor.root(e))` with a plain `e`: the element. */
+  private def domRootOf(a: Term.Apply): Option[Term] =
+    if (!isRuntimeMount(a)) None
+    else
+      a.argClause.values match {
+        case List(_, Term.Apply.After_4_6_0(Term.Select(Term.Name("DomCursor"), Term.Name("root")), Term.ArgClause(List(e), None)))
+            if isPath(e) =>
+          Some(e)
+        case _ => None
+      }
+
+  private def isPath(t: Term): Boolean = t match {
+    case _: Term.Name         => true
+    case _: Term.This         => true
+    case Term.Select(q, _)    => isPath(q)
+    case _                    => false
+  }
+
+  private val UiServerName = "com.anjunar.scalaee.ui.ssr.UiServer"
+
+  /** A root of a render (12.1): its class now, and the object whose `environment()` its mount takes. */
+  private final case class RootKind(cls: String, environment: String)
+
+  private val DomRootKind       = RootKind("com.anjunar.scalaee.ui.browser.DomRoot", UiBrowserName)
+  private val HydratingRootKind = RootKind("com.anjunar.scalaee.ui.browser.HydratingRoot", UiBrowserName)
+  private val SsrRootKind       = RootKind("com.anjunar.scalaee.ui.ssr.SsrRoot", UiServerName)
+
+  /** `DomCursor.root(e)` or `HydratingCursor.root(t)`, each with an optional async context: 1.x's roots as cursors. */
+  private def cursorRootCall(a: Term.Apply): Option[RootKind] = a match {
+    case Term.Apply.After_4_6_0(Term.Select(Term.Name(owner), Term.Name("root")), Term.ArgClause(args, None))
+        if args.size == 1 || args.size == 2 =>
+      owner match {
+        case "DomCursor"       => Some(DomRootKind)
+        case "HydratingCursor" => Some(HydratingRootKind)
+        case _                 => None
+      }
+    case _ => None
+  }
+
+  /** A root made in place: `DomCursor.root(e)`, `HydratingCursor.root(t)` or `new SsrCursor(…)`. */
+  private def rootMade(t: Term): Option[RootKind] = t match {
+    case a: Term.Apply                                     => cursorRootCall(a)
+    case Term.New(init) if init.tpe.syntax == "SsrCursor" => Some(SsrRootKind)
+    case _                                                 => None
+  }
+
+  /** `Runtime.mount(c, root)` at a root made in place or at a value whose definition in scope made one. */
+  private def rootMount(a: Term.Apply): Option[RootKind] =
+    if (!isRuntimeMount(a) || a.argClause.mod.nonEmpty || domRootOf(a).nonEmpty) None
+    else
+      a.argClause.values match {
+        case List(_, n: Term.Name) => definitionOf(n).flatMap(rootMade)
+        case List(_, root)         => rootMade(root)
+        case _                     => None
+      }
+
+  /** The right-hand side of the `val` or `var` that `n` names: the nearest above it in its blocks, a member of its
+    * templates, or a top-level one; none where a parameter of the same name is in between.
+    */
+  private def definitionOf(n: Term.Name): Option[Term] = {
+    def bound(stats: List[Stat], before: Int): Option[Term] =
+      stats.filter(_.pos.end <= before).reverse.collectFirst {
+        case Defn.Val(_, List(Pat.Var(Term.Name(v))), _, rhs) if v == n.value                 => rhs
+        case Defn.Var.After_4_7_2(_, List(Pat.Var(Term.Name(v))), _, rhs) if v == n.value => rhs
+      }
+    def parameters(t: Tree): Seq[String] = t match {
+      case d: Defn.Def      => d.paramClauseGroups.flatMap(_.paramClauses).flatMap(_.values).map(_.name.value)
+      case f: Term.Function => f.paramClause.values.map(_.name.value)
+      case _                => Nil
+    }
+    def loop(at: Option[Tree]): Option[Term] = at match {
+      case None                                          => None
+      case Some(p) if parameters(p).contains(n.value)    => None
+      case Some(b: Term.Block)                           => bound(b.stats, n.pos.start).orElse(loop(b.parent))
+      case Some(b: Template.Body)                        => bound(b.stats, Int.MaxValue).orElse(loop(b.parent))
+      case Some(b: Pkg.Body)                             => bound(b.stats, Int.MaxValue).orElse(loop(b.parent))
+      case Some(p)                                       => loop(p.parent)
+    }
+    loop(n.parent)
+  }
+
+  /** `DomCursor` or `HydratingCursor` as the owner of a root the cursor rules rewrite. */
+  private def isRootOwner(n: Term.Name): Boolean = n.parent.exists {
+    case s @ Term.Select(q, Term.Name("root")) if q eq n =>
+      s.parent.exists {
+        case a: Term.Apply => (a.fun eq s) && cursorRootCall(a).nonEmpty
+        case _             => false
+      }
+    case _ => false
+  }
+
+  private def isHandledMount(a: Term.Apply, cursors: Set[String]): Boolean =
+    childMount(a, cursors).nonEmpty || domRootOf(a).nonEmpty || rootMount(a).nonEmpty
+
+  /** `Some(x)` or `name = Some(x)`: the `Some(x)`. */
+  private def someArg(t: Term, name: String): Option[Term.Apply] = t match {
+    case s @ Term.Apply.After_4_6_0(Term.Name("Some"), Term.ArgClause(List(_), None)) => Some(s)
+    case Term.Assign(Term.Name(n), rhs) if n == name                              => someArg(rhs, name)
+    case _                                                                         => None
+  }
+
+  /** `Some(x)` to `x`, by its own tokens: what is rewritten inside `x` stays rewritten. */
+  private def unwrapSome(s: Term.Apply): Patch =
+    Patch.removeToken(s.fun.tokens.head) + Patch.removeToken(s.argClause.tokens.head) + Patch.removeToken(s.argClause.tokens.last)
+
+  /** The tokens after `before` up to the end of `last`: `, cursor` after the argument before it. */
+  private def removeTokensBetween(before: Tree, last: Tree)(implicit doc: SyntacticDocument): Patch =
+    Patch.removeTokens(doc.tree.tokens.filter(t => t.start >= before.pos.end && t.end <= last.pos.end))
+
+  /** A cursor argument with the comma that separates it from its neighbour. */
+  private def removeArgument(clause: Term.ArgClause, arg: Term)(implicit doc: SyntacticDocument): Patch = {
+    val values = clause.values
+    val i      = values.indexWhere(_ eq arg)
+    if (i > 0) removeTokensBetween(values(i - 1), arg)
+    else if (values.size > 1)
+      Patch.removeTokens(doc.tree.tokens.filter(t => t.start >= arg.pos.start && t.end <= values(1).pos.start))
+    else Patch.removeTokens(arg.tokens)
   }
 
   /** The nearest enclosing method that declares a parameter `name`. */
@@ -592,23 +850,37 @@ class ScalaEeUi extends SyntacticRule("ScalaEeUi") {
   // ---------------------------------------------------------------------------------------------------------------
   // Renamed names and the by-hand column
 
-  private def renameUses(tree: Tree, renamed: Map[String, String]): Patch =
+  private def renameUses(tree: Tree, renamed: Map[String, String], aliased: Set[String]): Patch =
     if (renamed.isEmpty) Patch.empty
     else
       tree.collect {
-        // `Disposable(f)`: the companion's apply is another method of the new type.
+        // `Disposable(f)`: the companion's apply is another method of the new type. Under an alias (see
+        // `shadowedRenames`) the alias stays: `Disposable.onClose(f)`.
         case n @ Term.Name(v)
             if renamed.get(v).exists(companionApplies.contains) && !insideImport(n) && n.parent.exists {
               case a: Term.Apply => a.fun eq n
               case _             => false
             } =>
-          Patch.replaceTree(n, companionApplies(renamed(v)))
+          val owner = if (aliased(v)) v else renamed(v)
+          Patch.replaceTree(n, s"$owner.${companionApplies(renamed(v))}")
         // `addDisposable` is rewritten everywhere by the state rules, imported or inherited.
         case n: Name
-            if renamed.contains(n.value) && n.value != "addDisposable" && !insideImport(n) &&
+            if renamed.contains(n.value) && !aliased(n.value) && n.value != "addDisposable" && !insideImport(n) &&
               (n.is[Type.Name] || n.is[Term.Name]) =>
           Patch.replaceTree(n, renamed(n.value))
       }.asPatch
+
+  /** `DomCursor` in `Runtime.mount(c, DomCursor.root(e))`, which the mount rules rewrite to `UiBrowser.render`. */
+  private def insideDomRootMount(t: Tree): Boolean = {
+    def loop(at: Option[Tree]): Boolean = at match {
+      case Some(a: Term.Apply) if domRootOf(a).nonEmpty =>
+        val root = a.argClause.values(1).pos
+        t.pos.start >= root.start && t.pos.end <= root.end
+      case Some(p) => loop(p.parent)
+      case None    => false
+    }
+    loop(t.parent)
+  }
 
   private def insideImport(t: Tree): Boolean = t.parent match {
     case Some(_: Import) => true
@@ -625,19 +897,35 @@ class ScalaEeUi extends SyntacticRule("ScalaEeUi") {
       }
     }.flatten.toMap
 
+  private def enclosingTemplate(t: Tree): Option[Template] = t.parent match {
+    case Some(templ: Template) => Some(templ)
+    case Some(_: Template.Body) => t.parent.flatMap(enclosingTemplate)
+    case Some(_)                => None
+    case None                   => None
+  }
+
   private def reportByHand(tree: Tree): Patch = {
     val gone = goneNames(tree)
     tree.collect {
       // `HydratingCursor.root(…)`: a gone name used as a value, not as a type the cursor rules remove.
-      case n @ Term.Name(v) if gone.contains(v) && !insideImport(n) && !n.parent.exists {
+      case n @ Term.Name(v) if gone.contains(v) && !insideImport(n) && !insideDomRootMount(n) && !isRootOwner(n) && !n.parent.exists {
             case Term.Select(q, sel) => (q eq n) && renderingQueries.contains(sel.value)
             case _                   => false
           } =>
         byHand(n.pos, s"$v is gone: ${gone(v)}")
       case s @ Term.Select(_, Term.Name("setAlways")) =>
         byHand(s.pos, "setAlways: a write that must notify although the value is equal; Property has none (2.0, 14.2)")
-      case s @ Term.Select(_, Term.Name("dispose")) =>
+      case s @ Term.Select(q, Term.Name("dispose")) if !q.is[Term.Super] =>
         byHand(s.pos, "dispose(): on a handle it is close() (2.0, 14.2); a component's own dispose() stays")
+      // A component's `dispose()` is the kernel's and final (6.5): what an override did goes to `onDispose()`, which runs
+      // after the children are disposed, so code that ran before `super.dispose()` runs later now.
+      case d @ Defn.Def.After_4_7_3(mods, Term.Name("dispose"), _, _, _)
+          if mods.exists(_.is[Mod.Override]) && enclosingTemplate(d).exists(_.inits.exists(_.tpe.syntax.endsWith("Component"))) =>
+        byHand(
+          d.name.pos,
+          "a component's dispose() is final: its clean-up goes to onDispose(), which runs after the children are " +
+            "disposed (6.5)"
+        )
       case a @ Term.Apply.After_4_6_0(Term.Select(Term.Name("I18nRuntime"), Term.Name("provide")), _) =>
         byHand(
           a.pos,

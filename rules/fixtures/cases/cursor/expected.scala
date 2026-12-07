@@ -1,6 +1,6 @@
 package app
 
-import com.anjunar.scalaee.ui.component.AbstractComponent
+import com.anjunar.scalaee.ui.component.{AbstractComponent, Runtime}
 import com.anjunar.scalaee.ui.dsl.DslLayer.{child, render}
 import com.anjunar.scalaee.ui.html.Div.div
 import com.anjunar.scalaee.ui.browser.Rendering
@@ -36,4 +36,30 @@ final class Later extends AbstractComponent {
   override def afterCompose(): Unit = Rendering.afterHydration {
     println("hydrated")
   }(using this)
+}
+
+final class Soon extends AbstractComponent {
+  private def ready(): Unit = println("ready")
+  override def afterCompose(): Unit = Rendering.afterHydration(ready())(using this)
+}
+
+final class Hook(callback: () => Unit) extends AbstractComponent {
+  override def afterCompose(): Unit = Rendering.afterHydration(callback())(using this)
+}
+
+final class Row extends ElementComponent {
+  val tagName = "li"
+  override def compose(): Unit = {
+    Runtime.mount(new Label("a"), this)
+    Runtime.mount(
+      new Label("b"),
+      this
+    )
+    Runtime.mount(new Label("c"), parent = this, index = 0)
+    Runtime.mount(new AbstractComponent {
+      override def compose(): Unit = Runtime.mount(new Label("d"), this)
+    }, this)
+  }
+  def append(): Unit = Runtime.mount(new Label("e"), this)
+  def before(cursor: Cursor): Unit = Runtime.mount(new Label("f"), cursor.before(host), Some(this))
 }
