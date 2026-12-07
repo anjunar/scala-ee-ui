@@ -8,7 +8,6 @@ import com.anjunar.scalaee.ui.javafx.fx.ownFx
 import com.anjunar.scalaee.ui.javafx.text.FxTextValue
 import com.anjunar.scalaee.ui.javafx.component.NodeComponent
 import com.anjunar.scalaee.ui.javafx.fx.{FxBooleanSource, FxDoubleSource, FxThreadGuard}
-import javafx.beans.Observable
 import javafx.beans.value.ObservableValue
 import javafx.scene.{AccessibleRole, Cursor as JfxCursor, Node}
 
@@ -77,7 +76,7 @@ object NodeDsl {
     n.setVisible(value)
   }
 
-  def visible_=[C <: AbstractComponent, S <: Observable](value: S)(using
+  def visible_=[C <: AbstractComponent, S](value: S)(using
       scope: C
   )(using ev: C <:< NodeComponent[?], src: FxBooleanSource[S]): Unit = {
     val comp = ev(scope)
@@ -103,7 +102,7 @@ object NodeDsl {
     n.setManaged(value)
   }
 
-  def managed_=[C <: AbstractComponent, S <: Observable](value: S)(using
+  def managed_=[C <: AbstractComponent, S](value: S)(using
       scope: C
   )(using ev: C <:< NodeComponent[?], src: FxBooleanSource[S]): Unit = {
     val comp = ev(scope)
@@ -134,7 +133,7 @@ object NodeDsl {
     n.setManaged(value)
   }
 
-  def visibleAndManaged_=[C <: AbstractComponent, S <: Observable](value: S)(using
+  def visibleAndManaged_=[C <: AbstractComponent, S](value: S)(using
       scope: C
   )(using ev: C <:< NodeComponent[?], src: FxBooleanSource[S]): Unit = {
     val comp = ev(scope)
@@ -163,7 +162,7 @@ object NodeDsl {
     n.setDisable(value)
   }
 
-  def disable_=[C <: AbstractComponent, S <: Observable](value: S)(using
+  def disable_=[C <: AbstractComponent, S](value: S)(using
       scope: C
   )(using ev: C <:< NodeComponent[?], src: FxBooleanSource[S]): Unit = {
     val comp = ev(scope)
@@ -191,7 +190,7 @@ object NodeDsl {
     n.setOpacity(value)
   }
 
-  def opacity_=[C <: AbstractComponent, S <: Observable](value: S)(using
+  def opacity_=[C <: AbstractComponent, S](value: S)(using
       scope: C
   )(using ev: C <:< NodeComponent[?], src: FxDoubleSource[S]): Unit = {
     val comp = ev(scope)
@@ -221,7 +220,7 @@ object NodeDsl {
     n.setMouseTransparent(value)
   }
 
-  def mouseTransparent_=[C <: AbstractComponent, S <: Observable](value: S)(using
+  def mouseTransparent_=[C <: AbstractComponent, S](value: S)(using
       scope: C
   )(using ev: C <:< NodeComponent[?], src: FxBooleanSource[S]): Unit = {
     val comp = ev(scope)
@@ -262,7 +261,7 @@ object NodeDsl {
     n.setFocusTraversable(value)
   }
 
-  def focusTraversable_=[C <: AbstractComponent, S <: Observable](value: S)(using
+  def focusTraversable_=[C <: AbstractComponent, S](value: S)(using
       scope: C
   )(using ev: C <:< NodeComponent[?], src: FxBooleanSource[S]): Unit = {
     val comp = ev(scope)

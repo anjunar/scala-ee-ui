@@ -886,7 +886,7 @@ object TableView {
   )(using ev: C <:< BaseTableColumn[?]): Unit =
     ev(scope).native.setVisible(value)
 
-  def columnVisible_=[C <: AbstractComponent, S <: Observable](value: S)(using
+  def columnVisible_=[C <: AbstractComponent, S](value: S)(using
       scope: C
   )(using ev: C <:< BaseTableColumn[?], src: FxBooleanSource[S]): Unit = {
     val col = ev(scope)

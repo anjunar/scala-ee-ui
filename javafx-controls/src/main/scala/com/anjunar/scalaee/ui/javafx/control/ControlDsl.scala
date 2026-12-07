@@ -11,7 +11,7 @@ import com.anjunar.scalaee.ui.javafx.text.FxTextValue
 import com.anjunar.scalaee.ui.javafx.control.input.Tooltip
 import com.anjunar.scalaee.ui.javafx.component.{NodeComponent, FxSlotComponent}
 import com.anjunar.scalaee.ui.javafx.fx.{FxBooleanSource, FxObservables, FxThreadGuard}
-import javafx.beans.{Observable, property as jfxp}
+import javafx.beans.property as jfxp
 import javafx.beans.value.ObservableValue
 import javafx.collections.ObservableList
 import javafx.scene.{Node, control as jfxc}
@@ -76,7 +76,7 @@ object ControlDsl {
     ev(scope).setEditableValue(value)
   }
 
-  def editable_=[C <: AbstractComponent, S <: Observable](value: S)(using
+  def editable_=[C <: AbstractComponent, S](value: S)(using
       scope: C
   )(using ev: C <:< HasEditable, src: FxBooleanSource[S]): Unit = {
     scope.checkAlive("editable_=")
@@ -100,7 +100,7 @@ object ControlDsl {
     ev(scope).setSelectedValue(value)
   }
 
-  def selected_=[C <: AbstractComponent, S <: Observable](value: S)(using
+  def selected_=[C <: AbstractComponent, S](value: S)(using
       scope: C
   )(using ev: C <:< HasSelected, src: FxBooleanSource[S]): Unit = {
     scope.checkAlive("selected_=")

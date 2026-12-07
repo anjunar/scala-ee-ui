@@ -8,7 +8,6 @@ import com.anjunar.scalaee.ui.dsl.DslLayer
 import com.anjunar.scalaee.ui.javafx.fx.ownFx
 import com.anjunar.scalaee.ui.javafx.component.NodeComponent
 import com.anjunar.scalaee.ui.javafx.fx.{FxBooleanSource, FxDoubleSource, FxThreadGuard}
-import javafx.beans.Observable
 import javafx.beans.value.ObservableValue
 import javafx.geometry.Rectangle2D
 import javafx.scene.{canvas as jfxcv, image as jfxi}
@@ -88,7 +87,7 @@ object ImageView {
     n.setFitWidth(value)
   }
 
-  def fitWidth_=[C <: AbstractComponent, S <: Observable](value: S)(using
+  def fitWidth_=[C <: AbstractComponent, S](value: S)(using
       scope: C
   )(using ev: C <:< ImageView, src: FxDoubleSource[S]): Unit = {
     val comp = ev(scope)
@@ -111,7 +110,7 @@ object ImageView {
     n.setFitHeight(value)
   }
 
-  def fitHeight_=[C <: AbstractComponent, S <: Observable](value: S)(using
+  def fitHeight_=[C <: AbstractComponent, S](value: S)(using
       scope: C
   )(using ev: C <:< ImageView, src: FxDoubleSource[S]): Unit = {
     val comp = ev(scope)
@@ -134,7 +133,7 @@ object ImageView {
     n.setPreserveRatio(value)
   }
 
-  def preserveRatio_=[C <: AbstractComponent, S <: Observable](value: S)(using
+  def preserveRatio_=[C <: AbstractComponent, S](value: S)(using
       scope: C
   )(using ev: C <:< ImageView, src: FxBooleanSource[S]): Unit = {
     val comp = ev(scope)
@@ -183,7 +182,7 @@ object Canvas {
     n.setWidth(value)
   }
 
-  def canvasWidth_=[C <: AbstractComponent, S <: Observable](value: S)(using
+  def canvasWidth_=[C <: AbstractComponent, S](value: S)(using
       scope: C
   )(using ev: C <:< Canvas, src: FxDoubleSource[S]): Unit = {
     val comp = ev(scope)
@@ -206,7 +205,7 @@ object Canvas {
     n.setHeight(value)
   }
 
-  def canvasHeight_=[C <: AbstractComponent, S <: Observable](value: S)(using
+  def canvasHeight_=[C <: AbstractComponent, S](value: S)(using
       scope: C
   )(using ev: C <:< Canvas, src: FxDoubleSource[S]): Unit = {
     val comp = ev(scope)

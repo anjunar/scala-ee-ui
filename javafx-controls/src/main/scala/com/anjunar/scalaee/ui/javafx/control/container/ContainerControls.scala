@@ -13,7 +13,7 @@ import com.anjunar.scalaee.ui.javafx.control.{ControlComponent, HasContextMenu, 
 import com.anjunar.scalaee.ui.javafx.component.{JfxHostNode, ObservableListChildHost, FxSlotComponent}
 import com.anjunar.scalaee.ui.javafx.dsl.HasOrientation
 import com.anjunar.scalaee.ui.javafx.fx.{FxBooleanSource, FxIntSource, FxObservables, FxThreadGuard}
-import javafx.beans.{Observable, property as jfxp}
+import javafx.beans.property as jfxp
 import javafx.collections.{ListChangeListener, ObservableList}
 import javafx.event.{Event, EventHandler}
 import javafx.geometry.Orientation
@@ -308,7 +308,7 @@ object TitledPane {
     n.setExpanded(value)
   }
 
-  def expanded_=[C <: AbstractComponent, S <: Observable](value: S)(using
+  def expanded_=[C <: AbstractComponent, S](value: S)(using
       scope: C
   )(using ev: C <:< TitledPane, src: FxBooleanSource[S]): Unit = {
     val comp = ev(scope)
@@ -457,7 +457,7 @@ object Pagination {
   )(using ev: C <:< Pagination): Unit =
     ev(scope).node.setPageCount(value)
 
-  def pageCount[C <: AbstractComponent, S <: Observable](value: S)(using
+  def pageCount[C <: AbstractComponent, S](value: S)(using
       scope: C
   )(using ev: C <:< Pagination, src: FxIntSource[S]): Unit = {
     val comp = ev(scope)
@@ -560,7 +560,7 @@ object TabPane {
   )(using ev: C <:< Tab): Unit =
     ev(scope).fxTab.setClosable(value)
 
-  def tabClosable_=[C <: AbstractComponent, S <: Observable](value: S)(using
+  def tabClosable_=[C <: AbstractComponent, S](value: S)(using
       scope: C
   )(using ev: C <:< Tab, src: FxBooleanSource[S]): Unit = {
     val t = ev(scope)
@@ -630,7 +630,7 @@ object TabPane {
   )(using ev: C <:< TabPane): Unit =
     ev(scope).node.getSelectionModel.select(index)
 
-  def selectedTabIndex_=[C <: AbstractComponent, S <: Observable](indexSource: S)(using
+  def selectedTabIndex_=[C <: AbstractComponent, S](indexSource: S)(using
       scope: C
   )(using ev: C <:< TabPane, src: FxIntSource[S]): Unit = {
     val comp = ev(scope)

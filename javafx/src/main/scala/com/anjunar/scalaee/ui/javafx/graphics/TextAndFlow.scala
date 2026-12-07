@@ -9,7 +9,6 @@ import com.anjunar.scalaee.ui.javafx.fx.ownFx
 import com.anjunar.scalaee.ui.javafx.text.FxTextValue
 import com.anjunar.scalaee.ui.javafx.component.{NodeComponent, PaneComponent}
 import com.anjunar.scalaee.ui.javafx.fx.{FxBooleanSource, FxDoubleSource, FxThreadGuard}
-import javafx.beans.Observable
 import javafx.beans.value.ObservableValue
 import javafx.scene.paint.Paint
 import javafx.scene.{shape as jfxs, text as jfxt}
@@ -96,7 +95,7 @@ object ShapeDsl {
     s.setStrokeWidth(value)
   }
 
-  def strokeWidth_=[C <: AbstractComponent, S <: Observable](value: S)(using
+  def strokeWidth_=[C <: AbstractComponent, S](value: S)(using
       scope: C
   )(using ev: C <:< ShapeComponent[?], src: FxDoubleSource[S]): Unit = {
     val comp = ev(scope)
@@ -121,7 +120,7 @@ object ShapeDsl {
     s.setSmooth(value)
   }
 
-  def smooth_=[C <: AbstractComponent, S <: Observable](value: S)(using
+  def smooth_=[C <: AbstractComponent, S](value: S)(using
       scope: C
   )(using ev: C <:< ShapeComponent[?], src: FxBooleanSource[S]): Unit = {
     val comp = ev(scope)
@@ -191,7 +190,7 @@ object Text {
     n.setWrappingWidth(value)
   }
 
-  def wrappingWidth_=[C <: AbstractComponent, S <: Observable](value: S)(using
+  def wrappingWidth_=[C <: AbstractComponent, S](value: S)(using
       scope: C
   )(using ev: C <:< Text, src: FxDoubleSource[S]): Unit = {
     val comp = ev(scope)
@@ -267,7 +266,7 @@ object TextFlow {
     n.setLineSpacing(value)
   }
 
-  def lineSpacing_=[C <: AbstractComponent, S <: Observable](value: S)(using
+  def lineSpacing_=[C <: AbstractComponent, S](value: S)(using
       scope: C
   )(using ev: C <:< TextFlow, src: FxDoubleSource[S]): Unit = {
     val comp = ev(scope)

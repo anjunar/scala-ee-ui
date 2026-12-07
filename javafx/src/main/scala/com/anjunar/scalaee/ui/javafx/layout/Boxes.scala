@@ -6,7 +6,6 @@ import com.anjunar.scalaee.ui.javafx.fx.ownFx
 import com.anjunar.scalaee.ui.javafx.component.PaneComponent
 import com.anjunar.scalaee.ui.javafx.dsl.{HasAlignment, HasSpacing}
 import com.anjunar.scalaee.ui.javafx.fx.{FxBooleanSource, FxThreadGuard}
-import javafx.beans.Observable
 import javafx.geometry.{Insets, Pos}
 import javafx.scene.{Node, layout as jfxl}
 
@@ -44,7 +43,7 @@ object VBox {
     n.setFillWidth(value)
   }
 
-  def fillWidth_=[C <: AbstractComponent, S <: Observable](value: S)(using
+  def fillWidth_=[C <: AbstractComponent, S](value: S)(using
       scope: C
   )(using ev: C <:< VBox, src: FxBooleanSource[S]): Unit = {
     val comp = ev(scope)
@@ -93,7 +92,7 @@ object HBox {
     n.setFillHeight(value)
   }
 
-  def fillHeight_=[C <: AbstractComponent, S <: Observable](value: S)(using
+  def fillHeight_=[C <: AbstractComponent, S](value: S)(using
       scope: C
   )(using ev: C <:< HBox, src: FxBooleanSource[S]): Unit = {
     val comp = ev(scope)

@@ -6,7 +6,6 @@ import com.anjunar.scalaee.ui.javafx.fx.FxBridgeScope
 import com.anjunar.scalaee.ui.component.AbstractComponent
 import com.anjunar.scalaee.ui.javafx.fx.ownFx
 import com.anjunar.scalaee.ui.javafx.fx.FxDoubleSource
-import javafx.beans.Observable
 import javafx.beans.value.ObservableValue
 import javafx.geometry.{Orientation, Pos}
 
@@ -26,7 +25,7 @@ object LayoutDsl {
     ev(scope).setSpacingValue(value)
   }
 
-  def spacing_=[C <: AbstractComponent, S <: Observable](value: S)(using
+  def spacing_=[C <: AbstractComponent, S](value: S)(using
       scope: C
   )(using ev: C <:< HasSpacing, src: FxDoubleSource[S]): Unit = {
     scope.checkAlive("spacing_=")
@@ -76,7 +75,7 @@ object LayoutDsl {
     ev(scope).setHgapValue(value)
   }
 
-  def hgap_=[C <: AbstractComponent, S <: Observable](value: S)(using
+  def hgap_=[C <: AbstractComponent, S](value: S)(using
       scope: C
   )(using ev: C <:< HasGaps, src: FxDoubleSource[S]): Unit = {
     scope.checkAlive("hgap_=")
@@ -96,7 +95,7 @@ object LayoutDsl {
     ev(scope).setVgapValue(value)
   }
 
-  def vgap_=[C <: AbstractComponent, S <: Observable](value: S)(using
+  def vgap_=[C <: AbstractComponent, S](value: S)(using
       scope: C
   )(using ev: C <:< HasGaps, src: FxDoubleSource[S]): Unit = {
     scope.checkAlive("vgap_=")

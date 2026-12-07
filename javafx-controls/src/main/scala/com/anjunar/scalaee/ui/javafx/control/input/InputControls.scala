@@ -13,7 +13,7 @@ import com.anjunar.scalaee.ui.javafx.component.NodeComponent
 import com.anjunar.scalaee.ui.javafx.dsl.HasOrientation
 import com.anjunar.scalaee.ui.javafx.fx.{FxBooleanSource, FxDoubleSource, FxObservables, FxThreadGuard}
 import java.time.LocalDate
-import javafx.beans.{Observable, property as jfxp}
+import javafx.beans.property as jfxp
 import javafx.collections.ObservableList
 import javafx.geometry.{HPos, Orientation, VPos}
 import javafx.scene.{Node, control as jfxc}
@@ -374,7 +374,7 @@ object ProgressIndicator {
     n.setProgress(value)
   }
 
-  def progress_=[C <: AbstractComponent, S <: Observable](value: S)(using
+  def progress_=[C <: AbstractComponent, S](value: S)(using
       scope: C
   )(using ev: C <:< ProgressIndicator, src: FxDoubleSource[S]): Unit = {
     val comp = ev(scope)

@@ -5,7 +5,6 @@ import com.anjunar.scalaee.ui.dsl.DslLayer
 import com.anjunar.scalaee.ui.javafx.fx.ownFx
 import com.anjunar.scalaee.ui.javafx.control.ControlComponent
 import com.anjunar.scalaee.ui.javafx.fx.{FxBooleanSource, FxThreadGuard}
-import javafx.beans.Observable
 import javafx.beans.property.{ReadOnlyBooleanProperty, ReadOnlyBooleanWrapper, ReadOnlyIntegerProperty, ReadOnlyIntegerWrapper}
 import javafx.scene.text.Font
 import jfx.incubator.scene.control.richtext.{CodeArea, SyntaxDecorator, TextPos}
@@ -360,7 +359,7 @@ object CodeEditor:
   def wrapLines_=[C <: AbstractComponent](value: Boolean)(using scope: C)(using ev: C <:< CodeEditor): Unit =
     ev(scope).setWrapValue(value)
 
-  def wrapLines_=[C <: AbstractComponent, S <: Observable](value: S)(using scope: C)(using ev: C <:< CodeEditor, src: FxBooleanSource[S]): Unit =
+  def wrapLines_=[C <: AbstractComponent, S](value: S)(using scope: C)(using ev: C <:< CodeEditor, src: FxBooleanSource[S]): Unit =
     val editor = ev(scope)
     editor.ownFx(src.observe(value)(v => if !editor.isDisposed then editor.setWrapValue(v)))
 

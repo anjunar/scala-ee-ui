@@ -7,7 +7,6 @@ import com.anjunar.scalaee.ui.javafx.fx.ownFx
 import com.anjunar.scalaee.ui.javafx.component.{PaneComponent, RegionComponent, FxSlotComponent}
 import com.anjunar.scalaee.ui.javafx.dsl.{HasAlignment, HasGaps, HasOrientation}
 import com.anjunar.scalaee.ui.javafx.fx.{FxBooleanSource, FxDoubleSource, FxIntSource, FxThreadGuard}
-import javafx.beans.Observable
 import javafx.geometry.{HPos, Insets, Orientation, Pos, VPos}
 import javafx.scene.{Node, layout as jfxl}
 
@@ -88,7 +87,7 @@ object FlowPane {
     n.setPrefWrapLength(value)
   }
 
-  def prefWrapLength_=[C <: AbstractComponent, S <: Observable](value: S)(using
+  def prefWrapLength_=[C <: AbstractComponent, S](value: S)(using
       scope: C
   )(using ev: C <:< FlowPane, src: FxDoubleSource[S]): Unit = {
     val comp = ev(scope)
@@ -173,7 +172,7 @@ object TilePane {
     n.setPrefColumns(value)
   }
 
-  def prefColumns_=[C <: AbstractComponent, S <: Observable](value: S)(using
+  def prefColumns_=[C <: AbstractComponent, S](value: S)(using
       scope: C
   )(using ev: C <:< TilePane, src: FxIntSource[S]): Unit = {
     val comp = ev(scope)
@@ -277,7 +276,7 @@ object GridPane {
     n.setGridLinesVisible(value)
   }
 
-  def gridLinesVisible_=[C <: AbstractComponent, S <: Observable](value: S)(using
+  def gridLinesVisible_=[C <: AbstractComponent, S](value: S)(using
       scope: C
   )(using ev: C <:< GridPane, src: FxBooleanSource[S]): Unit = {
     val comp = ev(scope)

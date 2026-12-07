@@ -6,7 +6,7 @@ import com.anjunar.scalaee.ui.component.{AbstractComponent, ChildHost, HostNode,
 import com.anjunar.scalaee.ui.javafx.fx.ownFx
 import com.anjunar.scalaee.ui.javafx.text.FxTextValue
 import com.anjunar.scalaee.ui.javafx.fx.{FxBooleanSource, FxDoubleSource, FxThreadGuard}
-import javafx.beans.{Observable, property as jfxp}
+import javafx.beans.property as jfxp
 import javafx.beans.property.ReadOnlyDoubleProperty
 import javafx.event.EventHandler
 import javafx.stage.{Stage as JfxStage, StageStyle, WindowEvent}
@@ -166,7 +166,7 @@ object StageComponent {
   )(using ev: C <:< StageComponent): Unit =
     ev(scope).stage.setWidth(value)
 
-  def stageWidth_=[C <: AbstractComponent, S <: Observable](value: S)(using
+  def stageWidth_=[C <: AbstractComponent, S](value: S)(using
       scope: C
   )(using ev: C <:< StageComponent, src: FxDoubleSource[S]): Unit = {
     val sc = ev(scope)
@@ -183,7 +183,7 @@ object StageComponent {
   )(using ev: C <:< StageComponent): Unit =
     ev(scope).stage.setHeight(value)
 
-  def stageHeight_=[C <: AbstractComponent, S <: Observable](value: S)(using
+  def stageHeight_=[C <: AbstractComponent, S](value: S)(using
       scope: C
   )(using ev: C <:< StageComponent, src: FxDoubleSource[S]): Unit = {
     val sc = ev(scope)
@@ -200,7 +200,7 @@ object StageComponent {
   )(using ev: C <:< StageComponent): Unit =
     ev(scope).stage.setResizable(value)
 
-  def resizable_=[C <: AbstractComponent, S <: Observable](value: S)(using
+  def resizable_=[C <: AbstractComponent, S](value: S)(using
       scope: C
   )(using ev: C <:< StageComponent, src: FxBooleanSource[S]): Unit = {
     val sc = ev(scope)
@@ -225,7 +225,7 @@ object StageComponent {
   )(using ev: C <:< StageComponent): Unit =
     if (!value.isNaN && !value.isInfinite) ev(scope).stage.setX(value)
 
-  def stageX_=[C <: AbstractComponent, S <: Observable](value: S)(using
+  def stageX_=[C <: AbstractComponent, S](value: S)(using
       scope: C
   )(using ev: C <:< StageComponent, src: FxDoubleSource[S]): Unit = {
     val sc = ev(scope)
@@ -242,7 +242,7 @@ object StageComponent {
   )(using ev: C <:< StageComponent): Unit =
     if (!value.isNaN && !value.isInfinite) ev(scope).stage.setY(value)
 
-  def stageY_=[C <: AbstractComponent, S <: Observable](value: S)(using
+  def stageY_=[C <: AbstractComponent, S](value: S)(using
       scope: C
   )(using ev: C <:< StageComponent, src: FxDoubleSource[S]): Unit = {
     val sc = ev(scope)
@@ -259,7 +259,7 @@ object StageComponent {
   )(using ev: C <:< StageComponent): Unit =
     ev(scope).stage.setMaximized(value)
 
-  def maximized_=[C <: AbstractComponent, S <: Observable](value: S)(using
+  def maximized_=[C <: AbstractComponent, S](value: S)(using
       scope: C
   )(using ev: C <:< StageComponent, src: FxBooleanSource[S]): Unit = {
     val sc = ev(scope)

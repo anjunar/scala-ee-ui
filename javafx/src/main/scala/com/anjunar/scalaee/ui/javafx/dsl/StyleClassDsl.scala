@@ -3,7 +3,6 @@ package com.anjunar.scalaee.ui.javafx.dsl
 import com.anjunar.scalaee.ui.component.AbstractComponent
 import com.anjunar.scalaee.ui.javafx.component.NodeComponent
 import com.anjunar.scalaee.ui.javafx.fx.FxBooleanSource
-import javafx.beans.Observable
 
 object StyleClassDsl {
 
@@ -38,7 +37,7 @@ object StyleClassDsl {
     ev(scope).setUserStyleClasses(parsed)
   }
 
-  def classIf[C <: AbstractComponent, S <: Observable](name: String, condition: S)(using
+  def classIf[C <: AbstractComponent, S](name: String, condition: S)(using
       scope: C
   )(using ev: C <:< NodeComponent[?], src: FxBooleanSource[S]): Unit =
     ev(scope).bindStyleClassCondition(name, condition)

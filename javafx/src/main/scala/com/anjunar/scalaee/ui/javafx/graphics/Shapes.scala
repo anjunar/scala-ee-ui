@@ -7,7 +7,6 @@ import com.anjunar.scalaee.ui.component.AbstractComponent
 import com.anjunar.scalaee.ui.dsl.DslLayer
 import com.anjunar.scalaee.ui.javafx.fx.ownFx
 import com.anjunar.scalaee.ui.javafx.fx.{FxDoubleSource, FxThreadGuard}
-import javafx.beans.Observable
 import javafx.beans.value.ObservableValue
 import javafx.scene.{shape as jfxs}
 
@@ -33,7 +32,7 @@ object Rectangle {
     n.setWidth(value)
   }
 
-  def rectWidth_=[C <: AbstractComponent, S <: Observable](value: S)(using
+  def rectWidth_=[C <: AbstractComponent, S](value: S)(using
       scope: C
   )(using ev: C <:< Rectangle, src: FxDoubleSource[S]): Unit = {
     val comp = ev(scope)
@@ -56,7 +55,7 @@ object Rectangle {
     n.setHeight(value)
   }
 
-  def rectHeight_=[C <: AbstractComponent, S <: Observable](value: S)(using
+  def rectHeight_=[C <: AbstractComponent, S](value: S)(using
       scope: C
   )(using ev: C <:< Rectangle, src: FxDoubleSource[S]): Unit = {
     val comp = ev(scope)
@@ -112,7 +111,7 @@ object Circle {
     n.setRadius(value)
   }
 
-  def radius_=[C <: AbstractComponent, S <: Observable](value: S)(using
+  def radius_=[C <: AbstractComponent, S](value: S)(using
       scope: C
   )(using ev: C <:< Circle, src: FxDoubleSource[S]): Unit = {
     val comp = ev(scope)

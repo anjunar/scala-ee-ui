@@ -8,7 +8,7 @@ import com.anjunar.scalaee.ui.javafx.control.{Action, HasSelected, HasToggleGrou
 import com.anjunar.scalaee.ui.javafx.component.FxRuntime
 import com.anjunar.scalaee.ui.javafx.dsl.EventDsl
 import com.anjunar.scalaee.ui.javafx.fx.{FxBooleanSource, FxThreadGuard}
-import javafx.beans.{Observable, property as jfxp}
+import javafx.beans.property as jfxp
 import javafx.scene.{control as jfxc}
 
 class Button extends LabeledComponent[jfxc.Button] {
@@ -147,6 +147,16 @@ object CheckBox {
       body(using cb)
     }
 
+  /** The same for a holder, through Property's bridge in the box's scope (13.2). */
+  def checkBox[T](label: T, bound: com.anjunar.scalaee.property.Property[Boolean])(body: CheckBox ?=> Unit)(using
+      parent: AbstractComponent,
+      tv: FxTextValue[T]
+  ): CheckBox =
+    checkBox(label) { cb ?=>
+      com.anjunar.scalaee.ui.javafx.control.ControlDsl.bindSelected(bound)(using cb)
+      body(using cb)
+    }
+
   def allowIndeterminate[C <: AbstractComponent](using
       scope: C
   )(using ev: C <:< CheckBox): Boolean =
@@ -171,7 +181,7 @@ object CheckBox {
     n.setIndeterminate(value)
   }
 
-  def indeterminate_=[C <: AbstractComponent, S <: Observable](value: S)(using
+  def indeterminate_=[C <: AbstractComponent, S](value: S)(using
       scope: C
   )(using ev: C <:< CheckBox, src: FxBooleanSource[S]): Unit = {
     val comp = ev(scope)

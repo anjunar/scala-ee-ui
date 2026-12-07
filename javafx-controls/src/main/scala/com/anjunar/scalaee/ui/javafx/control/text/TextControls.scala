@@ -7,7 +7,7 @@ import com.anjunar.scalaee.ui.javafx.text.FxTextValue
 import com.anjunar.scalaee.ui.javafx.control.{ControlComponent, HasEditable, HasEditableText, HasPromptText, LabeledComponent}
 import com.anjunar.scalaee.ui.javafx.dsl.HasAlignment
 import com.anjunar.scalaee.ui.javafx.fx.{FxBooleanSource, FxIntSource, FxThreadGuard}
-import javafx.beans.{Observable, property as jfxp}
+import javafx.beans.property as jfxp
 import javafx.geometry.Pos
 import javafx.scene.{Node, control as jfxc}
 
@@ -40,7 +40,7 @@ object Label {
     n.setWrapText(value)
   }
 
-  def wrapText_=[C <: AbstractComponent, S <: Observable](value: S)(using
+  def wrapText_=[C <: AbstractComponent, S](value: S)(using
       scope: C
   )(using ev: C <:< LabeledComponent[?], src: FxBooleanSource[S]): Unit = {
     val comp = ev(scope)
@@ -112,6 +112,15 @@ object TextField {
       body(using tf)
     }
 
+  /** The same for a holder, through Property's bridge in the field's scope (13.2). */
+  def textField(bound: com.anjunar.scalaee.property.Property[String])(body: TextField ?=> Unit)(using
+      AbstractComponent
+  ): TextField =
+    DslLayer.child(new TextField()) { tf ?=>
+      com.anjunar.scalaee.ui.javafx.control.ControlDsl.bindText(bound)(using tf)
+      body(using tf)
+    }
+
   def prefColumnCount[C <: AbstractComponent](using
       scope: C
   )(using ev: C <:< TextField): Int =
@@ -125,7 +134,7 @@ object TextField {
     n.setPrefColumnCount(value)
   }
 
-  def prefColumnCount_=[C <: AbstractComponent, S <: Observable](value: S)(using
+  def prefColumnCount_=[C <: AbstractComponent, S](value: S)(using
       scope: C
   )(using ev: C <:< TextField, src: FxIntSource[S]): Unit = {
     val comp = ev(scope)
@@ -178,6 +187,15 @@ object PasswordField {
       com.anjunar.scalaee.ui.javafx.control.ControlDsl.bindText(bound)(using pf)
       body(using pf)
     }
+
+  /** The same for a holder (13.2). */
+  def passwordField(bound: com.anjunar.scalaee.property.Property[String])(body: PasswordField ?=> Unit)(using
+      AbstractComponent
+  ): PasswordField =
+    DslLayer.child(new PasswordField()) { pf ?=>
+      com.anjunar.scalaee.ui.javafx.control.ControlDsl.bindText(bound)(using pf)
+      body(using pf)
+    }
 }
 
 class TextArea extends TextInputComponent[jfxc.TextArea] {
@@ -189,6 +207,15 @@ object TextArea {
     DslLayer.child(new TextArea())(body)
 
   def textArea(bound: jfxp.Property[String])(body: TextArea ?=> Unit)(using
+      AbstractComponent
+  ): TextArea =
+    DslLayer.child(new TextArea()) { ta ?=>
+      com.anjunar.scalaee.ui.javafx.control.ControlDsl.bindText(bound)(using ta)
+      body(using ta)
+    }
+
+  /** The same for a holder (13.2). */
+  def textArea(bound: com.anjunar.scalaee.property.Property[String])(body: TextArea ?=> Unit)(using
       AbstractComponent
   ): TextArea =
     DslLayer.child(new TextArea()) { ta ?=>

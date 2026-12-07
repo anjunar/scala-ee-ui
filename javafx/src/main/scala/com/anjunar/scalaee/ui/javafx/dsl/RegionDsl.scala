@@ -7,7 +7,6 @@ import com.anjunar.scalaee.ui.component.AbstractComponent
 import com.anjunar.scalaee.ui.javafx.fx.ownFx
 import com.anjunar.scalaee.ui.javafx.component.RegionComponent
 import com.anjunar.scalaee.ui.javafx.fx.{FxDoubleSource, FxThreadGuard}
-import javafx.beans.Observable
 import javafx.beans.value.ObservableValue
 import javafx.geometry.Insets
 import javafx.scene.{layout as jfxl}
@@ -41,7 +40,7 @@ object RegionDsl {
     r.setPrefWidth(value)
   }
 
-  def prefWidth_=[C <: AbstractComponent, S <: Observable](value: S)(using
+  def prefWidth_=[C <: AbstractComponent, S](value: S)(using
       scope: C
   )(using ev: C <:< RegionComponent[?], src: FxDoubleSource[S]): Unit = {
     val comp = ev(scope)
@@ -69,7 +68,7 @@ object RegionDsl {
     r.setPrefHeight(value)
   }
 
-  def prefHeight_=[C <: AbstractComponent, S <: Observable](value: S)(using
+  def prefHeight_=[C <: AbstractComponent, S](value: S)(using
       scope: C
   )(using ev: C <:< RegionComponent[?], src: FxDoubleSource[S]): Unit = {
     val comp = ev(scope)
@@ -99,7 +98,7 @@ object RegionDsl {
     r.setMinWidth(value)
   }
 
-  def minWidth_=[C <: AbstractComponent, S <: Observable](value: S)(using
+  def minWidth_=[C <: AbstractComponent, S](value: S)(using
       scope: C
   )(using ev: C <:< RegionComponent[?], src: FxDoubleSource[S]): Unit = {
     val comp = ev(scope)
@@ -127,7 +126,7 @@ object RegionDsl {
     r.setMinHeight(value)
   }
 
-  def minHeight_=[C <: AbstractComponent, S <: Observable](value: S)(using
+  def minHeight_=[C <: AbstractComponent, S](value: S)(using
       scope: C
   )(using ev: C <:< RegionComponent[?], src: FxDoubleSource[S]): Unit = {
     val comp = ev(scope)
@@ -157,7 +156,7 @@ object RegionDsl {
     r.setMaxWidth(value)
   }
 
-  def maxWidth_=[C <: AbstractComponent, S <: Observable](value: S)(using
+  def maxWidth_=[C <: AbstractComponent, S](value: S)(using
       scope: C
   )(using ev: C <:< RegionComponent[?], src: FxDoubleSource[S]): Unit = {
     val comp = ev(scope)
@@ -185,7 +184,7 @@ object RegionDsl {
     r.setMaxHeight(value)
   }
 
-  def maxHeight_=[C <: AbstractComponent, S <: Observable](value: S)(using
+  def maxHeight_=[C <: AbstractComponent, S](value: S)(using
       scope: C
   )(using ev: C <:< RegionComponent[?], src: FxDoubleSource[S]): Unit = {
     val comp = ev(scope)
