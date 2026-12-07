@@ -1,6 +1,6 @@
 package app
 
-import com.anjunar.scalaee.property.{Subscriptions, Property}
+import com.anjunar.scalaee.property.{Subscriptions, ListProperty, Property}
 
 final class Model {
   val name  = Property("")
@@ -10,4 +10,20 @@ final class Model {
   name.onChange((_, value) => println(value))
   own(bag)
   other.bindBidirectional(name)
+}
+
+object Lists {
+  val shelves  = ListProperty("Backlog", "Reading")
+  val typed    = ListProperty[String]()
+  val explicit = ListProperty[Int](
+      1,
+      2
+  )
+  val remote = RemoteListProperty(
+    loader = load,
+    initialQuery = query,
+    initialItems = items,
+    initialOffset = 0
+  )
+  val remoteOther = RemoteListProperty(load, query, initialItems = seed.toSeq)
 }

@@ -391,6 +391,15 @@ class ScalaEeUi extends SyntacticRule("ScalaEeUi") {
         byHand(n.pos, s"a ${n.init.tpe.syntax} made by hand is boot code: UiBrowser.boot or UiServer.renderToString (12.1)")
       case g: Defn.GivenAlias if containsCursor(g.decltpe) =>
         byHand(g.pos, "a given cursor: the browser module's roots take its place (12.1)")
+      // Mounting at a cursor and rendering to a string are boot code (19.1, the by-hand column).
+      case a @ Term.Apply.After_4_6_0(Term.Select(Term.Name("Runtime"), Term.Name("mount")), Term.ArgClause(args, _))
+          if args.size >= 2 =>
+        byHand(
+          a.pos,
+          "Runtime.mount at a cursor is boot code: UiBrowser.render, UiBrowser.hydrate or UiBrowser.boot (12.1)"
+        )
+      case s @ Term.Select(Term.Name("Runtime"), Term.Name(m)) if m == "renderToString" || m == "renderToStringAsync" =>
+        byHand(s.pos, s"Runtime.$m is UiServer.$m(environment)(component) (12.1)")
     }
 
     (functionTypes ++ clauses ++ arguments ++ queries ++ others).asPatch
@@ -473,7 +482,7 @@ class ScalaEeUi extends SyntacticRule("ScalaEeUi") {
   // ---------------------------------------------------------------------------------------------------------------
   // State (2.0, 14.2)
 
-  private def rewriteState(tree: Tree): Patch =
+  private def rewriteState(tree: Tree)(implicit doc: SyntacticDocument): Patch =
     tree.collect {
       // observeWithoutInitial(f) to onChange((_, v) => f(v))
       case a @ Term.Apply.After_4_6_0(Term.Select(qual, Term.Name("observeWithoutInitial")), Term.ArgClause(List(arg), None)) =>
@@ -490,7 +499,62 @@ class ScalaEeUi extends SyntacticRule("ScalaEeUi") {
       // subscribeBidirectional(a, b) to b.bindBidirectional(a)
       case a @ Term.Apply.After_4_6_0(fun, Term.ArgClause(List(x, y), None)) if lastName(fun) == "subscribeBidirectional" =>
         Patch.replaceTree(a, s"${y.pos.text}.bindBidirectional(${x.pos.text})")
+      // ListProperty(js.Array(a, b)) to ListProperty(a, b): the list takes its elements, js.Array left the API
+      // (Prop. 2.2). The array's type argument moves to the list where the list has none.
+      case Term.Apply.After_4_6_0(fun, Term.ArgClause(List(Term.Apply.After_4_6_0(array, elements)), None))
+          if baseName(fun) == "ListProperty" && isJsArray(array) =>
+        val typeArgs = array match {
+          case t: Term.ApplyType if !fun.is[Term.ApplyType] => Patch.addRight(fun, t.targClause.pos.text)
+          case _                                           => Patch.empty
+        }
+        removeOwnLine(array.tokens.head, elements.tokens.head) + removeOwnLine(elements.tokens.last, elements.tokens.last) +
+          typeArgs
+      // RemoteListProperty(…, underlying = js.Array(xs*)) to initialItems = xs: the remote list's first page is a Seq.
+      case a @ Term.Assign(lhs @ Term.Name("underlying"), rhs) if insideCallOf(a, "RemoteListProperty") =>
+        val items = rhs match {
+          case Term.Apply.After_4_6_0(array, Term.ArgClause(List(Term.Repeated(xs)), None)) if isJsArray(array) => xs.pos.text
+          case Term.Apply.After_4_6_0(array, args) if isJsArray(array) =>
+            s"Seq(${args.values.map(_.pos.text).mkString(", ")})"
+          case other => s"${other.pos.text}.toSeq"
+        }
+        Patch.replaceTree(lhs, "initialItems") + Patch.replaceTree(rhs, items)
     }.asPatch
+
+  /** The tokens from `first` to `last` removed, and with them their line when nothing else is on it. */
+  private def removeOwnLine(first: Token, last: Token)(implicit doc: SyntacticDocument): Patch = {
+    val all      = doc.tree.tokens
+    def at(t: Token): Int = all.indexWhere(x => x.start == t.start && x.end == t.end && x.getClass == t.getClass)
+    val start    = at(first)
+    val end      = at(last)
+    val blank    = (t: Token) => t.is[Token.Space] || t.is[Token.Tab]
+    val before   = all.take(start).reverse.takeWhile(blank)
+    val after    = all.drop(end + 1).takeWhile(t => blank(t) || t.is[Token.CR])
+    val lineEnd  = end + 1 + after.size
+    val ownStart = start - before.size == 0 || all(start - before.size - 1).is[Token.LF]
+    val ownEnd   = lineEnd < all.length && all(lineEnd).is[Token.LF]
+    val core     = Patch.removeTokens(all.slice(start, end + 1))
+    if (ownStart && ownEnd) core + Patch.removeTokens(before) + Patch.removeTokens(after) + Patch.removeToken(all(lineEnd))
+    else core
+  }
+
+  /** `js.Array` or `js.Array[T]`. */
+  private def isJsArray(t: Term): Boolean = t match {
+    case Term.Select(Term.Name("js"), Term.Name("Array")) => true
+    case t: Term.ApplyType                                => isJsArray(t.fun)
+    case _                                                => false
+  }
+
+  /** The name a constructor call is made with: `ListProperty` for `ListProperty`, `ListProperty[T]`, `x.ListProperty`. */
+  private def baseName(t: Term): String = t match {
+    case t: Term.ApplyType => baseName(t.fun)
+    case other             => lastName(other)
+  }
+
+  /** Whether `t` is an argument of a call of `name`: its parent is the argument clause, whose parent is the call. */
+  private def insideCallOf(t: Tree, name: String): Boolean = t.parent.flatMap(_.parent) match {
+    case Some(Term.Apply.After_4_6_0(fun, _)) => baseName(fun) == name
+    case _                                    => false
+  }
 
   private def lastName(t: Term): String = t match {
     case Term.Name(v)         => v
