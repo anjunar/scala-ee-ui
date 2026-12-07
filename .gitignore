@@ -28,3 +28,4 @@ node_modules
 /pilot/jcommander-baseline/
 rules/fixtures/work/
 site/target/
+site/dist/

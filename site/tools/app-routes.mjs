@@ -8,16 +8,7 @@ import { resolve } from "node:path"
 
 import { projectRoot } from "./site-config.mjs"
 
-export const appRoutesPath = resolve(
-  projectRoot,
-  "scala",
-  "scalajs-ui-demo",
-  "src",
-  "main",
-  "scala-3",
-  "app",
-  "AppRoutes.scala"
-)
+export const appRoutesPath = resolve(projectRoot, "src", "main", "scala", "app", "AppRoutes.scala")
 
 const routeDeclaration = /Route\.(?:view|redirect|resource)\(\s*"([^"]+)"/g
 

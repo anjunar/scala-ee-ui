@@ -1,0 +1,15 @@
+{
+  "name": "scala-ee-ui-site",
+  "version": "1.0.0-SNAPSHOT",
+  "private": true,
+  "type": "module",
+  "description": "The documentation site of Scala EE UI: 1.1.7's demo through the rule set ScalaEeUi, rendered on Node.js and hydrated (UI8). Its packages resolve from the repository's node_modules.",
+  "scripts": {
+    "generate:site-metadata": "node tools/generate-site-metadata.mjs",
+    "dev": "node server/server.mjs",
+    "build:client": "npm run generate:site-metadata && vite build",
+    "build:server": "vite build --ssr src/entry-server.js",
+    "start": "cross-env NODE_ENV=production node server/server.mjs",
+    "prerender": "node server/prerender-pages.mjs"
+  }
+}
