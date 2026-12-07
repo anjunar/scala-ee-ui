@@ -41,7 +41,7 @@
   routes are AppRoutes.scala's, in the default locale, `/en` and `/de`. The project `server` checks the status, the
   routed page's markup against U0's prerendered 1.1.7 pages (`u0/results/markup-117/ssr`) and the starter's downloads;
   Chromium and Firefox check the hydration with a mutation observer, the console, and the landing page. "Without a
-  structural change" holds on 15 of the 21 routes; five change what 1.1.7 changes too, the landing page what its table
+  structural change" holds on 16 of the 21 routes; four change what 1.1.7 changes too, the landing page what its table
   needs, each with its reason in `site/test/site.mjs`: a route that waits for its data is rendered anew by the router
   when the data arrives (`/table`, `/data-grid`, `/rendering`, 1.1.7's router), and a virtualized control drops its
   pager for crawlers and renders the rows of the real window (`/virtual-list`, and the landing page's table, which keeps
