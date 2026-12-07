@@ -3,7 +3,9 @@ addSbtPlugin("org.scala-js"     % "sbt-scalajs"      % "1.23.0")
 addSbtPlugin("org.scala-native" % "sbt-scala-native" % "0.5.13")
 // The sample application's shared module (22.4) is described by Scala EE Reflection's published plug-in, read only from
 // ~/.ivy2/local, so that Scala EE Validation can validate its form. It is enabled on that module only.
-addSbtPlugin("com.anjunar" % "sbt-scala-ee-reflection" % "1.0.0")
+// UI8: 1.0.1-SNAPSHOT for ADR-030 there (XR-UI10): a Scala.js module is read under -scalajs, so the site, which calls
+// js.JSON.stringify, can be described.
+addSbtPlugin("com.anjunar" % "sbt-scala-ee-reflection" % "1.0.1-SNAPSHOT")
 // UI5: the container's plug-in (it enables Reflection's) for scala-ee-ui-cdi, scala-ee-ui-rest and the modules that declare
 // beans; the sample's test application assembles the deployment. Read only from ~/.ivy2/local.
 addSbtPlugin("com.anjunar" % "sbt-scala-ee-cdi" % "1.0.0-SNAPSHOT")

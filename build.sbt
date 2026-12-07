@@ -58,7 +58,7 @@ import scala.sys.process.*
 lazy val scalaV      = "3.9.0"
 lazy val familyV     = "1.0.0-SNAPSHOT"
 lazy val scalafixV   = "0.14.9"
-lazy val reflectionV = "1.0.0"
+lazy val reflectionV = "1.0.1-SNAPSHOT" // UI8, XR-UI10: ADR-030 of Reflection
 
 ThisBuild / organization  := "com.anjunar"
 ThisBuild / scalaVersion  := scalaV
