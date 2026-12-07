@@ -57,6 +57,7 @@ import scala.sys.process.*
 
 lazy val scalaV      = "3.9.0"
 lazy val familyV     = "1.0.0-SNAPSHOT"
+lazy val scalafixV   = "0.14.9"
 lazy val reflectionV = "1.0.0"
 
 ThisBuild / organization  := "com.anjunar"
@@ -492,6 +493,61 @@ lazy val browserBench = projectMatrix
     )
   )
 
+// UI8: the documentation site (22.1, 19.3): 1.1.7's demo, moved here through the rule set (rules/) and finished by hand
+// (docs/ui8/report.md). Rendered on Node.js and hydrated; site/server, site/tools and site/vite.config.js are the
+// demo's own, read from scalajs-ui 1.1.7 (bd67654) and adapted.
+lazy val site = projectMatrix
+  .in(file("site"))
+  .withId("site")
+  .dependsOn(browser, ssr, browserRouter, browserViewport, browserControls, browserForms, browserWebAuthn)
+  .enablePlugins(ScalaEeReflectionPlugin)
+  .settings(
+    name            := "scala-ee-ui-site",
+    publish / skip  := true,
+    reflectionScope := ReflectionScope.Annotated,
+    // site/site.config.json is the one source of the deployment path and the site's metadata (the demo's generator).
+    Compile / sourceGenerators += Def.task {
+      SiteConfigGenerator(
+        (ThisBuild / baseDirectory).value / "site" / "site.config.json",
+        (ThisBuild / baseDirectory).value / "target" / "site-config.override.json",
+        (Compile / sourceManaged).value,
+        streams.value.log
+      )
+    }.taskValue
+  )
+  .jsPlatform(
+    scalaVersions = Seq(scalaV),
+    settings = browserModule ++ Seq(
+      scalaJSLinkerConfig ~= (_.withModuleKind(ModuleKind.ESModule)),
+      Compile / fastLinkJS / scalaJSLinkerOutputDirectory := (ThisBuild / baseDirectory).value / "site" / "target" / "vite" / "fastopt",
+      Compile / fullLinkJS / scalaJSLinkerOutputDirectory := (ThisBuild / baseDirectory).value / "site" / "target" / "vite" / "fullopt"
+    )
+  )
+
+lazy val siteJS = site.js(scalaV)
+
+// UI8: the rule set of 19.1 (scalajs-ui 2.0's ScalajsUi2 with this document's rows) as one Scalafix rule, ScalaEeUi.
+// Scala 2.13, as Scalafix's rules are; published as scala-ee-ui-rules for an application's scalafixDependencies.
+lazy val rules = project
+  .in(file("rules"))
+  .settings(
+    name         := "scala-ee-ui-rules",
+    scalaVersion := "2.13.18",
+    libraryDependencies += "ch.epfl.scala" %% "scalafix-core" % scalafixV
+  )
+
+// rulesCheck's fixtures: rules/fixtures/cases/<case>/input.scala is copied into this project's sources, the rule runs over
+// them as a file: rule, and the result is compared with expected.scala. The sources are 1.1.7's, so this project is never
+// compiled; the rule is syntactic and needs no compile.
+lazy val rulesFixtures = project
+  .in(file("rules/fixtures"))
+  .settings(
+    scalaVersion                         := scalaV,
+    publish / skip                       := true,
+    Compile / unmanagedSourceDirectories := Seq(baseDirectory.value / "work"),
+    Test / unmanagedSourceDirectories    := Nil
+  )
+
 lazy val markupJS          = markup.js(scalaV)
 lazy val browserConformanceJS = browserConformance.js(scalaV)
 
@@ -503,6 +559,9 @@ lazy val markupCheck  = taskKey[Unit]("B-UI3 for the statements and a whole docu
 lazy val markupBench  = taskKey[Unit]("A-UI4 on Node.js: S1's server-render benchmark on this kernel")
 lazy val benchClasspath = taskKey[File]("B-UI6: writes the bench's class path to target/b-ui6/port.cp, for bench/b-ui6.ps1")
 lazy val tier1Check   = taskKey[Unit]("Tier 1 for the browser's string backend on Node.js (18.1); the DOM and the hydrating backend run in the Playwright suite")
+lazy val rulesPrepare = taskKey[Unit]("rulesCheck, step 1: the fixtures' inputs copied into rules/fixtures/work")
+lazy val rulesCompare = taskKey[Unit]("rulesCheck, step 3: the rewritten fixtures compared with their expected files")
+lazy val rulesCheck   = taskKey[Unit]("UI8: the rule set ScalaEeUi over its fixtures, compared with the expected files")
 
 /** The entries of a corpus run, `scenario|step` with its markup, in order; a textarea's markup spans lines. */
 def markupEntries(text: String): Seq[(String, String)] = {
@@ -650,6 +709,36 @@ lazy val root = project
       if (results.map(_._2).distinct.size != 1) log.error("the JVM's and Node.js's logs differ")
       if (failed.nonEmpty || results.map(_._2).distinct.size != 1) sys.error("sampleCheck failed")
     },
+    rulesPrepare := Def.uncached {
+      val base  = (ThisBuild / baseDirectory).value / "rules" / "fixtures"
+      val work  = base / "work"
+      IO.delete(work)
+      (base / "cases").listFiles().filter(_.isDirectory).foreach { c =>
+        IO.copyFile(c / "input.scala", work / s"${c.getName}.scala")
+      }
+    },
+    rulesCompare := Def.uncached {
+      val base = (ThisBuild / baseDirectory).value / "rules" / "fixtures"
+      val log  = streams.value.log
+      val differing = (base / "cases").listFiles().filter(_.isDirectory).sortBy(_.getName).filter { c =>
+        val actual   = IO.read(base / "work" / s"${c.getName}.scala").replace("\r\n", "\n")
+        val expected = IO.read(c / "expected.scala").replace("\r\n", "\n")
+        val same     = actual == expected
+        log.info(s"${c.getName}: ${if (same) "as expected" else "DIFFERS"}")
+        if (!same) log.error(s"== ${c.getName}, rewritten:\n$actual")
+        !same
+      }
+      if (differing.nonEmpty) sys.error(s"rulesCheck failed: ${differing.map(_.getName).mkString(", ")}")
+    },
+    rulesCheck := Def.uncached(
+      Def
+        .sequential(
+          rulesPrepare,
+          (rulesFixtures / Compile / scalafix).toTask(" file:rules/src/main/scala/com/anjunar/scalaee/ui/rules/ScalaEeUi.scala"),
+          rulesCompare
+        )
+        .value
+    ),
     markupCheck := Def.uncached {
       val _      = (markupJS / Compile / fastLinkJS).value
       val jsDir  = (markupJS / Compile / fastLinkJS / scalaJSLinkerOutputDirectory).value

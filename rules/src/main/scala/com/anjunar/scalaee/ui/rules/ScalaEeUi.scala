@@ -1,0 +1,518 @@
+package com.anjunar.scalaee.ui.rules
+
+import scala.meta._
+import scalafix.lint.LintSeverity
+import scalafix.v1._
+
+/** The rule set that moves an application from scalajs-ui 1.1.x to Scala EE UI (ARCHITECTURE 19.1; scalajs-ui 2.0,
+  * 14.2): the mechanical column is rewritten, the by-hand column is reported with its location.
+  *
+  * The rule is syntactic: it needs no compile of the consumer, so it runs on a code base that compiles on 1.x and on
+  * one that is half migrated. What needs a type to be decided (a list's `+=`, `dispose()` on a handle) is reported.
+  * Written in Scala 2.13, as Scalafix's rules are; it reads Scala 3 sources.
+  */
+class ScalaEeUi extends SyntacticRule("ScalaEeUi") {
+  import ScalaEeUi._
+
+
+  override def description: String =
+    "Migrates scalajs-ui 1.1.x code to Scala EE UI: packages, the cursor, components with a tag, state, forms"
+
+  override def isRewrite: Boolean = true
+
+  override def fix(implicit doc: SyntacticDocument): Patch = {
+    val cursors  = cursorNames(doc.tree)
+    val renamed  = renamedNames(doc.tree)
+    val imports  = doc.tree.collect { case i: Import => i }
+    val needed   = scala.collection.mutable.LinkedHashSet.empty[String]
+    val patches  = Seq.newBuilder[Patch]
+
+    patches += rewriteCursor(doc.tree, cursors, needed)
+    patches += rewriteComponents(doc.tree, needed)
+    patches += rewriteState(doc.tree)
+    patches += rewriteForms(doc.tree)
+    patches += renameUses(doc.tree, renamed)
+    patches += reportByHand(doc.tree)
+
+    // What the rewrites need is imported after the file's last import at the top of the file.
+    val added = needed.toSeq.collect {
+      case fqn if !imports.exists(i => importsName(i, split(fqn)._1, split(fqn)._2)) => s"import $fqn"
+    }
+    val last = imports.filter(i => i.parent.exists(p => p.is[Source] || p.is[Pkg.Body] || p.is[Pkg])).lastOption
+    imports.foreach(i => patches += rewriteImport(i, if (last.contains(i)) added else Nil))
+    patches.result().asPatch
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Packages (19.1, the first row; 2.0 14.2, the first rows)
+
+  /** Where a package of 1.1.7 went, when nearly every name of it went to the same place. */
+  private val packages: Seq[(String, String)] = Seq(
+    "ui.core.component"   -> "com.anjunar.scalaee.ui.component",
+    "ui.core.statement"   -> "com.anjunar.scalaee.ui.statement",
+    "ui.core.di"          -> "com.anjunar.scalaee.ui.context",
+    "ui.core.text"        -> "com.anjunar.scalaee.ui.text",
+    "ui.core.i18n"        -> "com.anjunar.scalaee.ui.i18n",
+    "ui.core.layout"      -> "com.anjunar.scalaee.ui.html",
+    "ui.core.dsl"         -> "com.anjunar.scalaee.ui.html",
+    "ui.core.document"    -> "com.anjunar.scalaee.ui.html",
+    "ui.core.render"      -> "com.anjunar.scalaee.ui.browser",
+    "ui.core.async"       -> "com.anjunar.scalaee.ui.browser",
+    "ui.core.context"     -> "com.anjunar.scalaee.ui.browser",
+    "ui.core.request"     -> "com.anjunar.scalaee.ui.browser",
+    "ui.core.remote"      -> "com.anjunar.scalaee.ui.control.data",
+    "ui.core.state"       -> "com.anjunar.scalaee.property",
+    "ui.forms.validators" -> "com.anjunar.scalaee.validation.constraints",
+    "ui.forms"            -> "com.anjunar.scalaee.ui.forms",
+    "ui.control"          -> "com.anjunar.scalaee.ui.control",
+    "ui.router"           -> "com.anjunar.scalaee.ui.router",
+    "ui.viewport"         -> "com.anjunar.scalaee.ui.viewport",
+    "ui.webauthn"         -> "com.anjunar.scalaee.ui.webauthn"
+  )
+
+  /** The names that went elsewhere than their package, or under another name. */
+  private val names: Map[String, String] = Map(
+    "ui.core.component.HydrationBoundary"   -> "com.anjunar.scalaee.ui.browser.HydrationBoundary",
+    "ui.core.component.SsrTimeoutException" -> "com.anjunar.scalaee.ui.ssr.SsrTimeoutException",
+    "ui.core.document.SsrHeadSink"          -> "com.anjunar.scalaee.ui.ssr.SsrHeadSink",
+    "ui.core.dsl.DslLayer"                  -> "com.anjunar.scalaee.ui.dsl.DslLayer",
+    "ui.core.layout.Condition"              -> "com.anjunar.scalaee.ui.statement.Condition",
+    "ui.core.render.HostNode"               -> "com.anjunar.scalaee.ui.component.HostNode",
+    "ui.core.render.SsrCommentNode"         -> "com.anjunar.scalaee.ui.ssr.SsrCommentNode",
+    "ui.core.render.SsrHostElement"         -> "com.anjunar.scalaee.ui.ssr.SsrHostElement",
+    "ui.core.render.SsrNode"                -> "com.anjunar.scalaee.ui.ssr.SsrNode",
+    "ui.core.render.SsrRawTextNode"         -> "com.anjunar.scalaee.ui.ssr.SsrRawTextNode",
+    "ui.core.render.SsrTextNode"            -> "com.anjunar.scalaee.ui.ssr.SsrTextNode",
+    "ui.core.state.ListDataSource"          -> "com.anjunar.scalaee.ui.control.data.ListDataSource",
+    "ui.core.state.WritableProperty"        -> "com.anjunar.scalaee.property.Property",
+    "ui.core.state.Disposable"              -> "com.anjunar.scalaee.property.Subscription",
+    "ui.core.state.CompositeDisposable"     -> "com.anjunar.scalaee.property.Subscriptions",
+    "ui.forms.ValueControl"                 -> "com.anjunar.scalaee.ui.component.ValueControl",
+    "ui.forms.validators.EmailConstraint"   -> "com.anjunar.scalaee.validation.constraints.Email"
+  )
+
+  /** Names that are gone; an import of one is dropped, a use of one is reported. */
+  private val removed: Map[String, String] = Map(
+    "ui.core.render.Cursor"                  -> "the cursor left the signatures (7.6)",
+    "ui.core.render.DomCursor"               -> "boot code: UiBrowser.boot (12.1)",
+    "ui.core.render.SsrCursor"               -> "boot code: UiServer.renderToString (12.1)",
+    "ui.core.render.HydratingCursor"         -> "boot code: UiBrowser.hydrate (12.1)",
+    "ui.core.render.DeferredHydrationCursor" -> "boot code: a hydration boundary (12.1)"
+  )
+
+  /** Names with no counterpart: kept, and reported where they are imported. */
+  private val withoutCounterpart: Map[String, String] = Map(
+    "ui.core.render.VirtualHost"                     -> "the browser's hosts (12.1)",
+    "ui.core.render.VirtualRange"                    -> "the browser's hosts (12.1)",
+    "ui.core.component.DynamicMountPoint"            -> "the core's statements (6.7)",
+    "ui.core.statement.DynamicComponentRenderer"     -> "the core's `dynamic` (6.7)",
+    "ui.core.i18n.I18nUrlResolver"                   -> "the router's localised paths",
+    "ui.core.remote.RestRequest"                     -> "scala-ee-ui-rest and the JAX-RS client (11.4)",
+    "ui.core.remote.RemoteRequestException"          -> "the client's WebApplicationException (11.4)",
+    "ui.core.remote.fetchPage"                       -> "a RemoteLoader over Calls (UI5, D6)",
+    "ui.core.remote.encodeURIComponent"              -> "the client's query parameters (11.4)",
+    "ui.core.remote.expandQueryParamValue"           -> "the client's query parameters (11.4)",
+    "ui.core.remote.normalizeQueryParams"            -> "the client's query parameters (11.4)",
+    "ui.forms.ErrorResponse"                         -> "the server's violations: ServerViolations (UI5, D9)",
+    "ui.forms.ErrorResponseException"                -> "ServerViolationException (UI5, D9)",
+    "ui.forms.validators.Validator"                  -> "a Check of scala-ee-ui-forms, or a constraint of Validation",
+    "ui.forms.validators.ValidatorFactory"           -> "Validation's ValidatorFactory, from the container (UI5, D3)",
+    "ui.forms.validators.ValidationI18n"             -> "Validation's message catalogues",
+    "ui.forms.validators.MessageValidator"           -> "a Check of scala-ee-ui-forms",
+    "ui.forms.validators.Future"                     -> "no time constraint in Validation 1.0",
+    "ui.forms.validators.FutureOrPresent"            -> "no time constraint in Validation 1.0",
+    "ui.forms.validators.Past"                       -> "no time constraint in Validation 1.0",
+    "ui.forms.validators.PastOrPresent"              -> "no time constraint in Validation 1.0",
+    "ui.control.table.TableColumnChildren"           -> "the table's columns",
+    "ui.control.table.TableColumnList"               -> "the table's columns"
+  )
+
+  /** Where `fqn` (a name of 1.1.7 or a member path below one) goes. */
+  private def target(fqn: String): Target =
+    if (removed.contains(fqn)) Gone(removed(fqn))
+    else if (names.contains(fqn)) To(names(fqn))
+    else {
+      // A member of a renamed object or type: its owner's new place, with the member's path.
+      val owner = (names.keys ++ removed.keys).filter(k => fqn.startsWith(k + ".")).toSeq.sortBy(-_.length).headOption
+      owner match {
+        case Some(o) if removed.contains(o) => Gone(removed(o))
+        case Some(o)                        => To(names(o) + fqn.substring(o.length))
+        case None =>
+          packages.filter { case (old, _) => fqn == old || fqn.startsWith(old + ".") }.sortBy(-_._1.length).headOption match {
+            case Some((old, now)) => To(now + fqn.substring(old.length))
+            case None             => Unchanged
+          }
+      }
+    }
+
+  /** The simple names the file imports under another name (`Disposable` is `Subscription`). */
+  private def renamedNames(tree: Tree): Map[String, String] =
+    tree.collect { case importer: Importer if isOld(importer.ref) =>
+      val prefix = importer.ref.syntax
+      importer.importees.collect {
+        case Importee.Name(n) if names.get(prefix + "." + n.value).exists(t => split(t)._2 != n.value) =>
+          n.value -> split(names(prefix + "." + n.value))._2
+      }
+    }.flatten.toMap
+
+  private def isOld(ref: Term.Ref): Boolean = ref.syntax == "ui" || ref.syntax.startsWith("ui.")
+
+  /** Whether `i`, once rewritten, imports `name` from `pkg`, by name or by a wildcard. */
+  private def importsName(i: Import, pkg: String, name: String): Boolean =
+    i.importers.exists { im =>
+      val prefix = im.ref.syntax
+      im.importees.exists {
+        case Importee.Name(n) =>
+          (if (isOld(im.ref)) target(prefix + "." + n.value) else To(prefix + "." + n.value)) == To(pkg + "." + name)
+        case _: Importee.Wildcard =>
+          (if (isOld(im.ref)) target(prefix) else To(prefix)) == To(pkg)
+        case _ => false
+      }
+    }
+
+  private def rewriteImport(i: Import, added: Seq[String])(implicit doc: SyntacticDocument): Patch = {
+    val indent = " " * i.pos.startColumn
+    if (!i.importers.exists(im => isOld(im.ref))) {
+      if (added.isEmpty) Patch.empty else Patch.addRight(i, added.map("\n" + indent + _).mkString)
+    } else {
+      val lines = i.importers.flatMap(rewriteImporter) ++ added
+      val lints = i.importers.flatMap(importerLints).asPatch
+      if (lines.isEmpty) removeStatement(i) + lints
+      else Patch.replaceTree(i, lines.mkString("\n" + indent)) + lints
+    }
+  }
+
+  /** The import lines for one importer: one per target package, in the order of first appearance. */
+  private def rewriteImporter(importer: Importer): Seq[String] =
+    if (!isOld(importer.ref)) Seq("import " + importer.syntax)
+    else {
+      val prefix  = importer.ref.syntax
+      val grouped = scala.collection.mutable.LinkedHashMap.empty[String, Vector[String]]
+      def add(ref: String, importee: String): Unit = grouped.update(ref, grouped.getOrElse(ref, Vector.empty) :+ importee)
+      importer.importees.foreach {
+        case Importee.Name(n) =>
+          target(prefix + "." + n.value) match {
+            case To(fqn)   => val (p, name) = split(fqn); add(p, name)
+            case Gone(_)   => ()
+            case Unchanged => add(prefix, n.value)
+          }
+        case Importee.Rename(n, alias) =>
+          target(prefix + "." + n.value) match {
+            case To(fqn)   => val (p, name) = split(fqn); add(p, s"$name as ${alias.value}")
+            case Gone(_)   => ()
+            case Unchanged => add(prefix, s"${n.value} as ${alias.value}")
+          }
+        case other =>
+          val text = other match {
+            case _: Importee.Wildcard    => "*"
+            case _: Importee.GivenAll    => "given"
+            case Importee.Given(tpe)     => s"given ${tpe.syntax}"
+            case Importee.Unimport(n)    => s"${n.value} as _"
+            case _                       => other.syntax
+          }
+          target(prefix) match {
+            case To(fqn)   => add(fqn, text)
+            case Gone(_)   => ()
+            case Unchanged => add(prefix, text)
+          }
+      }
+      grouped.toSeq.map { case (ref, importees) =>
+        if (importees.size == 1 && !importees.head.contains(" ")) s"import $ref.${importees.head}"
+        else s"import $ref.{${importees.mkString(", ")}}"
+      }
+    }
+
+  private def importerLints(importer: Importer): Seq[Patch] = {
+    val prefix = importer.ref.syntax
+    importer.importees.collect {
+      case e @ (Importee.Name(_) | Importee.Rename(_, _)) =>
+        val n = e match { case Importee.Name(x) => x.value; case Importee.Rename(x, _) => x.value; case _ => "" }
+        withoutCounterpart.get(prefix + "." + n).map(why => byHand(e.pos, s"$prefix.$n has no counterpart: $why"))
+      case e if prefix.startsWith("ui.editor") =>
+        Some(byHand(e.pos, "the editor moved to scalajs-ember (Q-U5); it returns with ember's port"))
+    }.flatten ++ (if (prefix.startsWith("ui.editor"))
+                    Seq(byHand(importer.pos, "the editor moved to scalajs-ember (Q-U5); it returns with ember's port"))
+                  else Nil)
+  }.distinct
+
+  private def removeStatement(t: Tree)(implicit doc: SyntacticDocument): Patch = {
+    val tokens = doc.tree.tokens
+    val end    = tokens.indexWhere(tok => tok.pos.start >= t.pos.end)
+    val trailing =
+      if (end >= 0) tokens.drop(end).takeWhile(tok => tok.is[Token.Whitespace] || tok.is[Token.LF] || tok.is[Token.CR])
+      else Nil
+    val upToLine = trailing.takeWhile(tok => !tok.is[Token.LF]) ++ trailing.find(_.is[Token.LF]).toList
+    val leading = {
+      val start = tokens.lastIndexWhere(tok => tok.pos.end <= t.pos.start)
+      if (start >= 0) tokens.take(start + 1).reverse.takeWhile(tok => tok.is[Token.Space] || tok.is[Token.Tab]) else Nil
+    }
+    Patch.removeTokens(t.tokens) + Patch.removeTokens(upToLine) + Patch.removeTokens(leading)
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // The cursor (19.1)
+
+  /** The component's hooks that took the cursor in 1.1.7 and take nothing now (6.5). */
+  private val lifecycleHooks = Set("compose", "afterCompose")
+
+  private val renderingQueries = Set("isBrowser", "isHydrating", "browserUrl", "asyncContext", "afterHydration")
+  private val Rendering        = "com.anjunar.scalaee.ui.browser.Rendering"
+
+  private def isCursorType(t: Type): Boolean = t match {
+    case Type.Name("Cursor")                      => true
+    case Type.Select(_, Type.Name("Cursor"))      => true
+    case _                                        => false
+  }
+
+  /** The names under which a function of the file receives a cursor. */
+  private def cursorNames(tree: Tree): Set[String] =
+    tree.collect {
+      case p: Term.Param if p.decltpe.exists(isCursorType) && !p.name.is[Name.Anonymous] && p.name.value.nonEmpty =>
+        p.name.value
+    }.toSet
+
+  private def containsCursor(t: Type): Boolean = t.collect { case c: Type if isCursorType(c) => c }.nonEmpty
+
+  /** `A ?=> Cursor ?=> B` without the cursor, `(A, Cursor) ?=> B` as `A ?=> B`. */
+  private def renderType(t: Type): String = t match {
+    case f: Type.ContextFunction =>
+      val params = f.paramClause.values.filterNot(isCursorType)
+      val res    = renderType(f.res)
+      params match {
+        case Nil                                         => res
+        case single :: Nil if !single.is[Type.Function] => s"${renderType(single)} ?=> $res"
+        case several                                    => s"(${several.map(renderType).mkString(", ")}) ?=> $res"
+      }
+    case other if containsCursor(other) && other.is[Type.Apply] =>
+      val a = other.asInstanceOf[Type.Apply]
+      s"${a.tpe.syntax}[${a.argClause.values.map(renderType).mkString(", ")}]"
+    case other => other.pos.text
+  }
+
+  private def rewriteCursor(tree: Tree, cursors: Set[String], needed: scala.collection.mutable.Set[String])(implicit
+      doc: SyntacticDocument
+  ): Patch = {
+    // Context function types: only the outermost one that holds a cursor is replaced.
+    val functionTypes = tree.collect {
+      case f: Type.ContextFunction if containsCursor(f) && !f.parent.exists(isInsideCursorFunction) =>
+        Patch.replaceTree(f, renderType(f))
+    }
+
+    // Parameter clauses: `(using AbstractComponent, Cursor)` keeps the component; `(cursor: Cursor)` of `compose` goes.
+    val clauses = tree.collect {
+      case clause: Term.ParamClause if clause.values.exists(p => p.decltpe.exists(isCursorType)) =>
+        val kept    = clause.values.filterNot(p => p.decltpe.exists(isCursorType))
+        val isUsing = clause.mod.exists(_.is[Mod.Using])
+        // The clause's parent is its group (scalameta 4.6 and later), whose parent is the definition.
+        val owner     = clause.parent.flatMap(p => if (p.is[Member.ParamClauseGroup]) p.parent else Some(p))
+        val isCompose = owner.exists {
+          case d: Defn.Def => lifecycleHooks.contains(d.name.value)
+          case d: Decl.Def => lifecycleHooks.contains(d.name.value)
+          case _           => false
+        }
+        if (isUsing && kept.isEmpty) removeClause(clause)
+        else if (isUsing) Patch.replaceTree(clause, s"(using ${kept.map(_.pos.text).mkString(", ")})")
+        else if (isCompose && kept.isEmpty) Patch.replaceTree(clause, "()")
+        else byHand(clause.pos, "a cursor in an explicit parameter list: remove it and take what it gave from the browser module (19.1)")
+    }
+
+    // Arguments: `render(this, cursor)`, `(using cursor)`.
+    val arguments = tree.collect {
+      case clause: Term.ArgClause if clause.values.exists(isCursorRef(_, cursors)) && clause.parent.exists(_.is[Term.Apply]) =>
+        val kept    = clause.values.filterNot(isCursorRef(_, cursors))
+        val isUsing = clause.mod.exists(_.is[Mod.Using])
+        if (isUsing && kept.isEmpty) removeClause(clause)
+        else if (isUsing) Patch.replaceTree(clause, s"(using ${kept.map(_.pos.text).mkString(", ")})")
+        else Patch.replaceTree(clause, s"(${kept.map(_.pos.text).mkString(", ")})")
+    }
+
+    // Queries: `cursor.isBrowser`, `summon[Cursor].isBrowser`, `Cursor.isBrowser` to the browser module's functions.
+    val queries = tree.collect {
+      case s @ Term.Select(qual, name) if renderingQueries.contains(name.value) && isCursorValue(qual, cursors) =>
+        needed += Rendering
+        Patch.replaceTree(s, s"Rendering.${name.value}")
+    }
+
+    // Every other use of a cursor is the application's own: reported (19.1, the by-hand column).
+    val others = tree.collect {
+      case s @ Term.Select(qual, name) if !renderingQueries.contains(name.value) && isCursorValue(qual, cursors) =>
+        byHand(s.pos, s"`${s.syntax}`: a cursor's operation (sub, before, fresh, claim…) has no counterpart; see 7.6 and 12.1")
+      case n @ Term.Name(v) if cursors.contains(v) && !handledCursorUse(n) =>
+        byHand(n.pos, s"the cursor `$v` is used beyond its signature: by hand (19.1)")
+      case n: Term.New if n.init.tpe.syntax.endsWith("Cursor") =>
+        byHand(n.pos, s"a ${n.init.tpe.syntax} made by hand is boot code: UiBrowser.boot or UiServer.renderToString (12.1)")
+      case g: Defn.GivenAlias if containsCursor(g.decltpe) =>
+        byHand(g.pos, "a given cursor: the browser module's roots take its place (12.1)")
+    }
+
+    (functionTypes ++ clauses ++ arguments ++ queries ++ others).asPatch
+  }
+
+  private def isInsideCursorFunction(t: Tree): Boolean = t match {
+    case f: Type.ContextFunction if containsCursor(f) => true
+    case _: Type                                      => t.parent.exists(isInsideCursorFunction)
+    case _                                            => false
+  }
+
+  private def isCursorRef(t: Term, cursors: Set[String]): Boolean = t match {
+    case Term.Name(v) => cursors.contains(v)
+    case _            => false
+  }
+
+  private def isCursorValue(t: Term, cursors: Set[String]): Boolean = t match {
+    case Term.Name(v)                                                  => cursors.contains(v) || v == "Cursor"
+    case t: Term.ApplyType if t.fun.syntax == "summon" && t.targClause.values.exists(isCursorType) => true
+    case _                                                             => false
+  }
+
+  /** A use of a cursor name that the rewrites above take away: an argument, a query's receiver, a declaration. */
+  private def handledCursorUse(n: Term.Name): Boolean = n.parent.exists {
+    case _: Term.ArgClause                                    => true
+    case Term.Select(q, _) if q eq n                          => true
+    case _: Term.Param                                        => true
+    case _                                                    => false
+  }
+
+  /** `(using Cursor)` removed with the space before it. */
+  private def removeClause(clause: Tree)(implicit doc: SyntacticDocument): Patch = Patch.removeTokens(clause.tokens)
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Components with a tag (19.1)
+
+  private val ElementComponent = "com.anjunar.scalaee.ui.html.ElementComponent"
+
+  private def rewriteComponents(tree: Tree, needed: scala.collection.mutable.Set[String]): Patch =
+    tree.collect {
+      case templ: Template if templ.inits.exists(i => i.tpe.syntax == "AbstractComponent") && declaresTag(templ) =>
+        val init = templ.inits.find(_.tpe.syntax == "AbstractComponent").get
+        needed += ElementComponent
+        val computed = templ.body.stats.collect {
+          case v @ Defn.Val(_, List(Pat.Var(Term.Name("tagName"))), _, rhs) if !rhs.is[Lit.String] =>
+            byHand(v.pos, "a computed tagName: ElementComponent keeps the member; check that it is stable (19.1)")
+          case d @ Defn.Def.After_4_7_3(_, Term.Name("tagName"), _, _, body) if !body.is[Lit.String] =>
+            byHand(d.pos, "a computed tagName: ElementComponent keeps the member; check that it is stable (19.1)")
+        }
+        Patch.replaceTree(init.tpe, "ElementComponent") + computed.asPatch
+    }.asPatch
+
+  private def declaresTag(templ: Template): Boolean = {
+    val inBody = templ.body.stats.exists {
+      case Defn.Val(_, List(Pat.Var(Term.Name("tagName"))), _, _) => true
+      case Defn.Def.After_4_7_3(_, Term.Name("tagName"), _, _, _) => true
+      case _                                                      => false
+    }
+    val inConstructor = templ.parent.exists {
+      case c: Defn.Class => c.ctor.paramClauses.exists(_.values.exists(_.name.value == "tagName"))
+      case _             => false
+    }
+    inBody || inConstructor
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // State (2.0, 14.2)
+
+  private def rewriteState(tree: Tree): Patch =
+    tree.collect {
+      // observeWithoutInitial(f) to onChange((_, v) => f(v))
+      case a @ Term.Apply.After_4_6_0(Term.Select(qual, Term.Name("observeWithoutInitial")), Term.ArgClause(List(arg), None)) =>
+        val handler = arg match {
+          case Term.Function.After_4_6_0(Term.ParamClause(List(p), _), body) =>
+            s"(_, ${p.name.value}) => ${body.pos.text}"
+          case Term.Block(List(Term.Function.After_4_6_0(Term.ParamClause(List(p), _), body))) =>
+            s"(_, ${p.name.value}) => ${body.pos.text}"
+          case other => s"(_, value) => ${other.pos.text}(value)"
+        }
+        Patch.replaceTree(a, s"${qual.pos.text}.onChange($handler)")
+      // addDisposable to own
+      case n @ Term.Name("addDisposable") => Patch.replaceTree(n, "own")
+      // subscribeBidirectional(a, b) to b.bindBidirectional(a)
+      case a @ Term.Apply.After_4_6_0(fun, Term.ArgClause(List(x, y), None)) if lastName(fun) == "subscribeBidirectional" =>
+        Patch.replaceTree(a, s"${y.pos.text}.bindBidirectional(${x.pos.text})")
+    }.asPatch
+
+  private def lastName(t: Term): String = t match {
+    case Term.Name(v)         => v
+    case Term.Select(_, name) => name.value
+    case _                    => ""
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Forms (2.0, 14.2): input("name") to input(_.name)
+
+  private val fieldFunctions =
+    Set("input", "checkboxInput", "selectInput", "textAreaInput", "comboBox", "imageCropper", "subForm", "arrayForm")
+
+  private def rewriteForms(tree: Tree): Patch =
+    tree.collect {
+      case Term.Apply.After_4_6_0(fun, clause @ Term.ArgClause(first :: _, None))
+          if fieldFunctions.contains(lastName(fun)) && isIdentifierLiteral(first) && insideForm(fun) =>
+        val name = first.asInstanceOf[Lit.String].value
+        Patch.replaceTree(first, s"_.$name")
+    }.asPatch
+
+  private def isIdentifierLiteral(t: Term): Boolean = t match {
+    case Lit.String(v) => v.nonEmpty && Character.isJavaIdentifierStart(v.head) && v.forall(Character.isJavaIdentifierPart)
+    case _             => false
+  }
+
+  /** Inside the block of a `form(…)`, `subForm(…)` or `arrayForm(…)`: there the model's type is known. */
+  private def insideForm(t: Tree): Boolean = t.parent match {
+    case Some(Term.Apply.After_4_6_0(Term.Apply.After_4_6_0(fun, _), _)) if Set("form", "subForm", "arrayForm").contains(lastName(fun)) =>
+      true
+    case Some(p) => insideForm(p)
+    case None    => false
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Renamed names and the by-hand column
+
+  private def renameUses(tree: Tree, renamed: Map[String, String]): Patch =
+    if (renamed.isEmpty) Patch.empty
+    else
+      tree.collect {
+        case n: Name if renamed.contains(n.value) && !insideImport(n) && (n.is[Type.Name] || n.is[Term.Name]) =>
+          Patch.replaceTree(n, renamed(n.value))
+      }.asPatch
+
+  private def insideImport(t: Tree): Boolean = t.parent match {
+    case Some(_: Import) => true
+    case Some(p)         => insideImport(p)
+    case None            => false
+  }
+
+  private def reportByHand(tree: Tree): Patch =
+    tree.collect {
+      case s @ Term.Select(_, Term.Name("setAlways")) =>
+        byHand(s.pos, "setAlways: a write that must notify although the value is equal; Property has none (2.0, 14.2)")
+      case s @ Term.Select(_, Term.Name("dispose")) =>
+        byHand(s.pos, "dispose(): on a handle it is close() (2.0, 14.2); a component's own dispose() stays")
+    }.asPatch
+
+  private def byHand(pos: Position, message: String): Patch = Patch.lint(ByHand(pos, message))
+
+  // ---------------------------------------------------------------------------------------------------------------
+
+  private def split(fqn: String): (String, String) = {
+    val i = fqn.lastIndexOf('.')
+    (fqn.substring(0, i), fqn.substring(i + 1))
+  }
+
+  private def ref(path: String): Term.Ref =
+    path.split('.').toList match {
+      case head :: tail => tail.foldLeft(Term.Name(head): Term.Ref)((q, n) => Term.Select(q, Term.Name(n)))
+      case Nil          => Term.Name(path)
+    }
+}
+
+object ScalaEeUi {
+  private sealed trait Target
+  private final case class To(fqn: String) extends Target
+  private final case class Gone(why: String) extends Target
+  private case object Unchanged extends Target
+
+  /** A line the rule set leaves to the developer, with the reason and the section that explains it. */
+  private final case class ByHand(position: Position, message: String) extends Diagnostic {
+    override def severity: LintSeverity = LintSeverity.Warning
+    override def categoryID: String     = "byHand"
+  }
+}

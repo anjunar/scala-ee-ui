@@ -26,3 +26,5 @@ node_modules
 # UI3's copies of JCommander: the unchanged baseline and the pilot; the pilot's change is pilot/jcommander.patch
 /pilot/jcommander/
 /pilot/jcommander-baseline/
+rules/fixtures/work/
+site/target/

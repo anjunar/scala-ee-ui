@@ -1,0 +1,32 @@
+package app
+
+import ui.core.component.AbstractComponent
+import ui.core.dsl.DslLayer.{child, render}
+import ui.core.layout.Div.div
+import ui.core.render.Cursor
+
+final class AppElement(val tagName: String) extends AbstractComponent
+object AppElement {
+  def element(tag: String)(
+      body: AppElement ?=> Cursor ?=> Unit
+  )(using AbstractComponent, Cursor): AppElement =
+    child(new AppElement(tag))(body)
+}
+
+final class Panel extends AbstractComponent {
+  val tagName = "div"
+  override def compose(cursor: Cursor): Unit = render(this, cursor) {
+    div {
+      if (cursor.isBrowser) println("browser")
+    }
+  }
+}
+
+object Helpers {
+  def section(title: String)(body: (AbstractComponent, Cursor) ?=> Unit)(using cursor: Cursor): Unit =
+    if (summon[Cursor].isBrowser) body
+}
+
+final class Late extends AbstractComponent {
+  override def afterCompose(cursor: Cursor): Unit = println("after")
+}

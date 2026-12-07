@@ -7,3 +7,5 @@ addSbtPlugin("com.anjunar" % "sbt-scala-ee-reflection" % "1.0.0")
 // UI5: the container's plug-in (it enables Reflection's) for scala-ee-ui-cdi, scala-ee-ui-rest and the modules that declare
 // beans; the sample's test application assembles the deployment. Read only from ~/.ivy2/local.
 addSbtPlugin("com.anjunar" % "sbt-scala-ee-cdi" % "1.0.0-SNAPSHOT")
+// UI8: the rule set (rules/, ScalaEeUi) runs through Scalafix's sbt plug-in, as JSON Mapper runs its own rule.
+addSbtPlugin("ch.epfl.scala" % "sbt-scalafix" % "0.14.9")
