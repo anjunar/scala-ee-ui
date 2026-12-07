@@ -37,7 +37,7 @@ class RestSpec extends AsyncFlatSpec with Matchers {
       case ("GET", "/notes/1") => (200, "application/json", """{"id":"1","title":"First","version":3}""")
       case ("GET", "/notes")   => (200, "application/json", """[{"id":"1","title":"First"},{"id":"2","title":"Second"}]""")
       case ("PUT", "/notes/1") =>
-        val sent    = Json.parse(request.body.getOrElse("{}")).asInstanceOf[Json.Obj]
+        val sent    = Json.parse(request.body.fold("{}")(new String(_, "UTF-8"))).asInstanceOf[Json.Obj]
         val title   = sent.get("title").collect { case Json.Str(s) => s }.getOrElse("")
         val version = sent.get("version").collect { case n: Json.Num => n.toBigDecimal.toInt }.getOrElse(0)
         if (title.trim.isEmpty)

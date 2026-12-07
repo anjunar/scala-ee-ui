@@ -38,7 +38,7 @@ final class HeldEngine(answer: EngineRequest => (Int, String, String)) extends C
     @volatile var cancelled = false
     def release(): Unit = TestLoop.elsewhere.execute { () =>
       val (status, mediaType, body) = answer(request)
-      val _ = promise.trySuccess(new EngineResponse(status, Vector("content-type" -> mediaType), body, request.uri))
+      val _ = promise.trySuccess(new EngineResponse(status, Vector("content-type" -> mediaType), body.getBytes("UTF-8"), request.uri))
     }
 
   val calls = mutable.ArrayBuffer.empty[Held]
