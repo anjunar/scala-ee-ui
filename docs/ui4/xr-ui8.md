@@ -67,5 +67,5 @@ on the JVM and on Node.js, 2026-12-07.) A whole number within ±2^53 printed as 
 With 1 and 2 the keystroke is 2.3 times 1.1.7's in Chromium's script time, 1.4 times with layout; in Firefox 2.8 and
 1.9. Of variant C's keystroke Validation is still about 40 %: `validateAffected` of one property with two constraints,
 with its paths, violations and messages, against 1.1.7's two hand-written checks. Scala EE UI's own part is about a
-quarter, which is about what all of 1.1.7's keystroke costs. Whether B-U5's ceiling of 1.25 stays is Scala EE UI's
-question Q-UI12 to its owner.
+quarter, which is about what all of 1.1.7's keystroke costs. Scala EE UI's owner set B-U5's keystroke ceiling to 3 times 1.1.7's, to be met once this request is in
+(Q-UI12 (b), 2026-12-07).

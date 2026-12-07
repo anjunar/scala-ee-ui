@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Built, 2026-12-07, but for B-U5's keystroke (F5, XR-UI8, Q-UI12). A working note, not a report; `docs/ui4/report.md` is the report |
+| Status | Built, 2026-12-07, but for B-U5's keystroke (F5, XR-UI8; ceiling 3 times 1.1.7's by Q-UI12 (b)). A working note, not a report; `docs/ui4/report.md` is the report |
 | Order | the owner, through the coordinator: drive scala-ee-ui, UI4 after UI3 ("weiter"). Local commits and `publishLocal` without asking; nothing is pushed |
 | Exit (22.1) | As 2.0's U2 and U3: the forms' suites, a misspelt field does not compile, `ui.forms.validators` and `scala-reflect` are gone, the pilot's four guards are gone, B-U5 |
 
@@ -109,7 +109,7 @@ shape: a `FormSupport` found in the tree, typed selectors turned into `PropertyP
 * **F7. Nothing in this repository for B-U5.** In C's profile the UI's own part (binding, derived messages, classes) is
   about a quarter of a keystroke, about all of 1.1.7's; `syncClasses` and the DOM writes are 1.1.7's code and count.
   1.25 needs Validation to check one property about as fast as 1.1.7's two hand-written validators: the owner's
-  question Q-UI12.
+  question Q-UI12, decided (b): 3 times 1.1.7's after XR-UI8.
 * **XR-UI7 (Validation).** A public interpolation of a message template with parameters for a locale. A server
   violation with a template is rendered through a `Violation` made for the purpose, with no constraint
   (`FormSupport.render`); a function `Messages.render(template, parameters, locale, catalogs*)` would say what is meant.

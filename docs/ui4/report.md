@@ -6,7 +6,7 @@
 | Exit (ARCHITECTURE 22.1) | As 2.0's U2 and U3: the forms' suites, a misspelt field does not compile, `ui.forms.validators` and `scala-reflect` are gone, the pilot's four guards are gone, B-U5 |
 | Code | `forms/` (new), `browser-forms/`, `browser-tests/` (the form fixture), `browser-bench/` (B-U5's form); the build in `build.sbt` |
 | Working note | `docs/ui4/plan.md` holds every decision (D1 to D16) and every finding (F1 to F7) in full; this report sums them up |
-| Answer | Every exit criterion holds but one. The forms' suites pass on the JVM, Node.js, Chromium and Firefox; a misspelt field does not compile; `ui.forms.validators`, scala-reflect and the guards are gone. B-U5's mount is faster than 1.1.7's, but a keystroke costs 10 times 1.1.7's script time in Chromium, 3 times with layout. The cause is in Validation: `LiveValidation` publishes every field on every change (F5). With that and one more change there (XR-UI8, `docs/ui4/xr-ui8.md`) a keystroke is 2.3 times 1.1.7's, 1.4 times with layout, measured with a patched copy; 1.25 needs more than XR-UI8 asks. Whether the ceiling stays is the owner's question Q-UI12. On the way a difference between the platforms turned up in Validation: an `Int` that a `Float` holds only approximately prints differently on Scala.js (F6) |
+| Answer | Every exit criterion holds but one. The forms' suites pass on the JVM, Node.js, Chromium and Firefox; a misspelt field does not compile; `ui.forms.validators`, scala-reflect and the guards are gone. B-U5's mount is faster than 1.1.7's, but a keystroke costs 10 times 1.1.7's script time in Chromium, 3 times with layout. The cause is in Validation: `LiveValidation` publishes every field on every change (F5). With that and one more change there (XR-UI8, `docs/ui4/xr-ui8.md`) a keystroke is 2.3 times 1.1.7's, 1.4 times with layout, measured with a patched copy; 1.25 needs more than XR-UI8 asks. The owner set the keystroke's ceiling with Q-UI12 (b): 3 times 1.1.7's after XR-UI8. On the way a difference between the platforms turned up in Validation: an `Int` that a `Float` holds only approximately prints differently on Scala.js (F6) |
 
 ## 1. What was built
 
@@ -127,7 +127,7 @@ violations and interpolated messages (7 % of it printing `@Size`'s `Int`s throug
 against 1.1.7's two hand-written checks. Scala EE UI's own part, the binding, the derived messages and the classes, is
 about a quarter, about what all of 1.1.7's keystroke costs. So 1.25 is not reached by XR-UI8 alone; it would need
 Validation to check one property about as fast as 1.1.7's validators do. The request to Validation is
-`docs/ui4/xr-ui8.md`; the ceiling is the owner's question Q-UI12 (ARCHITECTURE 21.3).
+`docs/ui4/xr-ui8.md`; the owner set the keystroke's ceiling with Q-UI12 (b): at most 3 times 1.1.7's after XR-UI8 (ARCHITECTURE 21.3, E-UI4).
 
 ## 6. Findings
 
@@ -175,4 +175,4 @@ B-U5: `sbt --server "browser-benchJS/fullLinkJS"`, then in `u0/bench`, in a Powe
 
 **UI5**, CDI and REST, which does not wait for B-U5: the container in the tree puts its validator and resolver where the
 forms look for them (D3), and the JAX-RS proxy client gets its form sessions (2.0, section 9). B-U5's keystroke is
-measured again when Validation has answered XR-UI8, against the ceiling the owner sets with Q-UI12.
+measured again when Validation has answered XR-UI8, against the ceiling the owner set with Q-UI12.

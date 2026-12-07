@@ -44,3 +44,16 @@ form page with validator and mapper (`u0/family`, page `mapper`) adds to its pag
 minification (`tools/sizes.mjs`). The ceiling is on that program, so a later core is compared on the same page; how a
 page with more models grows is not part of it. Q-U11 is decided; it is 2.0's question, and recording it in 2.0's own
 document is a step in scalajs-ui's repository on his word.
+
+## 5. Q-UI12, B-U5's keystroke (2026-12-07, after UI4)
+
+Put to him through the coordinator: a keystroke in the 50-field form costs 10 to 12 times 1.1.7's, because Validation
+publishes every field on every change; with a change in Validation about 2.3 times. The recommendation: the mount keeps
+1.25, the keystroke after Validation's change at most 3 times (about 60 µs). His answer, verbatim:
+
+> ja ist in ordnung, kannst du mir nochmal genauer sagen, was validation genau macht, damit wir auf das 10 fache kommen?
+
+How this project reads it: **Q-UI12 is decided as (b)**. B-U5's mount keeps 2.0's ceiling of 1.25; its keystroke, script
+and with layout, in Chromium and Firefox, may cost at most 3 times 1.1.7's, as the ratio of the medians of runs
+alternating in one session, measured after Validation has answered XR-UI8, which goes to Validation
+(`docs/ui4/xr-ui8.md`).
