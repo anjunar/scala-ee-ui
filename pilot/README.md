@@ -132,6 +132,6 @@ plug-in 1.0.1-SNAPSHOT in `~/.ivy2/local`. In `anjunar-stack/`:
 sbt --server "media-frontend/testFull; platform-frontend/testFull"
 ```
 
-The platform's suite has 8 tests, the media's 2. One of the platform's fails until the family's mapper reads an
-unknown or missing `@type` as the declared class, as scalajs-ui-json did: ApplicationStateSpec's first test, the
-service root whose modules this client does not know (XR-UI11, docs/ui8/report.md).
+The platform's suite has 8 tests, the media's 2; all pass. ApplicationStateSpec's first test reads a service root whose
+modules this client does not know: the client's one mapper, `HttpJson.mapper`, reads an unknown or missing `@type` as
+the declared class, as scalajs-ui-json did, with JSON Mapper's `UnknownType.Declared` (XR-UI11, json-mapper 926e8fe).

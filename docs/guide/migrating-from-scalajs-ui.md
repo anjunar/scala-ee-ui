@@ -129,6 +129,12 @@ Compile, and expect a short list of errors the rule could not see because they n
   mapper reports `not-described` with its path when it meets it. A class reached through the signature of a described
   one is described with it.
 * A property named `@type`: that is the mapper's type key, written where a position admits more than one class.
+* A class the client does not know: `scalajs-ui-json` read an object with an unknown or missing `@type` as the
+  declared class, and a client that describes only part of a server's hierarchy (a service root's modules) relies on
+  it. The family's mapper refuses it (`unknown-subtype`, `missing-type`) unless the client's mapper says otherwise:
+  `JsonMapper.builder.access(AccessControl.permitAll).inputRules(InputRules.lenient.withUnknownType(UnknownType.Declared)).build()`,
+  one mapper for the client in place of `JsonMapper.permitAll` (json-mapper 6.7, XR-UI11). The declared class must be
+  concrete.
 * A control of your own (2.0, 8): its value is `value`, and a `FieldControl[V]` names its type in `valueToken`, by
   which a form binds it by name. `validators` are `checks` (`Check(message)(invalid)`, a `RuntimeMessage` in the tree's
   locale); what it shows is `messages`, derived from the server's violations, live validation and the checks while it

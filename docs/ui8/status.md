@@ -11,7 +11,7 @@ of step 7 are `pilot-notes.md` (findings F1 to F10, R1 to R4). `report.md` does 
 | 2. to 5. Site, landing page, guides, JavaFX view | Committed before (877ab84 and earlier) |
 | 6. Ember on a copy, the editor's page | `pilot/ember` (ignored by git), its diff `pilot/ember.patch` (116 files, -492 +4916; ember-control is new). `sbt testFull`: 79 suites, 1,426 tests, 0 failed; `publishLocal` 2.0.0-SNAPSHOT. Browser suite: 626 of 626 in Chromium and Firefox. The editor's page is back in the site (`site/src/main/scala/app/pages/EditorPage.scala`) |
 | The site's suite | `siteCheck` green (18 Scala tests). Playwright: the whole suite gave 266 of 273; the 7 failures (6 on /editor, 1 a Firefox launch timeout) were fixed or passed on the rerun of those tests, 14 of 14 |
-| 7. The application's pilot | `pilot/anjunar-stack` (ignored), its diff `pilot/anjunar-stack.patch` (45 files, -315 +338). Both frontends compile. platform-frontend 7 of 8 tests, media-frontend 2 of 2. The failing test, ApplicationStateSpec's first, needs XR-UI11 |
+| 7. The application's pilot | `pilot/anjunar-stack` (ignored), its diff `pilot/anjunar-stack.patch` (45 files, -315 +345). Both frontends compile. platform-frontend 8 of 8 tests, media-frontend 2 of 2, after XR-UI11 (below). By hand after the rule: 20 files, -71 +77 |
 | Kernel | `ElementComponent.elementName` refuses an empty tag name where a node is made or claimed (R4, F10); `ssr` ElementNameSpec, ssrJS 20 suites, 104 tests |
 | Build | `.jvmopts` with 4 GB, as JSON Mapper and JAX-RS have: Scaladoc ran out of memory in `publishLocal` |
 
@@ -37,12 +37,18 @@ of step 7 are `pilot-notes.md` (findings F1 to F10, R1 to R4). `report.md` does 
 * **WebKit** is not installed for Playwright (ember's suite: 312 failures at launch). Installing it is a download and
   needs the owner's OK.
 
+## XR-UI11, done
+
+The owner said yes at 21:29 local ("ja mach das so =)"), which this note first missed. Built in scala-ee-json-mapper,
+commit 926e8fe, published locally: `InputRules.unknownType`, `UnknownType.Refuse` in both presets or `Declared`,
+which reads an object with an unknown or missing type key as a concrete declared class and notes it (its draft 0.13,
+6.7, 9.2, 16.6; `docs/xr-ui11/report.md` there: seven tests red then green on the JVM and Scala.js, the conformance
+program identical on all four targets, every suite and check passing, ReadBench's B-J2 held at 0.85 and 0.83). The
+pilot's client has one mapper, `HttpJson.mapper`, with that rule (ApplicationState, HttpJson and MediaFrontend use it):
+platform-frontend 8 of 8, media-frontend 2 of 2. The migration guide, section 5, says how a client sets it.
+
 ## Open
 
-* **XR-UI11**, the owner's decision, asked twice (19:20 and 21:35 local) and not answered: an input rule in
-  scala-ee-json-mapper for an unknown or missing type key at a position whose declared class is concrete (refuse, the
-  default of both presets, or take the declared class, as scalajs-ui-json did). Proposal in `pilot-notes.md`, F2.
-  Nothing is implemented; scala-ee-json-mapper has no uncommitted change (f1b425a).
 * **Step 8:** G1 to G10 with the kernel change (every suite with `testFull`, `npm/browser-tests`, the tier checks, the
   B-U1b ceiling of 477 KiB), JCommander retested, 1.0 prepared (D7), `report.md` on the model of `../ui5/report.md`,
   the architecture's draft 0.11, the memory note.

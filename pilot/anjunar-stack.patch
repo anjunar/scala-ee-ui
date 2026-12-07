@@ -165,26 +165,25 @@ diff -ruN '--exclude=target' '--exclude=node_modules' '--exclude=.bsp' '--exclud
  )
 diff -ruN '--exclude=target' '--exclude=node_modules' '--exclude=.bsp' '--exclude=.metals' '--exclude=.bloop' '--exclude=.idea' '--exclude=*.class' anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/ApplicationState.scala anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/ApplicationState.scala
 --- anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/ApplicationState.scala	2026-12-06 23:31:58.000000000 +0100
-+++ anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/ApplicationState.scala	2026-12-07 21:08:44.616585600 +0100
-@@ -3,7 +3,9 @@
++++ anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/ApplicationState.scala	2026-12-07 21:47:00.099156000 +0100
+@@ -3,7 +3,8 @@
  import scala.reflect.ClassTag
  import scala.scalajs.js
  import scala.util.Try
 -import ui.json.{JsonMapper, JsonSchema}
-+import com.anjunar.scalaee.json.mapper.JsonMapper
 +import com.anjunar.scalaee.reflection.TypeToken
 +import com.anjunar.scalaee.json.js.JsJson
  
  /** Common service-root contract; each client declares its annotated module hierarchy. */
  trait ApplicationState {
-@@ -22,10 +24,10 @@
+@@ -22,10 +23,10 @@
  }
  
  object ApplicationState {
 -  def fromJson[S <: ApplicationState](value: js.Any)(using JsonSchema[S]): Option[S] =
 -    Try(Option(JsonMapper.deserialize[S](value.asInstanceOf[js.Dynamic]))).toOption.flatten
 +  def fromJson[S <: ApplicationState](value: js.Any)(using TypeToken[S]): Option[S] =
-+    Try(Option(JsonMapper.permitAll.read[S](JsJson.fromJs(value.asInstanceOf[js.Dynamic])))).toOption.flatten
++    Try(Option(HttpJson.mapper.read[S](JsJson.fromJs(value.asInstanceOf[js.Dynamic])))).toOption.flatten
  
 -  def parse[S <: ApplicationState](json: String)(using JsonSchema[S]): Option[S] = Try(js.JSON.parse(json))
 +  def parse[S <: ApplicationState](json: String)(using TypeToken[S]): Option[S] = Try(js.JSON.parse(json))
@@ -215,26 +214,37 @@ diff -ruN '--exclude=target' '--exclude=node_modules' '--exclude=.bsp' '--exclud
 +@reflect final class HttpFieldError(var message: String = "", var path: Seq[String] = Nil)
 diff -ruN '--exclude=target' '--exclude=node_modules' '--exclude=.bsp' '--exclude=.metals' '--exclude=.bloop' '--exclude=.idea' '--exclude=*.class' anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/HttpJson.scala anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/HttpJson.scala
 --- anjunar-stack-baseline/platform/frontend/src/main/scala/com/anjunar/stack/frontend/HttpJson.scala	2026-12-06 23:31:58.000000000 +0100
-+++ anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/HttpJson.scala	2026-12-07 21:09:05.609589900 +0100
-@@ -4,7 +4,9 @@
++++ anjunar-stack/platform/frontend/src/main/scala/com/anjunar/stack/frontend/HttpJson.scala	2026-12-07 21:47:00.028508900 +0100
+@@ -4,22 +4,34 @@
  import scala.scalajs.js
  import scala.scalajs.js.JSConverters.*
  import org.scalajs.dom
 -import ui.json.{JsonMapper, JsonSchema}
-+import com.anjunar.scalaee.json.mapper.JsonMapper
++import com.anjunar.scalaee.json.mapper.{InputRules, JsonMapper, UnknownType}
++import com.anjunar.scalaee.json.mapper.spi.AccessControl
 +import com.anjunar.scalaee.reflection.TypeToken
 +import com.anjunar.scalaee.json.js.JsJson
  
  object HttpJson {
    private given ExecutionContext = ExecutionContext.global
-@@ -13,13 +15,13 @@
+ 
++  /** The client's mapper: everything permitted (json-mapper 11.4), and an object of a class the client does not know read
++    * as the declared class, since the client reads a projection of the server's hierarchies, the service root's modules
++    * first (json-mapper 6.7, XR-UI11), as scalajs-ui-json did.
++    */
++  val mapper: JsonMapper = JsonMapper.builder
++    .access(AccessControl.permitAll)
++    .inputRules(InputRules.lenient.withUnknownType(UnknownType.Declared))
++    .build()
++
+   def get(path: String, signal: Option[dom.AbortSignal] = None, locale: Option[String] = None): Future[js.Dynamic] =
      request(path, "GET", signal = signal, locale = locale)
  
    def getMapped[M](path: String, signal: Option[dom.AbortSignal] = None, locale: Option[String] = None)(using
 -    JsonSchema[M]
 -  ): Future[M] = get(path, signal, locale).map(value => JsonMapper.deserialize[M](value))
 +    TypeToken[M]
-+  ): Future[M] = get(path, signal, locale).map(value => JsonMapper.permitAll.read[M](JsJson.fromJs(value)))
++  ): Future[M] = get(path, signal, locale).map(value => mapper.read[M](JsJson.fromJs(value)))
  
    /** Load a complete catalogue through the same bounded table endpoint used by paginated views. */
    def getMappedPages[M](
@@ -244,7 +254,7 @@ diff -ruN '--exclude=target' '--exclude=node_modules' '--exclude=.bsp' '--exclud
      val separator =
        if (path.contains("?"))
          "&"
-@@ -41,10 +43,8 @@
+@@ -41,10 +53,8 @@
  
    /** A response that is a JSON array of one model, e.g. a plain list endpoint. */
    def getMappedList[M](path: String, signal: Option[dom.AbortSignal] = None, locale: Option[String] = None)(using
@@ -253,11 +263,11 @@ diff -ruN '--exclude=target' '--exclude=node_modules' '--exclude=.bsp' '--exclud
 -    JsonMapper(schema).deserializeArray(value.asInstanceOf[js.Array[js.Dynamic]], schema)
 -  )
 +    TypeToken[M]
-+  ): Future[Seq[M]] = get(path, signal, locale).map(value => JsonMapper.permitAll.read[Seq[M]](JsJson.fromJs(value)))
++  ): Future[Seq[M]] = get(path, signal, locale).map(value => mapper.read[Seq[M]](JsJson.fromJs(value)))
  
    def requestMapped[M](
      path: String,
-@@ -52,9 +52,9 @@
+@@ -52,9 +62,9 @@
      model: M,
      expectedVersion: Option[Long] = None,
      locale: Option[String] = None
@@ -265,26 +275,26 @@ diff -ruN '--exclude=target' '--exclude=node_modules' '--exclude=.bsp' '--exclud
 -    val payload = JsonMapper.serialize(model)
 -    // The mapper sends changed properties; an unchanged version is still required for optimistic locking.
 +  )(using TypeToken[M]): Future[js.Dynamic] = {
-+    val payload = JsJson.toJs(JsonMapper.permitAll.write(model)).asInstanceOf[js.Dynamic]
++    val payload = JsJson.toJs(mapper.write(model)).asInstanceOf[js.Dynamic]
 +    // The mapper writes the whole document, which the server merges; the version is added for optimistic locking.
      expectedVersion.filter(_ >= 0L).foreach(version => payload.updateDynamic("version")(version.toDouble))
      omitEmptyIds(payload)
      request(path, method, payload, locale = locale)
-@@ -182,7 +182,7 @@
+@@ -182,7 +192,7 @@
        if (payload == null || js.isUndefined(payload) || js.typeOf(payload) != "object" || js.Array.isArray(payload))
          new HttpProblem()
        else {
 -        try JsonMapper.deserialize[HttpProblem](payload)
-+        try JsonMapper.permitAll.read[HttpProblem](JsJson.fromJs(payload))
++        try mapper.read[HttpProblem](JsJson.fromJs(payload))
          catch {
            case _: Throwable =>
              new HttpProblem()
-@@ -224,7 +224,7 @@
+@@ -224,7 +234,7 @@
          .toSeq
          .flatMap { entry =>
            try {
 -            val field = JsonMapper.deserialize[HttpFieldError](entry)
-+            val field = JsonMapper.permitAll.read[HttpFieldError](JsJson.fromJs(entry))
++            val field = mapper.read[HttpFieldError](JsJson.fromJs(entry))
              Option(field.message)
                .filter(_.nonEmpty)
                .map { _ =>
@@ -1254,32 +1264,31 @@ diff -ruN '--exclude=target' '--exclude=node_modules' '--exclude=.bsp' '--exclud
  object MediaFormAdapter {
 diff -ruN '--exclude=target' '--exclude=node_modules' '--exclude=.bsp' '--exclude=.metals' '--exclude=.bloop' '--exclude=.idea' '--exclude=*.class' anjunar-stack-baseline/features/media/frontend/src/main/scala/com/anjunar/stack/media/frontend/MediaFrontend.scala anjunar-stack/features/media/frontend/src/main/scala/com/anjunar/stack/media/frontend/MediaFrontend.scala
 --- anjunar-stack-baseline/features/media/frontend/src/main/scala/com/anjunar/stack/media/frontend/MediaFrontend.scala	2026-12-06 23:31:58.000000000 +0100
-+++ anjunar-stack/features/media/frontend/src/main/scala/com/anjunar/stack/media/frontend/MediaFrontend.scala	2026-12-07 21:08:45.366609900 +0100
-@@ -5,7 +5,8 @@
++++ anjunar-stack/features/media/frontend/src/main/scala/com/anjunar/stack/media/frontend/MediaFrontend.scala	2026-12-07 21:47:08.165312300 +0100
+@@ -5,7 +5,7 @@
  import scala.scalajs.js
  import scala.scalajs.js.JSConverters.*
  import org.scalajs.dom
 -import ui.json.JsonMapper
-+import com.anjunar.scalaee.json.mapper.JsonMapper
 +import com.anjunar.scalaee.json.js.JsJson
  
  final class HttpMediaService {
    private given ExecutionContext = ExecutionContext.global
-@@ -14,7 +15,7 @@
+@@ -14,7 +14,7 @@
    /** Stores a newly cropped image, with its thumbnail, as a medium of its own; the form then refers to it by id. */
    def store(media: Media): Future[UploadedMedia] = HttpJson
      .requestMapped("/service/core/media", "POST", media)
 -    .map(JsonMapper.deserialize[UploadedMedia](_))
-+    .map(value => JsonMapper.permitAll.read[UploadedMedia](JsJson.fromJs(value)))
++    .map(value => HttpJson.mapper.read[UploadedMedia](JsJson.fromJs(value)))
  
    def upload(
      fileName: String,
-@@ -53,7 +54,7 @@
+@@ -53,7 +53,7 @@
                .asInstanceOf[js.Promise[String]]
                .toFuture
                .map { source =>
 -                JsonMapper.deserialize[UploadedMedia](js.JSON.parse(source))
-+                JsonMapper.permitAll.read[UploadedMedia](JsJson.fromJs(js.JSON.parse(source)))
++                HttpJson.mapper.read[UploadedMedia](JsJson.fromJs(js.JSON.parse(source)))
                }
          }
      }

@@ -107,3 +107,8 @@ R4 1.1.7's virtual component (`tagName = ""`, isVirtual) became an ElementCompon
   adoptChild, create); the SSR backend had written `<>` without complaint. ssr ElementNameSpec (2 tests: refused with
   the way out; an AbstractCustomComponent's children go into the parent between its markers). ssrJS 20 suites, 104 tests.
 - pilot/ember.patch: 116 files, -492 +4916 (ember-control is new).
+
+21:30-22:00, XR-UI11 (the owner's "ja mach das so =)" at 21:29): json-mapper 926e8fe, `InputRules.unknownType` with
+`UnknownType.Declared`, published locally. The pilot's client got one mapper, `HttpJson.mapper` (permitAll, lenient,
+unknown types as declared), used by ApplicationState, HttpJson and MediaFrontend. platform-frontend 8 of 8,
+media-frontend 2 of 2. pilot/anjunar-stack.patch: 45 files, -315 +345; by hand after the rule: 20 files, -71 +77.
