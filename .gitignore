@@ -26,6 +26,9 @@ node_modules
 # UI3's copies of JCommander: the unchanged baseline and the pilot; the pilot's change is pilot/jcommander.patch
 /pilot/jcommander/
 /pilot/jcommander-baseline/
+# UI8's copies of scalajs-ember 1.0.4 (85a0b74, git archive): the unchanged baseline and the pilot; the change is pilot/ember.patch
+/pilot/ember/
+/pilot/ember-baseline/
 rules/fixtures/work/
 site/target/
 site/dist/

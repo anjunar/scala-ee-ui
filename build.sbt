@@ -681,8 +681,9 @@ lazy val root = project
       browser.projectRefs ++ ssr.projectRefs ++ markup.projectRefs ++ sampleWeb.projectRefs ++ browserTests.projectRefs ++
       browserBench.projectRefs ++ browserConformance.projectRefs ++ browserWebAuthn.projectRefs ++
       browserRouter.projectRefs ++ browserViewport.projectRefs ++ browserControls.projectRefs ++ forms.projectRefs ++
-      browserForms.projectRefs ++ browserTestkit.projectRefs ++
-      javafx.projectRefs ++ javafxControls.projectRefs ++ javafxRichtext.projectRefs ++ javafxTerminal.projectRefs ++ javafxBench.projectRefs)*
+      browserForms.projectRefs ++ browserTestkit.projectRefs ++ cdi.projectRefs ++ rest.projectRefs ++
+      javafx.projectRefs ++ javafxControls.projectRefs ++ javafxRichtext.projectRefs ++ javafxTerminal.projectRefs ++ javafxBench.projectRefs ++
+      sampleJavafx.projectRefs ++ site.projectRefs ++ siteStarter.projectRefs ++ siteSnippets.projectRefs :+ (rules: ProjectReference))*
   )
   .settings(
     name           := "scala-ee-ui",
