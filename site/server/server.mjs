@@ -1,4 +1,5 @@
 import express from "express"
+import { createServer as createHttpServer } from "node:http"
 import { createServer as createViteServer } from "vite"
 import { dirname, resolve } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
@@ -18,6 +19,9 @@ const serverEntry = resolve(projectRoot, "dist/server/entry-server.js")
 const viteConfig = resolve(projectRoot, "vite.config.js")
 
 const app = express()
+// Vite's HMR socket shares the site's own port, so that two development servers, the suite's and one at hand, do not
+// compete for Vite's fixed default port (UI8).
+const httpServer = createHttpServer(app)
 
 let vite = null
 let builtAssets = null
@@ -26,7 +30,8 @@ if (!isProduction) {
     vite = await createViteServer({
         configFile: viteConfig,
         server: {
-            middlewareMode: true
+            middlewareMode: true,
+            hmr: { server: httpServer }
         },
         appType: "custom"
     })
@@ -116,7 +121,7 @@ app.use(async (req, res, next) => {
     }
 })
 
-const server = app.listen(port, () => {
+const server = httpServer.listen(port, () => {
     console.log(`http://localhost:${port}`)
 })
 

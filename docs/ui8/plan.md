@@ -37,6 +37,15 @@
 * **D3. The site is a module of this repository**, `site/`, rendered on Node.js and hydrated, with its own server and
   Playwright suite: every route rendered by the server, hydrated without a structural change, and its markup compared
   with 1.1.7's where 2.0 changes nothing (B-UI3).
+  *As built:* `site/test`, run from `site/` with `npx playwright test` after `sbt --server siteJS/fastLinkJS`. The
+  routes are AppRoutes.scala's, in the default locale, `/en` and `/de`. The project `server` checks the status, the
+  routed page's markup against U0's prerendered 1.1.7 pages (`u0/results/markup-117/ssr`) and the starter's downloads;
+  Chromium and Firefox check the hydration with a mutation observer, the console, and the landing page. "Without a
+  structural change" holds on 15 of the 21 routes; five change what 1.1.7 changes too, the landing page what its table
+  needs, each with its reason in `site/test/site.mjs`: a route that waits for its data is rendered anew by the router
+  when the data arrives (`/table`, `/data-grid`, `/rendering`, 1.1.7's router), and a virtualized control drops its
+  pager for crawlers and renders the rows of the real window (`/virtual-list`, and the landing page's table, which keeps
+  the server's rows and cells). Where the markup differs from 1.1.7's on purpose, `intended` names the place.
 * **D4. The landing page is a page of the site**, written in Scala with the browser's DSL (Q-U17 **[D]**): its designs,
   English and German, the live example and the starters; the JavaScript version stays in scalajs-ui, which is only
   read.
