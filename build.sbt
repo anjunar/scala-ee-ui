@@ -18,10 +18,14 @@
 // browser-viewport  scala-ee-ui-browser-viewport: 1.1.7's viewport, its windows, overlays and notifications
 // browser-controls  scala-ee-ui-browser-controls: 1.1.7's controls (tabs, carousel, calendar, tables, data grid, virtual
 //                   lists) and the neutral part of its remote lists (control.data)
+// browser-forms     scala-ee-ui-browser-forms: 1.1.7's forms on their old binding (scala-reflect) until UI4 rebuilds
+//                   them on scala-ee-ui-forms
+// browser-testkit   scala-ee-ui-browser-testkit: test nodes and a test root for the browser modules' suites on Node.js
 // markup/       B-UI3: S1's corpus on this kernel, its markup compared with 1.1.7's (markup/golden/markup-1.1.7.txt)
 // sample/web    the sample's web view (sample-web), rendered on Node.js and hydrated in a browser
 // browser-tests the test application of the Playwright suite in npm/browser-tests: 1.1.7's core fixture, the moves,
-//               the sample and a page of the demo (fastLinkJS into target/browser-tests)
+//               the sample, a page of the demo, the router's and the forms' hydrations, the statements' late mounts
+//               (fastLinkJS into target/browser-tests)
 // browser-bench B-UI4: U0's browser programs on this kernel, linked into u0/bench/target/browser-20 for
 //               u0/bench/tools/browser.mjs (label 20)
 // browser-conformance  Tier 1 (18.1): the test kit's scenarios on the string, DOM and hydrating backends, a probe each
@@ -225,6 +229,24 @@ lazy val browserControls = projectMatrix
     settings = browserModule :+ (libraryDependencies += "io.github.cquiroz" %% "scala-java-time" % scalaJavaTimeV)
   )
 
+// 1.1.7's forms on the browser module, kept compiling on their old binding (2.0, 19.2): fields found by name through
+// scala-reflect's descriptors, its validators by annotation. UI4 rebuilds them on paths and Validation, and scala-reflect
+// leaves then; until UI4 it is the release 1.1.5 that 1.1.7 uses (A-U10).
+lazy val scalaReflectV = "1.1.5"
+
+lazy val browserForms = projectMatrix
+  .in(file("browser-forms"))
+  .withId("browser-forms")
+  .dependsOn(browser, browserControls, browserViewport, ssr % Test, browserTestkit % Test)
+  .settings(name := "scala-ee-ui-browser-forms")
+  .jsPlatform(
+    scalaVersions = Seq(scalaV),
+    settings = browserModule ++ Seq(
+      libraryDependencies += "io.github.cquiroz" %% "scala-java-time" % scalaJavaTimeV,
+      libraryDependencies += "com.anjunar"       %% "scala-reflect"   % scalaReflectV
+    )
+  )
+
 // B-UI3 for the statements: S1's corpus on this kernel, its markup compared with 1.1.7's (markup/golden).
 lazy val markup = projectMatrix
   .in(file("markup"))
@@ -270,7 +292,7 @@ lazy val browserConformance = projectMatrix
 lazy val browserTests = projectMatrix
   .in(file("browser-tests"))
   .withId("browser-tests")
-  .dependsOn(ssr, sampleWeb, browserConformance, browserRouter)
+  .dependsOn(ssr, sampleWeb, browserConformance, browserRouter, browserForms)
   // The application module: Reflection gathers the descriptors of its dependencies here (the sample's form).
   .enablePlugins(ScalaEeReflectionPlugin)
   .settings(name := "scala-ee-ui-browser-tests", publish / skip := true, reflectionScope := ReflectionScope.Annotated)
@@ -359,7 +381,7 @@ lazy val root = project
     (core.projectRefs ++ testkit.projectRefs ++ conformance.projectRefs ++ sample.projectRefs ++ sampleProgram.projectRefs ++
       browser.projectRefs ++ ssr.projectRefs ++ markup.projectRefs ++ sampleWeb.projectRefs ++ browserTests.projectRefs ++
       browserBench.projectRefs ++ browserConformance.projectRefs ++ browserWebAuthn.projectRefs ++
-      browserRouter.projectRefs ++ browserViewport.projectRefs ++ browserControls.projectRefs ++ browserTestkit.projectRefs)*
+      browserRouter.projectRefs ++ browserViewport.projectRefs ++ browserControls.projectRefs ++ browserForms.projectRefs ++ browserTestkit.projectRefs)*
   )
   .settings(
     name           := "scala-ee-ui",

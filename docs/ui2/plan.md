@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | In progress, 2026-12-07. A working note, not a report; `docs/ui2/report.md` is the report. Reached: Tier 1 for the three backends (99 checks each, below), B-UI3 (47 of 49, 2 intended), B-UI4 (below), the ported suites (101 green, 1 pending), Playwright 58 of 58 in Chromium and Firefox. Open: the breadth (router, viewport, controls, WebAuthn, forms) |
+| Status | Done, 2026-12-07. A working note, not a report; `docs/ui2/report.md` is the report. Reached: Tier 1 for the three backends (99 checks each, below), B-UI3 (47 of 49, 2 intended), B-UI4 (below), the ported suites (406 tests in 65 suites, below), Playwright 76 of 76 in Chromium and Firefox, and the breadth: router, viewport, controls, WebAuthn, forms |
 | Order | the owner, through the coordinator: drive everything except the ORM; UI2, then UI3. Commits only on his word |
 | Exit (22.1) | Tier 1 for the three browser backends; the ported suites and the Playwright suite; B-UI3, B-UI4 |
 
@@ -72,6 +72,62 @@ adapted: packages, the kernel classes deleted in favour of the core, state on Sc
 * **Elements** keep `val tagName` and live in one package, `com.anjunar.scalaee.ui.html` (1.x's layout, dsl and document);
   a bound DSL value is written to the innermost element and owned by the innermost component; `TextComponent.bind`
   makes a plain text for a static value, so nothing is registered.
+* **D10. Hydration is tested in a browser; the module suites run on a test kit.** 1.x's suites asked test cursors
+  (`BrowserTestCursor`, `HydratingTestCursor`) for nodes they made up. There is no cursor (E-UI6), so the breadth's
+  suites mount on `scala-ee-ui-browser-testkit` on Node.js: `TestRoot` with test nodes that keep 1.x's
+  `TestHostElement` API (`attribute`, `property`, `fire`, `onCreate`), its URL for the router (`RenderRoot.browserUrl`,
+  which a render without a window answers itself, as 1.x's test cursors did) and, with `deferredHydration`, a
+  hydration session that completes on demand, so that `Rendering.afterHydration` waits as 1.x's
+  `TabsEventCursor(deferredHydration = true)` let it wait. A test that needs real claiming runs in the Playwright suite
+  on the server's markup: the router's `AsyncHydrationSpec` (`test/router.spec.mjs`) and the forms' two hydration tests
+  (`test/forms.spec.mjs`).
+* **D11. The remote list is the controls' data model; its REST loader is UI5's.** 1.1.7's `ui.core.remote` held both
+  the contract of a sparsely loaded list (pages, changes, loader) and a loader that called a REST resource. The
+  contract moves to `browser-controls` (`com.anjunar.scalaee.ui.control.data`), which needs no HTTP; the loader is
+  built on the JAX-RS client in `scala-ee-ui-rest` (UI5, 11.4).
+* **F29, decided with the controls.** Nothing new enters the core. 1.x's unkeyed `foreach` over a
+  `ReadOnlyProperty[Seq[V]]` rebuilt every row when the sequence changed; the carousel's two uses are `dynamic` over the
+  revision they followed, which does the same. 1.x's `keyedChildren(values)(key)(create)(update)` is the core's keyed
+  `foreach`; a row that 1.x updated in place (`update`) gets its new value through a holder the keyed row keeps
+  (`TableView`'s header and body slots), and an `Int` index a row was given becomes an index property. `transferTo` had
+  no caller in 1.1.7 (the controls neither); its test is not carried over.
+* **Property's list in the controls.** Scala EE Property's `ListProperty` is final and has no `patchInPlace`,
+  `notified` or `setAll` that resets. `TableColumns` holds its list and validates a write before it reaches observers
+  (1.x overrode the list's mutators). `ListDataSource.changesOf` maps one step to 1.x's change of the same kind and a
+  single replaced element to `UpdateAt`; several steps, a replacement of more than one element (only `setAll` makes
+  one, and its rows may merely have moved) and a move are a `Reset`, as 1.x reported `setAll`, after which the
+  selection, focus and edit models find their rows by identity. The suites' `ListOperations` stand in for 1.x's
+  `patchInPlace`, `notified` and resetting `setAll`. The table, data grid and virtual list DSLs take a
+  `ReadOnlyListProperty` directly as well as a data source, as 1.x took its list.
+* **1.x's `setAll` notifications and uncached views.** Where 1.x wrote with `setAlways` or derived with an uncached
+  `map`, so that every write reached the observers, the holder has `Equality.never`: the table's focus and selection
+  state and their views (`computedWith(Equality.never)`), the table's forwarding properties, `TableCell.itemProperty`,
+  the edit model's original and editing values, the image cropper's committed value. Everything else keeps equality,
+  and a revision counter that only made a view recompute is a `computed`.
+* **The edit model knows a disposed cell by its item.** 1.x heard a list change before a cell was released and held
+  the edit through `itemRefreshDepth`. Property delivers after the write (ADR-P03), so a row may already show another
+  item; `cellDisposed` ends the edit only when the cell stands at the session's row and column and still shows the
+  session's item. `itemRefreshDepth` is gone.
+* **The forms.** `browser-forms` (`com.anjunar.scalaee.ui.forms`) is 1.1.7's forms module, kept compiling on its old
+  binding (2.0, 19.2): it still reads models through scala-reflect 1.1.5, which UI4 replaces when it rebuilds the forms
+  on the neutral `scala-ee-ui-forms`. Changes:
+  * A guard flag around a write of one's own does not survive: a DOM event's handler runs in the tree's batch (9.4), so
+    the listener runs after the flag is down. Each such place writes in a batch and skips its own listener's pending
+    delivery (`Subscription.skipPending`, Prop. 10.4): `Control`'s server errors, `ComboBox`'s value and selection
+    (each skips the other's), `ImageCropper`'s crop result, which must not become the source of the next crop
+    (`sourceFollowsValue`). An idempotent echo needs no guard; equality ends it.
+  * `ComboBox`'s display text and placeholder are `computed` over the selection, the converter and the identity; its
+    revision counter is gone.
+  * `ArrayForm` is a `Control[Vector[V]]` with an `itemsProperty: ListProperty[V]` and rows of its own (1.x's
+    `foreachIndexedPreservingUpdates`): an update in place calls the row's update, every other change rebuilds from the
+    first changed index. A list in the model is bound to `itemsProperty` both ways by `ListBinding`, which replays a
+    change step by step where it fits and writes the whole list otherwise, skipping its own echo.
+  * `Formular` clears a control to the value it was built with (1.x reset the holder, which Property has not).
+  * `ValidatorFactory` matches the validators' new class names.
+  * A `<textarea>`'s content is claimed in one place, `ElementComponent.claimTextAreaContent` (1.x's
+    `Cursor.claimTextAreaContent`): the value adapter takes the server's content and the element claims all of it.
+    The forms' `TextAreaInput` attached the adapter without claiming, and the end of the hydration found the server's
+    text unclaimed; the Playwright test found it.
 
 ## Findings so far (each goes into the report)
 
@@ -84,6 +140,11 @@ adapted: packages, the kernel classes deleted in favour of the core, state on Sc
   shifts (counted), and a bare `ArrayBuffer` calibration runs equally fast on both. The ratio of the list edits follows
   V8's young generation: with `--max-semi-space-size=1` both are equal, with 64 2.0 is 2.3 times faster, with the
   default 2.0 is 1.2 to 1.5 times slower. Scala.js 1.23 on S1 changes nothing. B-UI4 is measured in browsers.
+
+* **A flag around one's own write breaks under batches.** The audit of the ported modules for 1.x's pattern ("set a
+  flag, write, clear the flag, and let the listener look at the flag") found it in the forms only (above).
+  `RemoteListProperty.updatingItems` looks alike but is a reentrancy check: it refuses a mutation during an unfinished
+  indexed update and hides nothing from a listener; it stays.
 
 * **`style` needs an element in scope.** 1.x's `style { … }` took any component and styled its host; on this kernel only
   an element has a host, so it takes an `ElementComponent`, as the attributes take theirs. Inside an element's block
@@ -120,13 +181,25 @@ removes the check: the linked B-UI4 bundle holds no trace of the guard's message
 green, 1 pending. The suites keep 1.x's names and assertions; `Ssr` in the tests stands in for 1.x's `SsrCursor`
 helpers, a holder with `Equality.never` for 1.x's `setItems`, `own(Subscription.onClose(…))` for `addDisposable`.
 
-* Pending: `KeyedChildren.transferTo` (F29, decided with the controls).
+* `KeyedChildren.transferTo` is not carried over (F29, decided with the controls); nothing is pending.
 * Not carried over, each with its reason in the suite: `removeDisposable` (the core owns subscriptions and has no
   take-back, M1); the cursor tests "DslLayer.child reuses the content cursor" and "renderInto inserts through the
   resolved cursor once hydration completed" (no cursor, E-UI6; the late insert after a hydration is the Playwright
   suite's "the late content is hydrated and runs too"); the refusal to move a virtual root (the core moves a virtual
   component with its run, 6.3).
-* Remote lists go to UI5; 1.x's holder suites are Property's.
+* 1.x's holder suites are Property's. The remote list's contract went to the controls, its REST loader goes to UI5
+  (D11).
+
+The breadth's suites run on `scala-ee-ui-browser-testkit` on Node.js (D10), each with `Test/testFull`:
+
+| Module | Suites | Tests | Against 1.1.7 |
+|---|---|---|---|
+| `ssr` (1.x's core suites) | 19 | 102 | as above |
+| `browser-webauthn` | 4 | 16 | all |
+| `browser-router` | 9 | 43 | all; `AsyncHydrationSpec`'s nine tests claim real server nodes in five tests of `test/router.spec.mjs`, which check the same |
+| `browser-viewport` | 3 | 18 | all |
+| `browser-controls` | 21 | 180 | all |
+| `browser-forms` | 9 | 47 | 47 of 49; the two hydration tests of `InputSpec` run in `test/forms.spec.mjs` |
 
 ## B-UI4 (browser, ES2021, medians of three runs, 2.0 against 1.1.7)
 
@@ -156,9 +229,10 @@ move cost 3.4 ms in Chromium; before D9 Firefox's `removeFront` was at 1.14.
 3. `scala-ee-ui-ssr`: string nodes and hosts, `UiServer.renderToString(Async)`, request, head sink.
 4. The slice (MS4): S1's corpus against 1.1.7 (B-UI3 for the statements); the sample's web view rendered on Node.js,
    hydrated in Chromium and updated; a page of the demo.
-5. Breadth: the core's 171 tests on Property, the other modules, the Playwright suite, B-UI4.
+5. Breadth: the core's 171 tests on Property, the other modules, the Playwright suite, B-UI4. Done: WebAuthn,
+   router, viewport, controls, forms.
 
 ## Open points
 
-* 1.x's unkeyed `foreach` over `ReadOnlyProperty[Seq[V]]` (`PropertyForeach`) and `keyedChildren(values)(key)(create)
-  (update)` have no counterpart in the core (F29); decided when the controls are ported.
+None. F29 is decided (above). UI3 (scala-jfx onto the core, pilot JCommander) is next; UI4 rebuilds the forms on
+`scala-ee-ui-forms` and drops scala-reflect; UI5 brings the REST loader of a remote list.

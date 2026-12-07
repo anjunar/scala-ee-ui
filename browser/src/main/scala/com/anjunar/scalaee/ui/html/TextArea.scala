@@ -56,9 +56,8 @@ class TextArea(initial: String = "") extends ElementComponent {
     // The textarea's RCDATA is owned by the value adapter, not by text components: while it hydrates, it takes the
     // server's content as it is and claims nothing below it.
     val hydrating = Rendering.isHydrating(using this)
-    val attached  = host.attachTextAreaContent(baseline, hydrating)
+    val attached  = claimTextAreaContent(baseline)
     content = attached
-    if (hydrating) _stream.nn.takeRest()
     if (!hydrating && pending != baseline) attached.setValue(pending)
     observed.set(value)
     own(onDisposable("input")(_ => readNativeValue()))

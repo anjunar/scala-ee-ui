@@ -1,7 +1,17 @@
 package com.anjunar.scalaee.ui.html
 
 import com.anjunar.scalaee.property.{ReadOnlyProperty, Subscription}
-import com.anjunar.scalaee.ui.browser.{HostElement, HostMutationGuard, HtmlHost, NodeParent, RenderTree, UiBrowser, UiEvent}
+import com.anjunar.scalaee.ui.browser.{
+  HostElement,
+  HostMutationGuard,
+  HtmlHost,
+  NodeParent,
+  RenderTree,
+  Rendering,
+  TextAreaContent,
+  UiBrowser,
+  UiEvent
+}
 import com.anjunar.scalaee.ui.component.{ChildHost, HostNode, PhysicalComponent, UiThread}
 import org.scalajs.dom
 
@@ -44,6 +54,17 @@ abstract class ElementComponent
       beforeHostBinding(_host)
       hostBound()
     }
+
+  /** The value adapter of this `<textarea>`'s content (1.x `Cursor.claimTextAreaContent`). The content is the
+    * adapter's, not text components': while the element hydrates, the adapter takes the server's content as it is and
+    * the element claims all of it, or the hydration's end finds the server's text unclaimed.
+    */
+  private[ui] def claimTextAreaContent(initial: String): TextAreaContent = {
+    val hydrating = Rendering.isHydrating(using this)
+    val content   = host.attachTextAreaContent(initial, hydrating)
+    if (hydrating) _stream.nn.takeRest()
+    content
+  }
 
   /** Runs after claiming a host, before bindings can overwrite server values. */
   def beforeHostBinding(node: HostNode): Unit = ()
