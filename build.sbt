@@ -54,6 +54,7 @@
 //   node ..\..\node_modules\@playwright\test\cli.js test --project=chromium --project=firefox
 // (Firefox through $env:EMBER_FIREFOX_CHANNEL = 'moz-firefox').
 
+import com.jsuereth.sbtpgp.PgpKeys.gpgCommand
 import org.scalajs.linker.interface.{ESVersion, ModuleKind}
 
 import scala.sys.process.*
@@ -72,6 +73,31 @@ ThisBuild / scalacOptions ++= Seq("-deprecation", "-feature", "-unchecked")
 ThisBuild / versionScheme := Some("early-semver")
 ThisBuild / licenses      := List(License.MIT)
 ThisBuild / homepage      := Some(uri("https://github.com/anjunar/scala-ee-ui"))
+ThisBuild / organizationName     := "Anjunar"
+ThisBuild / organizationHomepage := Some(uri("https://github.com/anjunar"))
+// UI8, D7: the metadata of the published POMs (docs/release.md), as the family's other members have it: the repository's
+// address on GitHub, its author, the licence. The project is MIT, the owner's choice for every member of the family; what
+// is carried over from scalajs-ui and scala-jfx is the owner's own work under the same licence. No e-mail address is
+// published.
+ThisBuild / description := "Scala EE UI: one component kernel for the browser (server-side rendering and hydration) and JavaFX, on Scala EE Property, for Scala 3 on the JVM and Scala.js."
+ThisBuild / scmInfo     := Some(ScmInfo(uri("https://github.com/anjunar/scala-ee-ui"), "scm:git:https://github.com/anjunar/scala-ee-ui.git"))
+ThisBuild / developers  := List(Developer("anjunar", "Patrick Bittner", "", uri("https://github.com/anjunar")))
+// Maven Central as in the family: a release's `publishSigned` (`publishAllSigned` below) stages into target/sona-staging,
+// and scripts/publish-central.ps1 zips that bundle and uploads it through the Central Portal API with the owner's
+// credentials. Nothing here runs without the owner (docs/release.md).
+ThisBuild / pomIncludeRepository := { _ => false }
+ThisBuild / publishMavenStyle    := true
+ThisBuild / publishTo := {
+  if (isSnapshot.value) Some("central-snapshots" at "https://central.sonatype.com/repository/maven-snapshots/")
+  else localStaging.value
+}
+// Signing with the owner's GnuPG: GPG_COMMAND, else the Windows default installation, else gpg on the PATH.
+Global / gpgCommand := {
+  val windowsDefault = file("C:/Program Files/GnuPG/bin/gpg.exe")
+  sys.env.get("GPG_COMMAND")
+    .orElse(if (windowsDefault.exists()) Some(windowsDefault.getAbsolutePath) else None)
+    .getOrElse("gpg")
+}
 
 // Reflection's api and runtime have to be of one release on every class path (its check F1), and the plug-in is
 // reflectionV (project/plugins.sbt). On a JVM row it puts its runtime on the run-time class path only, so the family's
@@ -525,6 +551,36 @@ lazy val browserBench = projectMatrix
     )
   )
 
+// B-U1b on the product kernel (UI8, step 8): U0's plain page and its form page with validator and mapper
+// (u0/family/pages), written in the browser's DSL, linked as U0 links them (ES modules, ES2021, fullLinkJS) into
+// u0/family/target/pages/ui8-<id>, where U0's tools/sizes.mjs minifies and measures them.
+def sizePage(id: String): Seq[Setting[?]] = Seq(
+  name           := s"scala-ee-ui-size-$id",
+  publish / skip := true,
+  Compile / unmanagedSourceDirectories += (ThisBuild / baseDirectory).value / "browser-bench" / "pages" / "shared" / "src" / "main" / "scala",
+  scalaJSUseMainModuleInitializer := true,
+  scalaJSLinkerConfig ~= (_.withModuleKind(ModuleKind.ESModule).withESFeatures(_.withESVersion(ESVersion.ES2021))),
+  Compile / fullLinkJS / scalaJSLinkerOutputDirectory :=
+    (ThisBuild / baseDirectory).value / "u0" / "family" / "target" / "pages" / s"ui8-$id"
+)
+
+lazy val sizePlain = projectMatrix
+  .in(file("browser-bench/pages/plain"))
+  .withId("size-plain")
+  .dependsOn(browser)
+  .jsPlatform(scalaVersions = Seq(scalaV), settings = sizePage("plain"))
+
+lazy val sizeMapper = projectMatrix
+  .in(file("browser-bench/pages/mapper"))
+  .withId("size-mapper")
+  .dependsOn(browserForms)
+  .enablePlugins(ScalaEeReflectionPlugin)
+  .settings(reflectionScope := ReflectionScope.Annotated)
+  .jsPlatform(
+    scalaVersions = Seq(scalaV),
+    settings = sizePage("mapper") :+ (libraryDependencies += "com.anjunar" %% "scala-ee-json-mapper" % familyV)
+  )
+
 // UI8: the documentation site (22.1, 19.3): 1.1.7's demo, moved here through the rule set (rules/) and finished by hand
 // (docs/ui8/report.md). Rendered on Node.js and hydrated; site/server, site/tools and site/vite.config.js are the
 // demo's own, read from scalajs-ui 1.1.7 (bd67654) and adapted.
@@ -687,12 +743,22 @@ def runOn(
 def jvmCommand(cp: Seq[java.io.File], main: String, args: Seq[String]): Seq[String] =
   Seq(sys.props("java.home") + "/bin/java", "-Xss4m", "-cp", cp.mkString(java.io.File.pathSeparator), main) ++ args
 
+// UI8, D7: the published artifacts (docs/release.md), for the JVM and Scala.js where a module has both rows. The Scala
+// Native rows are not published (XR-UI1); samples, programs, benchmarks and the site are not either.
+lazy val publishedProjects = Seq(
+  "core", "coreJS", "testkit", "testkitJS", "forms", "formsJS", "cdi", "cdiJS", "rest", "restJS",
+  "browserJS", "ssrJS", "browser-webauthnJS", "browser-routerJS", "browser-viewportJS", "browser-controlsJS",
+  "browser-formsJS", "browser-testkitJS",
+  "javafx", "javafx-controls", "javafx-richtext", "javafx-terminal",
+  "rules"
+)
+
 lazy val root = project
   .in(file("."))
   .aggregate(
     (core.projectRefs ++ testkit.projectRefs ++ conformance.projectRefs ++ sample.projectRefs ++ sampleProgram.projectRefs ++
       browser.projectRefs ++ ssr.projectRefs ++ markup.projectRefs ++ sampleWeb.projectRefs ++ browserTests.projectRefs ++
-      browserBench.projectRefs ++ browserConformance.projectRefs ++ browserWebAuthn.projectRefs ++
+      browserBench.projectRefs ++ sizePlain.projectRefs ++ sizeMapper.projectRefs ++ browserConformance.projectRefs ++ browserWebAuthn.projectRefs ++
       browserRouter.projectRefs ++ browserViewport.projectRefs ++ browserControls.projectRefs ++ forms.projectRefs ++
       browserForms.projectRefs ++ browserTestkit.projectRefs ++ cdi.projectRefs ++ rest.projectRefs ++
       javafx.projectRefs ++ javafxControls.projectRefs ++ javafxRichtext.projectRefs ++ javafxTerminal.projectRefs ++ javafxBench.projectRefs ++
@@ -701,6 +767,8 @@ lazy val root = project
   .settings(
     name           := "scala-ee-ui",
     publish / skip := true,
+    addCommandAlias("publishAllLocal", publishedProjects.map(_ + "/publishLocal").mkString(";", ";", "")),
+    addCommandAlias("publishAllSigned", publishedProjects.map(_ + "/publishSigned").mkString(";", ";", "")),
     tier0Check := Def.uncached {
       val conv   = fileConverter.value
       val cp     = (conformanceJVM / Runtime / fullClasspath).value.map(e => conv.toPath(e.data).toFile)

@@ -1,0 +1,27 @@
+# Changelog
+
+Scala EE UI follows semantic versioning from 1.0.0.
+
+## 1.0.0 (unreleased)
+
+The first release, for Scala 3 on the JVM and Scala.js, on Scala EE Property, Reflection, Validation, CDI, the JSON
+Mapper and the JAX-RS client. What it contains is described in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md); the
+reports of phases UI0 to UI8 in `docs/ui<n>/` record how each part was built and verified. It is scalajs-ui 2.0 for the
+browser and scala-jfx's successor for the desktop: both are carried over onto one kernel, not reimplemented.
+
+- **The kernel** (phase UI1, `scala-ee-ui-core`, `scala-ee-ui-testkit`): components, the runtime, hosts, slots, detached
+  children and cells; the DSL's base and its statements; `Context`, `TextValue` and i18n; the root's environment and
+  dispatcher. One conformance log on the JVM, Node.js and Scala Native; a headless backend that counts native writes.
+- **The browser** (phase UI2, `scala-ee-ui-browser`, `-ssr`, `-browser-router`, `-browser-viewport`,
+  `-browser-controls`, `-browser-webauthn`, `-browser-testkit`): scalajs-ui 1.1.7's browser modules on the kernel, with
+  the DOM, string and hydrating backends, server rendering on Node.js and hydration without a structural change.
+- **JavaFX** (phase UI3, `scala-ee-ui-javafx`, `-javafx-controls`, `-javafx-richtext`, `-javafx-terminal`): scala-jfx's
+  sources on the kernel; JCommander runs on them, also as a native image.
+- **Forms and validation** (phase UI4, `scala-ee-ui-forms`, `scala-ee-ui-browser-forms`): a neutral form session with
+  fields by typed path, converters, checks, live validation in the tree's locale and the server's violations.
+- **CDI and REST** (phase UI5, `scala-ee-ui-cdi`, `scala-ee-ui-rest`): the container in the tree, `inject[T]`, a
+  request scope per server render; calls that belong to a component through the JAX-RS client.
+- **Migration** (phase UI8, `scala-ee-ui-rules`): the Scalafix rule set `ScalaEeUi` from scalajs-ui 1.1.x, the guides
+  in `docs/guide/`, and the documentation site (`site/`, not published) with the landing page and ember's editor.
+
+Android and iOS are not part of 1.0 (phases UI6 and UI7, experimental rows after it).

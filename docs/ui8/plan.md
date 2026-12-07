@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | In progress, 2026-12-07. A working note, not a report; `docs/ui8/report.md` will be the report. Where the work stands at the handover: `status.md` |
+| Status | Done, 2026-12-07, up to the publication. A working note; the report is `report.md` |
 | Order | the coordinator, after UI5: "Bitte mit UI8 weitermachen. Android und iOS sind laut Architektur für 1.0 nur experimentell, UI6 und UI7 kommen also danach." Under the owner's standing order to drive scala-ee-ui forward. Local commits and `publishLocal` without asking; nothing is pushed, nothing is published to Central, no repository of a sibling or of the application is changed |
 | Content (22.1) | The rule set and the guides (19.1); the editor's return through ember; the documentation site with the landing page; one feature of the application as the pilot. This is 2.0's U6 and U7. Then 1.0 |
 | Exit (22.1) | The pilot's diff; G1 to G10; the publication after the family's, signed and uploaded by the owner |

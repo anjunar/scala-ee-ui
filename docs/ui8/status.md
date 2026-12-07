@@ -1,5 +1,7 @@
 # UI8: where the work stands
 
+**Superseded by `report.md`** (step 8 done, 2026-12-07). Kept as the handover note it was.
+
 A handover note, 2026-12-07, 21:50 local. The plan is `plan.md` (decisions D1 to D7, steps 1 to 8); the working notes
 of step 7 are `pilot-notes.md` (findings F1 to F10, R1 to R4). `report.md` does not exist yet.
 

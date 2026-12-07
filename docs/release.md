@@ -1,0 +1,71 @@
+# Releasing Scala EE UI
+
+For the owner: the steps that publish a release to Maven Central. They follow the family's other members
+(`docs/release.md` in Scala EE Validation, Property and CDI). Nothing in the build publishes by itself, and nothing here
+runs without the owner's credentials and key. No session signs, uploads, tags or pushes (UI8, D7).
+
+The owner's plan (2026-12-05): the Scala EE family is published to Maven Central **together, once every member is at
+1.0**. Until then the siblings come from the local Ivy repository.
+
+## 1. What 1.0 contains
+
+What phases UI1 to UI5 and UI8 built (`CHANGELOG.md`, ARCHITECTURE 22.1). Android and iOS (UI6, UI7) are not part of
+1.0.
+
+## 2. What the build has
+
+| Item | Where |
+|---|---|
+| One version for every published artifact: a snapshot between releases; a release commit sets the release version and is tagged `v<version>`, the commit after it the next snapshot | `version.sbt` |
+| The published artifacts: `scala-ee-ui-core`, `-testkit`, `-forms`, `-cdi`, `-rest` for the JVM and Scala.js; `-browser`, `-ssr`, `-browser-webauthn`, `-browser-router`, `-browser-viewport`, `-browser-controls`, `-browser-forms`, `-browser-testkit` for Scala.js; `-javafx`, `-javafx-controls`, `-javafx-richtext`, `-javafx-terminal` for the JVM; `scala-ee-ui-rules`, the Scalafix rule set (Scala 2.13, as Scalafix needs) | `publishedProjects` in `build.sbt` |
+| What is not published | The Scala Native rows of the core and the test kit (Property publishes no Native rows, XR-UI1); the sample, the conformance programs, the benchmarks, the B-U1b pages, the test application and the documentation site | `publish / skip` in `build.sbt` |
+| One command for all of them | `publishAllLocal` (into the local Ivy repository) and `publishAllSigned` (signed, into `target/sona-staging`) |
+| POM metadata: description, home page, SCM (`https://github.com/anjunar/scala-ee-ui`), developer (`anjunar`, no e-mail address), `versionScheme := "early-semver"`, no repositories | `build.sbt`, `ThisBuild / ...` |
+| The licence: MIT, the owner's choice for every member of the family; what is carried over from scalajs-ui and scala-jfx is the owner's own work under the same licence | `LICENSE`, `ThisBuild / licenses` |
+| Signing: `sbt-pgp` 2.4.0 with the GnuPG of `GPG_COMMAND`, else `C:/Program Files/GnuPG/bin/gpg.exe`, else `gpg` | `project/plugins.sbt`, `build.sbt` |
+| Staging: `publishTo` is sbt's `localStaging` (`target/sona-staging`) for releases, Central's snapshot repository for snapshots | `build.sbt` |
+| The upload: zips `target/sona-staging`, uploads it to the Central Portal API, waits for its state; refuses snapshots and a checkout other than the clean tag `v<version>` | `scripts/publish-central.ps1`, ported from Validation |
+
+What the owner already has for the family serves here as well: the verified namespace `com.anjunar` in the Central
+Portal, the Portal user token (`SONATYPE_CENTRAL_USERNAME` and `SONATYPE_CENTRAL_PASSWORD`, or
+`~/.sbt/sonatype_central_credentials`; never committed) and the GPG key.
+
+## 3. Before the release
+
+1. Every sibling this build names on Maven Central at 1.0: Reflection, Property, Validation, CDI, the JSON Mapper and
+   JAX-RS (its api, client and mapper module), published by the owner with the rest of the family; `familyV` and
+   `reflectionV` in `build.sbt` and the plug-ins in `project/plugins.sbt` set to the released versions instead of the
+   snapshots. Reflection's fix after its tag (`0f3c37d`, ADR-030, XR-UI10) has to be in the Reflection this build uses:
+   the site and the sample need it.
+2. The checks green, as `docs/ui8/report.md` section 2 lists them: every suite with `testFull`, `tier0Check`,
+   `tier1Check`, `scanCheck`, `sampleCheck`, `markupCheck`, `rulesCheck`, `siteCheck`, both Playwright suites.
+3. The repository's line endings decided (`docs/ui8/report.md`, F13): without a `.gitattributes`, a Windows checkout
+   renders the site's multi-line literals with CRLF.
+
+## 4. Releasing 1.0.0
+
+**The release commit**, on `master`, when the owner asks for it:
+
+1. `version.sbt`: `ThisBuild / version := "1.0.0"`; `CHANGELOG.md`'s heading `1.0.0` with the date.
+2. Commit as "Release 1.0.0" and tag that commit `v1.0.0` (annotated).
+3. The next commit sets `version.sbt` to the next snapshot (`1.0.1-SNAPSHOT` or `1.1.0-SNAPSHOT`).
+
+**Publishing** (the owner), from PowerShell and a clean checkout of the tag:
+
+```powershell
+git checkout v1.0.0
+```
+
+```powershell
+$env:LLVM_BIN='C:/Program Files/LLVM/bin'; sbt --server -batch "clean; publishAllSigned"
+```
+
+Inspect `target/sona-staging` (every artifact with `.jar`, `-sources.jar`, `-javadoc.jar`, `.pom` and an `.asc` per
+file; the POM with the licence, SCM and developer), then
+
+```powershell
+pwsh -File scripts/publish-central.ps1 -SkipPublishSigned -PublishingType USER_MANAGED
+```
+
+and publish the deployment in the Portal's web interface. Central may stay in PUBLISHING longer than the script polls;
+a timeout is not a failed release, so check the deployment's state and never upload twice.

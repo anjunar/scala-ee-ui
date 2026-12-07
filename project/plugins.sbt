@@ -11,3 +11,6 @@ addSbtPlugin("com.anjunar" % "sbt-scala-ee-reflection" % "1.0.1-SNAPSHOT")
 addSbtPlugin("com.anjunar" % "sbt-scala-ee-cdi" % "1.0.0-SNAPSHOT")
 // UI8: the rule set (rules/, ScalaEeUi) runs through Scalafix's sbt plug-in, as JSON Mapper runs its own rule.
 addSbtPlugin("ch.epfl.scala" % "sbt-scalafix" % "0.14.9")
+// UI8, D7: signing for Maven Central (docs/release.md), as in the family's other members. The key stays with the owner;
+// nothing in this build signs or publishes on its own.
+addSbtPlugin("com.github.sbt" % "sbt-pgp" % "2.4.0")
