@@ -7,7 +7,7 @@ const output = new URL('../../target/browser-tests/', import.meta.url);
 // Fail loudly if the actual Scala.js test application has not been linked.
 await readFile(new URL('main.js', output));
 // The same module renders the sample's page here, on Node.js: the slice of UI2.
-const { sampleServer, demoServer } = await import(new URL('main.js', output));
+const { sampleServer, demoServer, taskServer } = await import(new URL('main.js', output));
 const html = `<!doctype html><html><body><div id="root"></div><script type="module">
 import { coreFixtures, moveFixtures, tier1, routerFixtures, statementFixtures, formFixtures } from '/main.js';
 window.fixtures = coreFixtures;
@@ -45,8 +45,75 @@ demoClient.boot().then(() => {
   observer.disconnect();
 }, error => { window.hydrationError = String(error); });
 `;
+// UI5: the sample's REST resource, per user (the cookie `user`), in memory. A user whose name starts with `slow` waits
+// before the list is answered, so that two renders interleave.
+const origin = 'http://127.0.0.1:4187';
+const stores = new Map();
+const userOf = req => /(?:^|;\s*)user=([^;]+)/.exec(req.headers.cookie ?? '')?.[1] ?? 'anonymous';
+const storeOf = user => {
+  if (!stores.has(user)) stores.set(user, { next: 3, tasks: [
+    { id: '1', title: `Plan for ${user}`, done: true }, { id: '2', title: `Write for ${user}`, done: false }] });
+  return stores.get(user);
+};
+const readBody = async req => { let body = ''; for await (const chunk of req) body += chunk; return body; };
+const json = (res, status, value) => {
+  res.writeHead(status, { 'Content-Type': 'application/json' });
+  res.end(JSON.stringify(value));
+};
+async function tasksApi(req, res, path) {
+  const user = userOf(req);
+  const store = storeOf(user);
+  const id = path.split('/')[3];
+  if (req.method === 'GET' && !id) {
+    if (user.startsWith('slow')) await new Promise(resolve => setTimeout(resolve, 150));
+    return json(res, 200, store.tasks);
+  }
+  if (req.method === 'POST' && !id) {
+    const task = JSON.parse(await readBody(req));
+    const created = { id: String(store.next++), title: task.title, done: !!task.done };
+    store.tasks.push(created);
+    return json(res, 200, created);
+  }
+  const index = store.tasks.findIndex(task => task.id === id);
+  if (index < 0) return json(res, 404, { title: 'Not Found', status: 404 });
+  if (req.method === 'PUT') {
+    const task = JSON.parse(await readBody(req));
+    store.tasks[index] = { id, title: task.title, done: !!task.done };
+    return json(res, 200, store.tasks[index]);
+  }
+  if (req.method === 'DELETE') {
+    store.tasks.splice(index, 1);
+    res.writeHead(204).end();
+    return;
+  }
+  res.writeHead(405).end();
+}
+// The data page: the server's markup, then the hydration under a mutation observer, as the sample's.
+const taskPage = content => `<!doctype html><html><head><meta charset="utf-8"><title>Tasks</title></head><body><div id="root">${content}</div><script type="module">
+import { taskClient } from '/main.js';
+const root = document.querySelector('#root');
+window.serverMarkup = root.innerHTML;
+const observer = new MutationObserver(() => {});
+observer.observe(root, { subtree: true, childList: true, characterData: true, attributes: true });
+window.taskClient = taskClient;
+taskClient.hydrate(root).then(() => {
+  window.mutations = observer.takeRecords().map(record => ({ type: record.type, target: record.target.nodeName,
+    added: record.addedNodes.length, removed: record.removedNodes.length, attribute: record.attributeName }));
+  observer.disconnect();
+}, error => { window.hydrationError = String(error); });
+</script></body></html>`;
 const server = createServer(async (req, res) => {
   const path = new URL(req.url, 'http://127.0.0.1').pathname;
+  if (path === '/tasks') {
+    // UI5: the data page rendered for the request's user; its call comes back here through the JAX-RS client.
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.end(taskPage(await taskServer.render(origin, req.headers.cookie ?? '')));
+    return;
+  }
+  if (path === '/api/tasks' || path.startsWith('/api/tasks/')) {
+    await tasksApi(req, res, path);
+    return;
+  }
   if (path === '/demo') {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.end(await demoServer.render());

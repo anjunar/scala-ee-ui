@@ -16,7 +16,7 @@ import com.anjunar.scalaee.ui.html.TextArea
 import com.anjunar.scalaee.ui.html.TextArea.textArea
 import com.anjunar.scalaee.ui.html.TextComponent.text
 import com.anjunar.scalaee.ui.html.Ul.ul
-import com.anjunar.scalaee.ui.sample.TaskBoard
+import com.anjunar.scalaee.ui.sample.{Task, TaskBoard}
 import com.anjunar.scalaee.ui.statement.foreach
 import com.anjunar.scalaee.validation.ValidatorFactory
 import com.anjunar.scalaee.validation.property.LiveValidation
@@ -25,8 +25,26 @@ import com.anjunar.scalaee.validation.property.LiveValidation
 // headless view of sample-check. It binds to the shared module's view model and validates its form with the form's own
 // constraints; the server renders it, the browser hydrates it (UI2, the slice).
 
+/** What the board's buttons do: change the board where it is (the slice of UI2), or ask the server first (TaskPage, UI5). */
+trait TaskActions {
+  def add(): Unit
+  def toggle(task: Task): Unit
+  def remove(task: Task): Unit
+}
+
+object TaskActions {
+
+  /** The board alone, with no server. */
+  def local(board: TaskBoard): TaskActions = new TaskActions {
+    def add(): Unit              = board.add()
+    def toggle(task: Task): Unit = task.done.set(!task.done.get)
+    def remove(task: Task): Unit = board.remove(task)
+  }
+}
+
 /** The task board as a page's content: a form with its messages and Add, the number of open tasks, and the list. */
-final class TaskBoardView(board: TaskBoard, factory: ValidatorFactory) extends ElementComponent {
+final class TaskBoardView(board: TaskBoard, factory: ValidatorFactory, actions: TaskActions | Null = null) extends ElementComponent {
+  private val act = if (actions == null) TaskActions.local(board) else actions
   val tagName     = "main"
   var add: Button = null
 
@@ -53,7 +71,7 @@ final class TaskBoardView(board: TaskBoard, factory: ValidatorFactory) extends E
         add = button("Add") {
           buttonType("button")
           disabled = board.canAdd.map(enabled => !enabled)
-          onClick(_ => board.add())
+          onClick(_ => act.add())
         }
       }
       paragraph {
@@ -68,11 +86,11 @@ final class TaskBoardView(board: TaskBoard, factory: ValidatorFactory) extends E
             span { text(task.title) {} }
             button(task.done.map(done => if (done) "Reopen" else "Done")) {
               buttonType("button")
-              onClick(_ => task.done.set(!task.done.get))
+              onClick(_ => act.toggle(task))
             }
             button("Remove") {
               buttonType("button")
-              onClick(_ => board.remove(task))
+              onClick(_ => act.remove(task))
             }
           }
         }

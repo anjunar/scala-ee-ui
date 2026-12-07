@@ -330,8 +330,9 @@ lazy val markup = projectMatrix
 lazy val sampleWeb = projectMatrix
   .in(file("sample/web"))
   .withId("sample-web")
-  .dependsOn(sample, browser)
-  .enablePlugins(ScalaEeReflectionPlugin)
+  .dependsOn(sample, browser, cdi, rest)
+  // UI5: the data page's beans; the container's plug-in enables Reflection's.
+  .enablePlugins(ScalaEeCdiPlugin)
   .settings(
     name            := "scala-ee-ui-sample-web",
     publish / skip  := true,
@@ -360,9 +361,20 @@ lazy val browserTests = projectMatrix
   .in(file("browser-tests"))
   .withId("browser-tests")
   .dependsOn(ssr, sampleWeb, browserConformance, browserRouter, browserForms)
-  // The application module: Reflection gathers the descriptors of its dependencies here (the sample's form).
-  .enablePlugins(ScalaEeReflectionPlugin)
-  .settings(name := "scala-ee-ui-browser-tests", publish / skip := true, reflectionScope := ReflectionScope.Annotated)
+  // The application module: Reflection gathers the descriptors of its dependencies here (the sample's form), and since
+  // UI5 it assembles the container's deployment (the data page's beans), with the container's runtime on the class path
+  // that Scala.js links.
+  .enablePlugins(ScalaEeCdiPlugin)
+  .settings(
+    name            := "scala-ee-ui-browser-tests",
+    publish / skip  := true,
+    reflectionScope := ReflectionScope.Annotated,
+    cdiApplication  := true,
+    // The CDI plug-in adds the container's runtime in Runtime, as a JVM application runs it; Scala.js links Compile's
+    // class path, so without this the program finds no CDIProvider. Moved to Compile until CDI's plug-in does so for a
+    // Scala.js or Scala Native application (XR-UI9, docs/ui5/report.md F2).
+    libraryDependencies ~= (_.map(m => if (m.name == "scala-ee-cdi-runtime") m.withConfigurations(None) else m))
+  )
   .jsPlatform(
     scalaVersions = Seq(scalaV),
     settings = Seq(

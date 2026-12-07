@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | In progress, 2026-12-07. A working note, not a report; `docs/ui5/report.md` will be the report |
+| Status | Done, 2026-12-07. A working note, not a report; the report is `docs/ui5/report.md` |
 | Order | the owner, through the coordinator: drive scala-ee-ui, with the JAX-RS proxy client for scala-ee-ui; UI5 after UI4 ("dann mal weiter"). Local commits and `publishLocal` without asking; nothing is pushed |
 | Exit (22.1) | As 2.0's U4 and U5: a page whose services are beans, rendered on the server and hydrated; the data pages call through the client |
 
