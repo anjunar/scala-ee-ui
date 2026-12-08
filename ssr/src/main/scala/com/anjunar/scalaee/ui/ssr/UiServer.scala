@@ -47,7 +47,12 @@ object UiServer {
     finally mounted.dispose()
   }
 
-  /** Asynchronously renders an SSR tree, failing and disposing it when the deadline expires. */
+  /** Asynchronously renders an SSR tree, failing and disposing it when the deadline expires.
+    *
+    * Since 1.1 every task of the tree, every continuation of its futures included, runs in Node.js's async context of
+    * the turn that calls this, where Node.js offers it (12.3, 12.6): a host that keeps the page's request in an
+    * `AsyncLocalStorage` finds it in each of the page's calls, also after a value that other renders waited for.
+    */
   def renderToStringAsync(
       environment: UiEnvironment = UiServer.environment(),
       timeoutMs: Int = DefaultSsrTimeoutMs
@@ -58,7 +63,7 @@ object UiServer {
     val root  = new SsrRoot(Some(async))
 
     val mounted =
-      try Runtime.mountRoot(component, root, environment)
+      try Runtime.mountRoot(component, root, AsyncContext.within(environment))
       catch {
         case error: Throwable =>
           async.cancel()
