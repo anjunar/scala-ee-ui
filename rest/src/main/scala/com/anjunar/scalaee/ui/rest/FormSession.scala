@@ -11,9 +11,9 @@ import com.anjunar.scalaee.ui.forms.{FormController, ServerViolation, ServerViol
 import scala.concurrent.Future
 import scala.util.{Failure, Success, Try}
 
-/** A form's model and the document it was loaded from (2.0, 9.5; UI5, D9). Until the mapper's change tracking (its J6)
-  * a session sends the whole document through its view (A-U8); the answer is merged into the model, so holders keep
-  * their identity and bindings, live validation and focus survive (2.0, 9.4).
+/** A form's model and the document it was loaded from (2.0, 9.5; UI5, D9). A session sends the whole document through
+  * its view (A-U8), as the owner's form of a save sends the whole object (the stack plan's A-RS11; 11.4); the answer is
+  * merged into the model, so holders keep their identity and bindings, live validation and focus survive (2.0, 9.4).
   */
 final class FormSession[M](val model: M, mapper: JsonMapper, view: View[M])(using token: TypeToken[M]):
   private var baseline: Json = document

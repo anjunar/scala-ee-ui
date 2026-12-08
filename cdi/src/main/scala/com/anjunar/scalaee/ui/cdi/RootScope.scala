@@ -53,7 +53,7 @@ object RootScope:
 
 /** The scopes of server renders (12.3; UI5, D2). Made where no request is active, at start-up: it captures that empty
   * state, and each render's first turn runs inside it, so that a render never joins the request of the turn that started
-  * it (F18).
+  * it (F18). CDI 1.1's `Contexts.unbound` gives that state wherever it is called; on CDI 1.1 the condition goes (11.2).
   */
 final class RenderScopes(container: Instance[Any]):
   private val empty: Contexts.Snapshot = Contexts.snapshot()
