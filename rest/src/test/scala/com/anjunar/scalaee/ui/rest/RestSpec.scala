@@ -173,4 +173,37 @@ class RestSpec extends AsyncFlatSpec with Matchers {
       inPage.headers.exists(_._1.equalsIgnoreCase("cookie")) shouldBe false
     }
   }
+
+  it should "carry the render's headers only to the render's own origin" in {
+    val container = SeContainerInitializer().initialize()
+    val scopes    = new RenderScopes(container)
+    val request   = container.select[RenderRequest].get
+    val scope     = scopes.begin()
+    scope.run(request.begin("http://127.0.0.1:4187", Seq("Cookie" -> "user=ada", "Authorization" -> "Bearer secret")))
+    val f = new Fixture(Some(scope))
+    def sent(base: String): (scala.concurrent.Future[Unit], EngineRequest) = {
+      val api  = f.client(RenderRequestFilter(request)).target(base).proxy[NoteApi]
+      val done = scope.run(Calls.call(c => api.read("1", c))(_ => ())(using f.root))
+      val held = f.engine.last
+      held.release()
+      (done, held.request)
+    }
+    def carried(r: EngineRequest): Seq[String] =
+      r.headers.collect { case (n, _) if n.equalsIgnoreCase("cookie") || n.equalsIgnoreCase("authorization") => n.toLowerCase }
+    val calls = Seq("http://127.0.0.1:4187", "http://other.example:4187", "http://127.0.0.1:41870", "https://127.0.0.1:4187")
+      .map(sent)
+    scala.concurrent.Future.sequence(calls.map(_._1)).map { _ =>
+      scope.close()
+      container.close()
+      val Seq(own, foreign, port, scheme) = calls.map(_._2): @unchecked
+      carried(own).sorted shouldBe Seq("authorization", "cookie")
+      foreign.uri shouldBe "http://other.example:4187/notes/1"
+      Seq(foreign, port, scheme).map(carried) shouldBe Seq(Nil, Nil, Nil)
+      RenderRequestFilter.sameOrigin("HTTP://127.0.0.1:4187/notes", "http://127.0.0.1:4187") shouldBe true
+      RenderRequestFilter.sameOrigin("http://127.0.0.1:4187?q=1", "http://127.0.0.1:4187") shouldBe true
+      RenderRequestFilter.sameOrigin("http://127.0.0.1:4187", "http://127.0.0.1:4187") shouldBe true
+      RenderRequestFilter.sameOrigin("http://127.0.0.1:4187@other.example/", "http://127.0.0.1:4187") shouldBe false
+      RenderRequestFilter.sameOrigin("http://127.0.0.1:418", "http://127.0.0.1:4187") shouldBe false
+    }
+  }
 }
