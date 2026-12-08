@@ -37,13 +37,21 @@ Portal, the Portal user token (`SONATYPE_CENTRAL_USERNAME` and `SONATYPE_CENTRAL
    JAX-RS (its api, client and mapper module), published by the owner with the rest of the family; `familyV` and
    `reflectionV` in `build.sbt` and the plug-ins in `project/plugins.sbt` set to the released versions instead of the
    snapshots. Reflection's fix after its tag (`0f3c37d`, ADR-030, XR-UI10), which the site and the sample need,
-   is released as Reflection 1.0.1 together with 1.0.0 (decided by the owner on 2026-12-08); shortly before the
-   publication every member of the family moves to 1.0.1 at once, so that no application mixes two Reflection releases.
+   is released as Reflection 1.0.1 together with 1.0.0 (decided by the owner on 2026-12-08), and every member of the
+   family moves to 1.0.1 at once, so that no application mixes two Reflection releases. This build names
+   `1.0.1-SNAPSHOT` since UI8; **on 2026-12-08 the whole family moved to it** (Reflection `510ca35` in the local Ivy
+   repository, every sibling republished on it), and the checks of item 2 ran against the republished siblings: every
+   suite with `testFull`, the sbt checks and `npm/browser-tests` (123 of 123 in Chromium, Firefox and WebKit) passed;
+   `site/test` passed 341 of 344, the three B-UI3 comparisons of the calendar page failing on the date alone (1.1.7's
+   pages in `u0/results/markup-117/ssr` were rendered on 2026-12-07 and mark that day as today, the site marks the
+   day it runs). Left for the release: `reflectionV` and the Reflection plug-in drop `-SNAPSHOT` once Reflection's
+   release commit sets 1.0.1.
 2. The checks green, as `docs/ui8/report.md` section 2 lists them: every suite with `testFull`, `tier0Check`,
    `tier1Check`, `scanCheck`, `sampleCheck`, `markupCheck`, `rulesCheck`, `siteCheck`, both Playwright suites.
 3. The repository's line endings: decided by the owner on 2026-12-07 (`docs/ui8/report.md`, F13), `.gitattributes`
    with `* text=auto eol=lf` as in Scala EE CDI (`96649a9`). Both Playwright suites run in Chromium, Firefox and WebKit
-. `scripts/verify-compatibility.sh` green (against the last commit: "no released baseline yet").
+   since the same day (F14).
+4. `scripts/verify-compatibility.sh` green (against the last commit: "no released baseline yet").
 
 ## 4. Releasing 1.0.0
 
