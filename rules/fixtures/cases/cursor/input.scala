@@ -69,3 +69,12 @@ final class Fragment extends AbstractComponent {
   override val tagName: String = ""
   def label: String = "fragment"
 }
+
+// Code expanded from an inline DSL function: a summoned cursor nothing reads.
+object Expanded {
+  def field(title: String)(using AbstractComponent, Cursor): Unit = {
+    val owner = summon[AbstractComponent]
+    val cursor = summon[Cursor]
+    println(title + owner)
+  }
+}

@@ -64,6 +64,7 @@ copy over an old target), run it with `--no-cache`, or it skips them: `sbt "scal
 | `given JsonSchema[A] = JsonSchema.derived[A]`, `@JsonSubTypes(...)` | Removed: the mapper binds what Reflection describes and finds the subtypes in its registry. `A`, the listed subtypes and every class with one of the mapper's annotations get `@reflect` |
 | `JsonMapper.deserialize[M](value)` | `JsonMapper.permitAll.read[M](JsJson.fromJs(value))` |
 | `(using AbstractComponent, Cursor)` | `(using AbstractComponent)` |
+| `val cursor = summon[Cursor]` that nothing reads | goes |
 | `A ?=> Cursor ?=> Unit` | `A ?=> Unit` |
 | `compose(cursor: Cursor)`, `render(this, cursor)` | `compose()`, `render(this)` |
 | `cursor.isBrowser`, `isHydrating`, `afterHydration`, `browserUrl`, `asyncContext` | the browser module's `Rendering` functions |
@@ -75,11 +76,13 @@ copy over an old target), run it with `--no-cache`, or it skips them: `sbt "scal
 | `Disposable(f)` | `Subscription.onClose(f)`; where the file already has a `Subscription` of its own, the import keeps the old name, `Subscription as Disposable` |
 | A component that declares `tagName` | extends the browser's `ElementComponent`, which keeps the member |
 | A virtual component, `tagName = ""` | extends `AbstractCustomComponent`, which has no element of its own, as 1.1.7's had none; the member goes |
-| `observeWithoutInitial(f)` | `onChange((_, v) => f(v))` |
+| `observeWithoutInitial(f)` | `onChange((_, v) => f(v))`, with a name for `v` that `f` does not use |
 | `addDisposable` | `own` |
 | `addDisposable(() => body)` | `own(Subscription.onClose { body })`: 1.x's `Disposable` was a function, Property's `Subscription` is not |
 | `subscribeBidirectional(a, b)` | `b.bindBidirectional(a)` |
-| `input("name")` in a typed form | `input(_.name)` |
+| `input("name")` in a typed form | `input(_.name)`; a standalone field (`standalone = true`) keeps its name, it is not bound to the model |
+| `form.validate().isEmpty`, `form.validate().nonEmpty` | `form.validate()`, `!form.validate()`: it answers whether the form is valid now |
+| `@Pattern("re", "message")`, `@Pattern(regex = "re")` | `@Pattern("re", message = "message")`, `@Pattern(regexp = "re")`: Validation's second place holds the flags |
 | Names that moved on their own (`HydrationBoundary`, `SsrTimeoutException`, `SsrHeadSink`, `DslLayer`, `when`, `foreach`, ...) | their new place |
 
 Imports the rewrites need are added after the file's last import.
@@ -120,7 +123,11 @@ Compile, and expect a short list of errors the rule could not see because they n
   ones on your own types stay.
 * A `HydrationBoundary`'s body takes the boundary as its component and no cursor: mount the replaceable content as the
   boundary's children, and set the boundary's own attributes on it after it is mounted.
-* A list's `+=` and `-=` on what is now Property's `ListProperty`, which is final and has its own operations.
+* A list's `+=` and `-=` on what is now Property's `ListProperty`, which is final and has its own operations. 1.x's
+  buffer methods map as: `+=`, `addOne` to `add`; `remove(i)` to `removeAt(i)` (`remove(x)` removes an element);
+  `remove(i)` then `insert(j, x)` to `move(i, j)`; `length` to `size`; `toSeq`, `toList` to `snapshot`; `++=` to
+  `addAll`; the other collection operations, and iterating a list as a page is built, through `snapshot`
+  (`items.snapshot.foreach`). `RemoteListProperty.remove(i)` is `removeAt(i)` too. The compiler names each.
 * A guard flag around one's own write in an event handler: handlers run in a batch, so the flag is reset before the
   listeners see the write. Write, then `subscription.skipPending()`.
 * Holders where 1.x took an uncached view: use `Equality.never` where a listener must see every write.
@@ -129,6 +136,16 @@ Compile, and expect a short list of errors the rule could not see because they n
   mapper reports `not-described` with its path when it meets it. A class reached through the signature of a described
   one is described with it.
 * A property named `@type`: that is the mapper's type key, written where a position admits more than one class.
+  schema.org's JSON-LD names its type so: write those documents with a mapper of their own whose key is moved aside,
+  `JsonMapper.builder.access(AccessControl.permitAll).typeKey("$jsonLdType").build()`.
+* A class marked `@reflect` must be public: a `private[pkg]` one was not described at run time (E-UI18).
+* What a page sends: `scalajs-ui-json` wrote only the properties a person had changed (`isDirty`, with `setDefault` as
+  the baseline); the family's mapper writes the whole document. Where a server must not receive the rest (a visitor's
+  form beside an administrator's fields), write it under a view of the fields that may go, with
+  `WriteOptions.default.withInclusion(Inclusion.NonEmpty)` for blank ones, or track the model (`mapper.track`) and send
+  its `changes` (json-mapper 12). `setDefault` calls go.
+* A `BigDecimal` is written as a JSON number whose lexeme keeps every digit, no longer as a string.
+* An input's `errors` are its `messages`.
 * A class the client does not know: `scalajs-ui-json` read an object with an unknown or missing `@type` as the
   declared class, and a client that describes only part of a server's hierarchy (a service root's modules) relies on
   it. The family's mapper refuses it (`unknown-subtype`, `missing-type`) unless the client's mapper says otherwise:

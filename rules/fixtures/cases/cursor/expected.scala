@@ -69,3 +69,11 @@ final class Row extends ElementComponent {
 final class Fragment extends AbstractCustomComponent {
   def label: String = "fragment"
 }
+
+// Code expanded from an inline DSL function: a summoned cursor nothing reads.
+object Expanded {
+  def field(title: String)(using AbstractComponent): Unit = {
+    val owner = summon[AbstractComponent]
+    println(title + owner)
+  }
+}

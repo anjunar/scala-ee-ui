@@ -32,6 +32,7 @@ class ScalaEeUi extends SyntacticRule("ScalaEeUi") {
     patches += rewriteComponents(doc.tree, needed)
     patches += rewriteState(doc.tree, needed, aliased)
     patches += rewriteForms(doc.tree)
+    patches += rewritePattern(doc.tree)
     val json = rewriteJson(doc.tree, needed)
     patches += json.patch
     patches += renameUses(doc.tree, renamed, aliased, json.removed)
@@ -285,6 +286,33 @@ class ScalaEeUi extends SyntacticRule("ScalaEeUi") {
     }.flatten
   }.distinct
 
+  /** 1.x's `Pattern(regex, message)` is Validation's `Pattern(regexp, flags, message, groups)`: `regex =` is `regexp =`,
+    * and a message in second place is named, since the second place holds the flags now.
+    */
+  private def rewritePattern(tree: Tree): Patch = {
+    val names = tree.collect { case importer: Importer if importer.ref.syntax == "ui.forms.validators" =>
+      importer.importees.collect {
+        case Importee.Name(n) if n.value == "Pattern"          => n.value
+        case Importee.Rename(n, alias) if n.value == "Pattern" => alias.value
+        case _: Importee.Wildcard                              => "Pattern"
+      }
+    }.flatten.toSet
+    def isPattern(t: Type): Boolean = t match {
+      case Type.Name(n)                   => names(n)
+      case Type.Annotate(Type.Name(n), _) => names(n)
+      case _                              => false
+    }
+    if (names.isEmpty) Patch.empty
+    else
+      tree.collect {
+        case Mod.Annot(init) if isPattern(init.tpe) =>
+          init.argClauses.flatMap(_.values).zipWithIndex.collect {
+            case (Term.Assign(n @ Term.Name("regex"), _), _) => Patch.replaceTree(n, "regexp")
+            case (arg, 1) if !arg.is[Term.Assign]           => Patch.addLeft(arg, "message = ")
+          }.asPatch
+      }.asPatch
+  }
+
   private def removeStatement(t: Tree)(implicit doc: SyntacticDocument): Patch = {
     val tokens = doc.tree.tokens
     val end    = tokens.indexWhere(tok => tok.pos.start >= t.pos.end)
@@ -494,7 +522,17 @@ class ScalaEeUi extends SyntacticRule("ScalaEeUi") {
         byHand(s.pos, s"Runtime.$m is UiServer.$m(environment)(component) (12.1)")
     }
 
-    (functionTypes ++ clauses ++ arguments ++ mounts ++ queries ++ others).asPatch
+    // `val cursor = summon[Cursor]` that nothing reads, as code expanded from an inline DSL function has it: the
+    // statement goes, since no cursor is given any more. A read one is left to the rewrites above or to the compiler.
+    val unusedSummons = tree.collect {
+      case v @ Defn.Val(_, List(Pat.Var(Term.Name(name))), _, rhs: Term.ApplyType)
+          if isCursorValue(rhs, Set.empty) && v.parent.exists { scope =>
+            scope.collect { case n @ Term.Name(`name`) if !n.parent.exists(_.is[Pat.Var]) => n }.isEmpty
+          } =>
+        removeStatement(v)
+    }
+
+    (functionTypes ++ clauses ++ arguments ++ mounts ++ queries ++ others ++ unusedSummons).asPatch
   }
 
   private val UiBrowserName = "com.anjunar.scalaee.ui.browser.UiBrowser"
@@ -816,7 +854,11 @@ class ScalaEeUi extends SyntacticRule("ScalaEeUi") {
             Patch.replaceTree(n, "onChange") + withOld(f, p)
           case Term.Block(List(f @ Term.Function.After_4_6_0(Term.ParamClause(List(p), _), _))) =>
             Patch.replaceTree(n, "onChange") + withOld(f, p)
-          case other => Patch.replaceTree(a, s"${qual.pos.text}.onChange((_, value) => ${other.pos.text}(value))")
+          case other =>
+            // The parameter's name must not shadow a name the function uses, e.g. `value.value.set` of a row `value`.
+            val used = other.collect { case Term.Name(v) => v }.toSet
+            val name = (Iterator("value", "next", "changed") ++ Iterator.from(1).map(i => s"value$i")).find(!used(_)).get
+            Patch.replaceTree(a, s"${qual.pos.text}.onChange((_, $name) => ${other.pos.text}($name))")
         }
       // addDisposable to own
       case n @ Term.Name("addDisposable") => Patch.replaceTree(n, "own")
@@ -1096,11 +1138,27 @@ class ScalaEeUi extends SyntacticRule("ScalaEeUi") {
 
   private def rewriteForms(tree: Tree): Patch =
     tree.collect {
-      case Term.Apply.After_4_6_0(fun, clause @ Term.ArgClause(first :: _, None))
-          if fieldFunctions.contains(lastName(fun)) && isIdentifierLiteral(first) && insideForm(fun) =>
+      // A standalone field (`standalone = true`) is not bound to the model; it keeps its name, by which 2.0 still makes
+      // one (`input(name, standalone)`), and the selector form has no such parameter.
+      case Term.Apply.After_4_6_0(fun, clause @ Term.ArgClause(first :: rest, None))
+          if fieldFunctions.contains(lastName(fun)) && isIdentifierLiteral(first) && insideForm(fun) &&
+            !rest.exists(isStandalone) =>
         val name = first.asInstanceOf[Lit.String].value
         Patch.replaceTree(first, s"_.$name")
+      // 1.x's validate() returned the messages, 2.0's answers whether the form is valid (8.3): `isEmpty` is the answer
+      // itself, `nonEmpty` its negation.
+      case sel @ Term.Select(call @ Term.Apply.After_4_6_0(Term.Select(_, Term.Name("validate")), Term.ArgClause(Nil, None)), Term.Name(test))
+          if test == "isEmpty" || test == "nonEmpty" =>
+        Patch.replaceTree(sel, if (test == "isEmpty") call.syntax else s"!${call.syntax}")
     }.asPatch
+
+  /** `standalone = true`, or a standalone flag passed by position: anything but a literal `false`. */
+  private def isStandalone(t: Term): Boolean = t match {
+    case Term.Assign(Term.Name("standalone"), Lit.Boolean(false)) => false
+    case Term.Assign(Term.Name("standalone"), _)                  => true
+    case Lit.Boolean(v)                                           => v
+    case _                                                        => false
+  }
 
   private def isIdentifierLiteral(t: Term): Boolean = t match {
     case Lit.String(v) => v.nonEmpty && Character.isJavaIdentifierStart(v.head) && v.forall(Character.isJavaIdentifierPart)

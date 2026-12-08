@@ -8,6 +8,7 @@ final class Model {
   private val bag = new CompositeDisposable()
   name.observeWithoutInitial(value => println(value))
   name.observeWithoutInitial(println)
+  name.observeWithoutInitial(value.value.set)
   other.observeWithoutInitial { value =>
     val trimmed = value.trim
     println(trimmed)

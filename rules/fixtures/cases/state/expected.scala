@@ -8,6 +8,7 @@ final class Model {
   private val bag = new Subscriptions()
   name.onChange((_, value) => println(value))
   name.onChange((_, value) => println(value))
+  name.onChange((_, next) => value.value.set(next))
   other.onChange { (_, value) =>
     val trimmed = value.trim
     println(trimmed)

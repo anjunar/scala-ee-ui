@@ -1,3 +1,129 @@
+diff -ruN -x target -x node_modules -x .bsp -x .metals -x .bloop -x .idea -x .sbt -x test-results -x playwright-report -x material.ttf -x '*.class' -x project ember-baseline/README.md ember/README.md
+--- ember-baseline/README.md	2026-11-05 07:56:08.000000000 +0100
++++ ember/README.md	2026-12-08 21:37:00.817648600 +0100
+@@ -5,7 +5,11 @@
+ 
+ | Version | Platform | Scala | License |
+ | --- | --- | --- | --- |
+-| 1.0.4 | Scala.js | 3.3 | MIT |
++| 2.0.0 | Scala.js | 3.9 | MIT |
++
++2.0 renders through [Scala EE UI](https://github.com/anjunar/scala-ee-ui) 1.0 instead of `scalajs-ui` 1.1, and takes
++in the editor as a form control (`scalajs-ember-control`, formerly `scalajs-ui-editor`). See
++[Moving from 1.x](#moving-from-1x).
+ 
+ Documentation: [English](https://docs.anjunar.com/en/scalajs-ember) · [Deutsch](https://docs.anjunar.com/de/scalajs-ember)
+ Website: [English](https://anjunar.com/en/scalajs-ember) · [Deutsch](https://anjunar.com/de/scalajs-ember)
+@@ -17,20 +21,26 @@
+ contract and the view. Enable Scala.js in `project/plugins.sbt`:
+ 
+ ```scala
+-addSbtPlugin("org.scala-js" % "sbt-scalajs" % "1.22.0")
++addSbtPlugin("org.scala-js" % "sbt-scalajs" % "1.23.0")
+ ```
+ 
+ ```scala
+ enablePlugins(ScalaJSPlugin)
+ 
+ libraryDependencies ++= Seq(
+-  "com.anjunar" %% "scalajs-ember-core"      % "1.0.4",
+-  "com.anjunar" %% "scalajs-ember-rich-text" % "1.0.4",
+-  "com.anjunar" %% "scalajs-ember-html"      % "1.0.4",
+-  "com.anjunar" %% "scalajs-ember-ui"        % "1.0.4"
++  "com.anjunar" %% "scalajs-ember-core"      % "2.0.0",
++  "com.anjunar" %% "scalajs-ember-rich-text" % "2.0.0",
++  "com.anjunar" %% "scalajs-ember-html"      % "2.0.0",
++  "com.anjunar" %% "scalajs-ember-ui"        % "2.0.0"
+ )
+ ```
+ 
++The whole editor as a field of a Scala EE UI form, with Markdown as its value, is one module:
++
++```scala
++libraryDependencies += "com.anjunar" %% "scalajs-ember-control" % "2.0.0"
++```
++
+ ## First example
+ 
+ Resolve the extensions, build an empty document, open a session, mount the view and dispatch a command:
+@@ -40,7 +50,7 @@
+ import ember.editor.richtext.*
+ import ember.editor.standard.ParagraphSupport
+ import ember.editor.ui.DocumentView
+-import ui.core.render.DomCursor
++import com.anjunar.scalaee.ui.browser.DomRoot
+ import org.scalajs.dom
+ 
+ val generator = NodeIdGenerator.sequential()
+@@ -48,7 +58,7 @@
+ val document  = RichText.emptyDocument(resolved.schema, generator).getOrElse(sys.error("document"))
+ val session   = EditorSession.create(document, resolved, resolved.sessionConfig()).getOrElse(sys.error("session"))
+ 
+-val view = DocumentView.mount(session, DomCursor.root(dom.document.getElementById("root")), ParagraphSupport.views)
++val view = DocumentView.mount(session, new DomRoot(dom.document.getElementById("root")), ParagraphSupport.views)
+ 
+ session.update(_.setSelection(RichText.caretAtStart(session.document)))
+ session.dispatch(RichText.InsertText, "Hello, Ember")
+@@ -117,10 +127,10 @@
+ 
+ ## Limits
+ 
+-- Scala.js only. The headless modules run in a plain Node process on the server; the view needs the browser or the
+-  Scala.js UI runtime's SSR.
++- Scala.js only. The headless modules run in a plain Node process on the server; the view needs the browser or
++  Scala EE UI's server render (`scala-ee-ui-ssr`).
+ - Ember has no renderer, VDOM or scheduler of its own. The view layer is built on
+-  [`scalajs-ui-core`](https://github.com/anjunar/scalajs-ui).
++  [Scala EE UI](https://github.com/anjunar/scala-ee-ui) (`scala-ee-ui-browser`).
+ - Underline, strikethrough, image dimensions and media IDs have no CommonMark form. Under `LossPolicy.Strict` the
+   Markdown export fails; under `AllowLossy` each loss is reported in `EncodedMarkdown.losses`, never dropped silently.
+ - The stored JSON is the document only: no selection, history or revision.
+@@ -146,7 +156,7 @@
+ | [`ember-json`](ember-json/README.md) | `json` | core | Versioned JSON wire format, schema migration |
+ | [`ember-html`](ember-html/README.md) | `html` | core | Semantic HTML contract, fragment import/export |
+ | [`ember-markdown`](ember-markdown/README.md) | `markdown` | core | CommonMark 0.31.2 parser, writer, source maps |
+-| [`ember-ui`](ember-ui/README.md) | `ui` | core, html, `scalajs-ui-core` | Keyed document projection onto the UI runtime |
++| [`ember-ui`](ember-ui/README.md) | `ui` | core, html, `scala-ee-ui-browser`, `scala-ee-ui-ssr` | Keyed document projection onto the UI runtime |
+ | [`ember-browser`](ember-browser/README.md) | `browser` | core, rich-text, html, ui | Hydration, selection mapping, input pipeline |
+ | [`ember-browser-support`](ember-browser-support/README.md) | `browsersupport` | browser + feature modules | Concrete keyboard/input bindings per feature |
+ | [`ember-clipboard`](ember-clipboard/README.md) | `clipboard` | core, rich-text, json, html, browser | Copy/cut/paste and structured drag-and-drop |
+@@ -154,14 +164,32 @@
+ | [`ember-forms`](ember-forms/README.md) | `forms` | core, markdown, json, html, ui, browser, image, clipboard | The editor as a form field, with a no-JS fallback |
+ | [`ember-toolbar`](ember-toolbar/README.md) | `toolbar` | core, rich-text, history, link, image, clipboard, ui, browser | Optional accessible command toolbar and dialogs |
+ | [`ember-standard`](ember-standard/README.md) | `standard` | nearly everything | The one place node types and renderers meet |
+-| [`ember-demo`](ember-demo/README.md) | `demo` | most modules + `scalajs-ui-viewport` | Runnable showcase application, not published |
++| [`ember-control`](ember-control/README.md) | `control` | browser-support, standard, toolbar, forms, table, code-highlighting, `scala-ee-ui-browser-forms`, `scala-ee-ui-browser-viewport` | The editor as a form control of Scala EE UI, Markdown as its value |
++| [`ember-demo`](ember-demo/README.md) | `demo` | most modules + `scala-ee-ui-browser-viewport` | Runnable showcase application, not published |
+ | [`ember-integration`](ember-integration/README.md) | `integration` | every module | Real-browser test harness, not published |
+ 
+ `ember-core`, `ember-rich-text`, `ember-history`, `ember-json`, `ember-html` and `ember-markdown` are headless – no
+ DOM, no UI runtime. Of the rest, only `ember-ui`, `ember-standard`, `ember-code-highlighting`, `ember-browser`,
+-`ember-browser-support`, `ember-toolbar`, `ember-integration` and `ember-demo` depend on `scalajs-ui-core` (1.1.6),
+-the last two also on `scalajs-ui-viewport`. The boundary lint blocks `scalajs-ui` as a whole and reopens exactly
+-`scalajs-ui-core`, so an accidental `ui-forms` or `ui-viewport` import fails the build.
++`ember-browser-support`, `ember-toolbar`, `ember-control`, `ember-integration` and `ember-demo` depend on Scala EE UI
++(1.0: `scala-ee-ui-browser` and `scala-ee-ui-ssr`), the last three also on its forms or viewport modules. The boundary
++lint blocks `scala-ee-ui` (and the old `scalajs-ui`) as a whole and reopens exactly the core, browser and server
++modules, so an accidental forms or viewport import below `ember-control` fails the build.
++
++## Moving from 1.x
++
++2.0 changes the view layer, not the engine: the document model, transactions, formats and commands are the same.
++
++- **The UI runtime.** 1.x rendered through `scalajs-ui-core` 1.1; 2.0 through Scala EE UI 1.0. A view is mounted on
++  a render root instead of a cursor (`DocumentView.mount(session, new DomRoot(element), views)`, or `mountChild`
++  under a parent component), and `renderToHtml` renders on Scala EE UI's server environment.
++- **The editor control.** `scalajs-ui` 1.1.7's editor (`scalajs-ui-editor`, package `ui.editor`) moved here as
++  `scalajs-ember-control`, package `ember.editor.control`. Its DSL stays.
++- **Migrating code.** Scala EE UI's Scalafix rules (`"com.anjunar" %% "scala-ee-ui-rules"`, rule `ScalaEeUi`) move
++  `scalajs-ui` 1.1 code, editor imports included, to Scala EE UI and to this module; their guide lists what is left
++  to do by hand
++  ([migrating-from-scalajs-ui.md](https://github.com/anjunar/scala-ee-ui/blob/master/docs/guide/migrating-from-scalajs-ui.md)).
++- **Build.** Scala 3.9 and Scala.js 1.23. A form over a model binds through the model's description, so an
++  application using `scalajs-ember-control` with typed forms also enables `sbt-scala-ee-reflection`.
+ 
+ ## Development
+ 
 diff -ruN -x target -x node_modules -x .bsp -x .metals -x .bloop -x .idea -x .sbt -x test-results -x playwright-report -x material.ttf -x '*.class' -x project ember-baseline/benchmarks/EditorBench.scala ember/benchmarks/EditorBench.scala
 --- ember-baseline/benchmarks/EditorBench.scala	2026-11-05 07:56:08.000000000 +0100
 +++ ember/benchmarks/EditorBench.scala	2026-12-07 19:31:17.664600400 +0100
@@ -79,7 +205,7 @@ diff -ruN -x target -x node_modules -x .bsp -x .metals -x .bloop -x .idea -x .sb
    @JSExport def value(): String                = encode(session.get.document)
 diff -ruN -x target -x node_modules -x .bsp -x .metals -x .bloop -x .idea -x .sbt -x test-results -x playwright-report -x material.ttf -x '*.class' -x project ember-baseline/build.sbt ember/build.sbt
 --- ember-baseline/build.sbt	2026-11-05 07:56:08.000000000 +0100
-+++ ember/build.sbt	2026-12-07 20:04:00.558389900 +0100
++++ ember/build.sbt	2026-12-08 21:24:12.179493100 +0100
 @@ -1,9 +1,10 @@
  import org.scalajs.linker.interface.{ESVersion, ModuleKind}
  import org.scalajs.sbtplugin.ScalaJSPlugin
@@ -89,7 +215,7 @@ diff -ruN -x target -x node_modules -x .bsp -x .metals -x .bloop -x .idea -x .sb
  organization := "com.anjunar"
 -scalaVersion := "3.3.8"
 +scalaVersion := "3.9.0"
-+ThisBuild / scalafixDependencies += "com.anjunar" %% "scala-ee-ui-rules" % "1.0.0-SNAPSHOT"
++ThisBuild / scalafixDependencies += "com.anjunar" %% "scala-ee-ui-rules" % "1.0.0"
  
  // Avoids locked inter-project jars on Windows when the persistent sbt server is used.
  // Fuer die Meta-Build gilt dasselbe eine Ebene hoeher, siehe project/build.sbt.
@@ -99,7 +225,7 @@ diff -ruN -x target -x node_modules -x .bsp -x .metals -x .bloop -x .idea -x .sb
  // jetzt ist sie es ohne Fussnote. `ember-core` und `ember-rich-text` bleiben headless (§7).
 +// Scala EE UI (UI8, the port of scalajs-ui 1.1.x): the browser module for the components and the DOM, and the server
 +// module for a render without a browser, which 1.x had in ui-core as `SsrCursor`. Scala EE Property comes with them.
-+lazy val scalaEeUiV = sys.props.getOrElse("ember.scalaEeUi.version", "1.0.0-SNAPSHOT")
++lazy val scalaEeUiV = sys.props.getOrElse("ember.scalaEeUi.version", "1.0.0")
 +
  lazy val uiCoreSettings = Seq(
 -  // A uniquely versioned local candidate can be verified without replacing the
@@ -346,6 +472,27 @@ diff -ruN -x target -x node_modules -x .bsp -x .metals -x .bloop -x .idea -x .sb
      editorTextProfile,
      editorMarkdownProfile,
      editorStandardProfile,
+diff -ruN -x target -x node_modules -x .bsp -x .metals -x .bloop -x .idea -x .sbt -x test-results -x playwright-report -x material.ttf -x '*.class' -x project ember-baseline/ember-browser/README.md ember/ember-browser/README.md
+--- ember-baseline/ember-browser/README.md	2026-11-05 07:56:08.000000000 +0100
++++ ember/ember-browser/README.md	2026-12-08 21:37:15.752504300 +0100
+@@ -8,7 +8,7 @@
+ | --- | --- |
+ | sbt ID / artifact | `scalajs-ember-browser` |
+ | Scala package | `ember.editor.browser` |
+-| Production dependencies | `scalajs-ember-core`, `scalajs-ember-rich-text`, `scalajs-ember-html`, `scalajs-ember-ui`, `com.anjunar:scalajs-ui-core` |
++| Production dependencies | `scalajs-ember-core`, `scalajs-ember-rich-text`, `scalajs-ember-html`, `scalajs-ember-ui`, `com.anjunar:scala-ee-ui-browser` |
+ 
+ ## Overview
+ 
+@@ -29,7 +29,7 @@
+ ## Installation
+ 
+ ```scala
+-libraryDependencies += "com.anjunar" %% "scalajs-ember-browser" % "1.0.4"
++libraryDependencies += "com.anjunar" %% "scalajs-ember-browser" % "2.0.0"
+ ```
+ 
+ ## Capturing before claiming
 diff -ruN -x target -x node_modules -x .bsp -x .metals -x .bloop -x .idea -x .sbt -x test-results -x playwright-report -x material.ttf -x '*.class' -x project ember-baseline/ember-browser/src/main/scala-3/ember/editor/browser/DomPosition.scala ember/ember-browser/src/main/scala-3/ember/editor/browser/DomPosition.scala
 --- ember-baseline/ember-browser/src/main/scala-3/ember/editor/browser/DomPosition.scala	2026-11-05 07:56:08.000000000 +0100
 +++ ember/ember-browser/src/main/scala-3/ember/editor/browser/DomPosition.scala	2026-12-07 19:30:25.512410300 +0100
@@ -427,6 +574,18 @@ diff -ruN -x target -x node_modules -x .bsp -x .metals -x .bloop -x .idea -x .sb
    private def hostOf(node: NodeId): Option[HostNode] =
 -    view.componentFor(node).filter(_.isBound).map(_.host)
 +    view.componentFor(node).filter(_.isBound).flatMap(_.hostNodeOption)
+diff -ruN -x target -x node_modules -x .bsp -x .metals -x .bloop -x .idea -x .sbt -x test-results -x playwright-report -x material.ttf -x '*.class' -x project ember-baseline/ember-browser-support/README.md ember/ember-browser-support/README.md
+--- ember-baseline/ember-browser-support/README.md	2026-11-05 07:56:08.000000000 +0100
++++ ember/ember-browser-support/README.md	2026-12-08 21:37:15.707862500 +0100
+@@ -21,7 +21,7 @@
+ ## Installation
+ 
+ ```scala
+-libraryDependencies += "com.anjunar" %% "scalajs-ember-browser-support" % "1.0.4"
++libraryDependencies += "com.anjunar" %% "scalajs-ember-browser-support" % "2.0.0"
+ ```
+ 
+ ## Quick start
 diff -ruN -x target -x node_modules -x .bsp -x .metals -x .bloop -x .idea -x .sbt -x test-results -x playwright-report -x material.ttf -x '*.class' -x project ember-baseline/ember-browser-support/src/main/scala-3/ember/editor/browsersupport/TableBindings.scala ember/ember-browser-support/src/main/scala-3/ember/editor/browsersupport/TableBindings.scala
 --- ember-baseline/ember-browser-support/src/main/scala-3/ember/editor/browsersupport/TableBindings.scala	2026-11-05 07:56:08.000000000 +0100
 +++ ember/ember-browser-support/src/main/scala-3/ember/editor/browsersupport/TableBindings.scala	2026-12-07 19:30:25.334982600 +0100
@@ -451,6 +610,42 @@ diff -ruN -x target -x node_modules -x .bsp -x .metals -x .bloop -x .idea -x .sb
  
  import scala.scalajs.js
  
+diff -ruN -x target -x node_modules -x .bsp -x .metals -x .bloop -x .idea -x .sbt -x test-results -x playwright-report -x material.ttf -x '*.class' -x project ember-baseline/ember-clipboard/README.md ember/ember-clipboard/README.md
+--- ember-baseline/ember-clipboard/README.md	2026-11-05 07:56:08.000000000 +0100
++++ ember/ember-clipboard/README.md	2026-12-08 21:37:15.711366400 +0100
+@@ -20,7 +20,7 @@
+ ## Installation
+ 
+ ```scala
+-libraryDependencies += "com.anjunar" %% "scalajs-ember-clipboard" % "1.0.4"
++libraryDependencies += "com.anjunar" %% "scalajs-ember-clipboard" % "2.0.0"
+ ```
+ 
+ ## Wiring it up
+diff -ruN -x target -x node_modules -x .bsp -x .metals -x .bloop -x .idea -x .sbt -x test-results -x playwright-report -x material.ttf -x '*.class' -x project ember-baseline/ember-code/README.md ember/ember-code/README.md
+--- ember-baseline/ember-code/README.md	2026-11-05 07:56:08.000000000 +0100
++++ ember/ember-code/README.md	2026-12-08 21:37:15.713368000 +0100
+@@ -16,7 +16,7 @@
+ ## Installation
+ 
+ ```scala
+-libraryDependencies += "com.anjunar" %% "scalajs-ember-code" % "1.0.4"
++libraryDependencies += "com.anjunar" %% "scalajs-ember-code" % "2.0.0"
+ ```
+ 
+ ## Quick start
+diff -ruN -x target -x node_modules -x .bsp -x .metals -x .bloop -x .idea -x .sbt -x test-results -x playwright-report -x material.ttf -x '*.class' -x project ember-baseline/ember-code-highlighting/README.md ember/ember-code-highlighting/README.md
+--- ember-baseline/ember-code-highlighting/README.md	2026-11-05 07:56:08.000000000 +0100
++++ ember/ember-code-highlighting/README.md	2026-12-08 21:37:15.712367900 +0100
+@@ -18,7 +18,7 @@
+ ## Installation
+ 
+ ```scala
+-libraryDependencies += "com.anjunar" %% "scalajs-ember-code-highlighting" % "1.0.4"
++libraryDependencies += "com.anjunar" %% "scalajs-ember-code-highlighting" % "2.0.0"
+ ```
+ 
+ ## Usage
 diff -ruN -x target -x node_modules -x .bsp -x .metals -x .bloop -x .idea -x .sbt -x test-results -x playwright-report -x material.ttf -x '*.class' -x project ember-baseline/ember-code-highlighting/src/main/scala-3/ember/editor/codehighlighting/CodeDecorations.scala ember/ember-code-highlighting/src/main/scala-3/ember/editor/codehighlighting/CodeDecorations.scala
 --- ember-baseline/ember-code-highlighting/src/main/scala-3/ember/editor/codehighlighting/CodeDecorations.scala	2026-11-05 07:56:08.000000000 +0100
 +++ ember/ember-code-highlighting/src/main/scala-3/ember/editor/codehighlighting/CodeDecorations.scala	2026-12-07 19:30:29.028914300 +0100
@@ -496,6 +691,74 @@ diff -ruN -x target -x node_modules -x .bsp -x .metals -x .bloop -x .idea -x .sb
  
  import scala.collection.mutable
  import scala.scalajs.js
+diff -ruN -x target -x node_modules -x .bsp -x .metals -x .bloop -x .idea -x .sbt -x test-results -x playwright-report -x material.ttf -x '*.class' -x project ember-baseline/ember-control/README.md ember/ember-control/README.md
+--- ember-baseline/ember-control/README.md	1970-01-01 01:00:00.000000000 +0100
++++ ember/ember-control/README.md	2026-12-08 21:37:52.187705900 +0100
+@@ -0,0 +1,64 @@
++# scalajs-ember-control
++
++The Ember editor as a form control of [Scala EE UI](https://github.com/anjunar/scala-ee-ui), with Markdown as its
++value.
++
++| | |
++| --- | --- |
++| sbt ID / artifact | `scalajs-ember-control` |
++| Scala package | `ember.editor.control` |
++| Production dependencies | `scalajs-ember-browser-support`, `scalajs-ember-standard`, `scalajs-ember-toolbar`, `scalajs-ember-forms`, `scalajs-ember-table`, `scalajs-ember-code-highlighting`, `com.anjunar:scala-ee-ui-browser-forms`, `com.anjunar:scala-ee-ui-browser-viewport` |
++
++## Overview
++
++This is `scalajs-ui` 1.1.7's editor (`scalajs-ui-editor`, package `ui.editor`), which moved into Ember in 2.0. Its
++DSL stays; its package is `ember.editor.control`. Markdown is the public value in every environment: on the server
++the read-only editor renders Markdown's HTML and the editable one a textarea; in the browser both are enhanced to the
++Ember surface after compose. The editor is a `FieldControl[String]` of Scala EE UI's forms, so it binds to a model's
++`String` property like any other field.
++
++It is the topmost library module: it may import every module below it and the framework's forms and viewport, and
++nothing below it knows it exists.
++
++## Installation
++
++```scala
++libraryDependencies += "com.anjunar" %% "scalajs-ember-control" % "2.0.0"
++```
++
++A form over a model binds through the model's description, so an application with typed forms also enables
++`sbt-scala-ee-reflection` and marks its models.
++
++## Usage
++
++```scala
++import com.anjunar.scalaee.ui.component.AbstractComponent
++import com.anjunar.scalaee.ui.component.AbstractComponent.*
++import com.anjunar.scalaee.property.Property
++import ember.editor.control.Editor.*
++import ember.editor.control.MediaUrlPolicy
++import ember.editor.control.plugins.{basePlugin, headingPlugin}
++
++def render()(using AbstractComponent): Unit = {
++  val state = Property("")
++  editor("article", standalone = true) {
++    mediaUrlPolicy = MediaUrlPolicy.internal
++    basePlugin()
++    headingPlugin()
++    own(valueProperty.observe(state.set))
++  }
++}
++```
++
++The plug-ins (`basePlugin`, `headingPlugin`, `listPlugin`, `linkPlugin`, `imagePlugin`, `codePlugin`, `tablePlugin`,
++`horizontalRulePlugin`) decide which node types and toolbar commands the editor offers.
++
++## Moving from `scalajs-ui-editor`
++
++Scala EE UI's Scalafix rules (`"com.anjunar" %% "scala-ee-ui-rules"`, rule `ScalaEeUi`) rewrite the `ui.editor`
++imports to this package together with the rest of a `scalajs-ui` 1.1 application.
++
++## Tests
++
++`sbt --server "scalajs-ember-control/test"` runs the suites on Node.js with Scala EE UI's test kit. The browser
++suites (`editor-control*.spec.mjs`) run in [`ember-integration`](../ember-integration/README.md).
 diff -ruN -x target -x node_modules -x .bsp -x .metals -x .bloop -x .idea -x .sbt -x test-results -x playwright-report -x material.ttf -x '*.class' -x project ember-baseline/ember-control/src/main/scala-3/ember/editor/control/Editor.scala ember/ember-control/src/main/scala-3/ember/editor/control/Editor.scala
 --- ember-baseline/ember-control/src/main/scala-3/ember/editor/control/Editor.scala	1970-01-01 01:00:00.000000000 +0100
 +++ ember/ember-control/src/main/scala-3/ember/editor/control/Editor.scala	2026-12-07 19:58:52.281434700 +0100
@@ -4705,6 +4968,41 @@ diff -ruN -x target -x node_modules -x .bsp -x .metals -x .bloop -x .idea -x .sb
 +    html should include("role=\"alert\"")
 +  }
 +}
+diff -ruN -x target -x node_modules -x .bsp -x .metals -x .bloop -x .idea -x .sbt -x test-results -x playwright-report -x material.ttf -x '*.class' -x project ember-baseline/ember-core/README.md ember/ember-core/README.md
+--- ember-baseline/ember-core/README.md	2026-11-05 07:56:08.000000000 +0100
++++ ember/ember-core/README.md	2026-12-08 21:37:33.913156800 +0100
+@@ -20,7 +20,7 @@
+ ## Installation
+ 
+ ```scala
+-libraryDependencies += "com.anjunar" %% "scalajs-ember-core" % "1.0.4"
++libraryDependencies += "com.anjunar" %% "scalajs-ember-core" % "2.0.0"
+ ```
+ 
+ ## Document model
+@@ -168,7 +168,7 @@
+ The kernel has no `org.scalajs.dom`, no UI dependency, and no forms/viewport import — enforced
+ as a build gate, not a style guideline. `boundaryCheck` in [`build.sbt`](../build.sbt) checks, on
+ every compile: project dependencies against an allowlist (empty, for the kernel), resolved
+-artifacts against a blocklist (`scalajs-dom`, `scalajs-ui`, `scalajs-lexical`), and imports
++artifacts against a blocklist (`scalajs-dom`, `scala-ee-ui`, `scalajs-ui`, `scalajs-lexical`), and imports
+ against forbidden package prefixes — including modules that build on the kernel later
+ (`ember.editor.ui`, `.browser`, `.forms`, `.toolbar`, `.html`, `.markdown`, `.json`). Violations
+ fail the build before compilation:
+diff -ruN -x target -x node_modules -x .bsp -x .metals -x .bloop -x .idea -x .sbt -x test-results -x playwright-report -x material.ttf -x '*.class' -x project ember-baseline/ember-demo/README.md ember/ember-demo/README.md
+--- ember-baseline/ember-demo/README.md	2026-11-05 07:56:08.000000000 +0100
++++ ember/ember-demo/README.md	2026-12-08 21:37:33.881640000 +0100
+@@ -5,8 +5,8 @@
+ published** — an application, not a library.
+ 
+ The demo links the **local Ember modules** directly; it needs neither a checkout of the neighbor
+-repository nor a prior release of Ember. Only `scalajs-ui-core` and `scalajs-ui-viewport` are
+-resolved as published Maven artifacts.
++repository nor a prior release of Ember. Only Scala EE UI (`scala-ee-ui-browser`, `scala-ee-ui-ssr`,
++`scala-ee-ui-browser-viewport`) is resolved as published Maven artifacts.
+ 
+ ## Running it
+ 
 diff -ruN -x target -x node_modules -x .bsp -x .metals -x .bloop -x .idea -x .sbt -x test-results -x playwright-report -x material.ttf -x '*.class' -x project ember-baseline/ember-demo/src/main/scala-3/ember/editor/demo/DemoApp.scala ember/ember-demo/src/main/scala-3/ember/editor/demo/DemoApp.scala
 --- ember-baseline/ember-demo/src/main/scala-3/ember/editor/demo/DemoApp.scala	2026-11-05 07:56:08.000000000 +0100
 +++ ember/ember-demo/src/main/scala-3/ember/editor/demo/DemoApp.scala	2026-12-07 19:31:13.040526200 +0100
@@ -5170,6 +5468,18 @@ diff -ruN -x target -x node_modules -x .bsp -x .metals -x .bloop -x .idea -x .sb
 -      Runtime.mount(app, DomCursor.root(root)): Unit
 +      UiBrowser.render(root)(app): Unit
        root.setAttribute("data-rendering", "client")
+diff -ruN -x target -x node_modules -x .bsp -x .metals -x .bloop -x .idea -x .sbt -x test-results -x playwright-report -x material.ttf -x '*.class' -x project ember-baseline/ember-forms/README.md ember/ember-forms/README.md
+--- ember-baseline/ember-forms/README.md	2026-11-05 07:56:08.000000000 +0100
++++ ember/ember-forms/README.md	2026-12-08 21:37:15.717369300 +0100
+@@ -18,7 +18,7 @@
+ ## Installation
+ 
+ ```scala
+-libraryDependencies += "com.anjunar" %% "scalajs-ember-forms" % "1.0.4"
++libraryDependencies += "com.anjunar" %% "scalajs-ember-forms" % "2.0.0"
+ ```
+ 
+ ## Quick start
 diff -ruN -x target -x node_modules -x .bsp -x .metals -x .bloop -x .idea -x .sbt -x test-results -x playwright-report -x material.ttf -x '*.class' -x project ember-baseline/ember-forms/src/main/scala-3/ember/editor/forms/EditorFieldView.scala ember/ember-forms/src/main/scala-3/ember/editor/forms/EditorFieldView.scala
 --- ember-baseline/ember-forms/src/main/scala-3/ember/editor/forms/EditorFieldView.scala	2026-11-05 07:56:08.000000000 +0100
 +++ ember/ember-forms/src/main/scala-3/ember/editor/forms/EditorFieldView.scala	2026-12-07 19:30:29.077982200 +0100
@@ -5351,6 +5661,42 @@ diff -ruN -x target -x node_modules -x .bsp -x .metals -x .bloop -x .idea -x .sb
 +    Runtime.mountRoot(again, second, UiServer.environment())
      (second.collectHtml(), again, binding)
  }
+diff -ruN -x target -x node_modules -x .bsp -x .metals -x .bloop -x .idea -x .sbt -x test-results -x playwright-report -x material.ttf -x '*.class' -x project ember-baseline/ember-history/README.md ember/ember-history/README.md
+--- ember-baseline/ember-history/README.md	2026-11-05 07:56:08.000000000 +0100
++++ ember/ember-history/README.md	2026-12-08 21:37:15.719368000 +0100
+@@ -18,7 +18,7 @@
+ ## Installation
+ 
+ ```scala
+-libraryDependencies += "com.anjunar" %% "scalajs-ember-history" % "1.0.4"
++libraryDependencies += "com.anjunar" %% "scalajs-ember-history" % "2.0.0"
+ ```
+ 
+ ## Quick start
+diff -ruN -x target -x node_modules -x .bsp -x .metals -x .bloop -x .idea -x .sbt -x test-results -x playwright-report -x material.ttf -x '*.class' -x project ember-baseline/ember-html/README.md ember/ember-html/README.md
+--- ember-baseline/ember-html/README.md	2026-11-05 07:56:08.000000000 +0100
++++ ember/ember-html/README.md	2026-12-08 21:37:15.719869600 +0100
+@@ -20,7 +20,7 @@
+ ## Installation
+ 
+ ```scala
+-libraryDependencies += "com.anjunar" %% "scalajs-ember-html" % "1.0.4"
++libraryDependencies += "com.anjunar" %% "scalajs-ember-html" % "2.0.0"
+ ```
+ 
+ ## One description, two outputs
+diff -ruN -x target -x node_modules -x .bsp -x .metals -x .bloop -x .idea -x .sbt -x test-results -x playwright-report -x material.ttf -x '*.class' -x project ember-baseline/ember-image/README.md ember/ember-image/README.md
+--- ember-baseline/ember-image/README.md	2026-11-05 07:56:08.000000000 +0100
++++ ember/ember-image/README.md	2026-12-08 21:37:15.721873400 +0100
+@@ -19,7 +19,7 @@
+ ## Installation
+ 
+ ```scala
+-libraryDependencies += "com.anjunar" %% "scalajs-ember-image" % "1.0.4"
++libraryDependencies += "com.anjunar" %% "scalajs-ember-image" % "2.0.0"
+ ```
+ 
+ ## Quick start
 diff -ruN -x target -x node_modules -x .bsp -x .metals -x .bloop -x .idea -x .sbt -x test-results -x playwright-report -x material.ttf -x '*.class' -x project ember-baseline/ember-integration/browser/package.json ember/ember-integration/browser/package.json
 --- ember-baseline/ember-integration/browser/package.json	2026-11-05 07:56:08.000000000 +0100
 +++ ember/ember-integration/browser/package.json	2026-12-07 20:01:17.021048400 +0100
@@ -5541,8 +5887,8 @@ diff -ruN -x target -x node_modules -x .bsp -x .metals -x .bloop -x .idea -x .sb
 +});
 diff -ruN -x target -x node_modules -x .bsp -x .metals -x .bloop -x .idea -x .sbt -x test-results -x playwright-report -x material.ttf -x '*.class' -x project ember-baseline/ember-integration/browser/test/editor-control-mobile.spec.mjs ember/ember-integration/browser/test/editor-control-mobile.spec.mjs
 --- ember-baseline/ember-integration/browser/test/editor-control-mobile.spec.mjs	1970-01-01 01:00:00.000000000 +0100
-+++ ember/ember-integration/browser/test/editor-control-mobile.spec.mjs	2026-12-07 20:01:17.150963900 +0100
-@@ -0,0 +1,236 @@
++++ ember/ember-integration/browser/test/editor-control-mobile.spec.mjs	2026-12-08 21:31:29.322618100 +0100
+@@ -0,0 +1,240 @@
 +import { test, expect } from '@playwright/test';
 +
 +test.use({ viewport: { width: 390, height: 780 }, hasTouch: true });
@@ -5579,6 +5925,10 @@ diff -ruN -x target -x node_modules -x .bsp -x .metals -x .bloop -x .idea -x .sb
 +    const text = document.createTreeWalker(surface.querySelector('p'), NodeFilter.SHOW_TEXT).nextNode();
 +    window.getSelection().setBaseAndExtent(text, 0, text, 8);
 +  });
++  // selectionchange is asynchronous. WebKit may still hold it when the next step focuses a
++  // toolbar button, which clears the document selection, and then delivers only the empty one:
++  // the model never sees "Original". A person's tap comes long after it; wait for the import.
++  await expect.poll(() => page.evaluate(() => window.fixtures.selection())).not.toBe('None');
 +}
 +
 +const value = page => page.evaluate(() => window.fixtures.value());
@@ -6511,6 +6861,78 @@ diff -ruN -x target -x node_modules -x .bsp -x .metals -x .bloop -x .idea -x .sb
  import org.scalajs.dom
  
  import scala.scalajs.js.annotation.{JSExport, JSExportTopLevel}
+diff -ruN -x target -x node_modules -x .bsp -x .metals -x .bloop -x .idea -x .sbt -x test-results -x playwright-report -x material.ttf -x '*.class' -x project ember-baseline/ember-json/README.md ember/ember-json/README.md
+--- ember-baseline/ember-json/README.md	2026-11-05 07:56:08.000000000 +0100
++++ ember/ember-json/README.md	2026-12-08 21:37:15.723873400 +0100
+@@ -19,7 +19,7 @@
+ ## Installation
+ 
+ ```scala
+-libraryDependencies += "com.anjunar" %% "scalajs-ember-json" % "1.0.4"
++libraryDependencies += "com.anjunar" %% "scalajs-ember-json" % "2.0.0"
+ ```
+ 
+ ## Quick start
+diff -ruN -x target -x node_modules -x .bsp -x .metals -x .bloop -x .idea -x .sbt -x test-results -x playwright-report -x material.ttf -x '*.class' -x project ember-baseline/ember-link/README.md ember/ember-link/README.md
+--- ember-baseline/ember-link/README.md	2026-11-05 07:56:08.000000000 +0100
++++ ember/ember-link/README.md	2026-12-08 21:37:15.724873400 +0100
+@@ -17,7 +17,7 @@
+ ## Installation
+ 
+ ```scala
+-libraryDependencies += "com.anjunar" %% "scalajs-ember-link" % "1.0.4"
++libraryDependencies += "com.anjunar" %% "scalajs-ember-link" % "2.0.0"
+ ```
+ 
+ ## Quick start
+diff -ruN -x target -x node_modules -x .bsp -x .metals -x .bloop -x .idea -x .sbt -x test-results -x playwright-report -x material.ttf -x '*.class' -x project ember-baseline/ember-list/README.md ember/ember-list/README.md
+--- ember-baseline/ember-list/README.md	2026-11-05 07:56:08.000000000 +0100
++++ ember/ember-list/README.md	2026-12-08 21:37:15.726873400 +0100
+@@ -17,7 +17,7 @@
+ ## Installation
+ 
+ ```scala
+-libraryDependencies += "com.anjunar" %% "scalajs-ember-list" % "1.0.4"
++libraryDependencies += "com.anjunar" %% "scalajs-ember-list" % "2.0.0"
+ ```
+ 
+ ## Quick start
+diff -ruN -x target -x node_modules -x .bsp -x .metals -x .bloop -x .idea -x .sbt -x test-results -x playwright-report -x material.ttf -x '*.class' -x project ember-baseline/ember-markdown/README.md ember/ember-markdown/README.md
+--- ember-baseline/ember-markdown/README.md	2026-11-05 07:56:08.000000000 +0100
++++ ember/ember-markdown/README.md	2026-12-08 21:37:15.727873400 +0100
+@@ -36,7 +36,7 @@
+ ## Installation
+ 
+ ```scala
+-libraryDependencies += "com.anjunar" %% "scalajs-ember-markdown" % "1.0.4"
++libraryDependencies += "com.anjunar" %% "scalajs-ember-markdown" % "2.0.0"
+ ```
+ 
+ ## Quick start
+diff -ruN -x target -x node_modules -x .bsp -x .metals -x .bloop -x .idea -x .sbt -x test-results -x playwright-report -x material.ttf -x '*.class' -x project ember-baseline/ember-rich-text/README.md ember/ember-rich-text/README.md
+--- ember-baseline/ember-rich-text/README.md	2026-11-05 07:56:08.000000000 +0100
++++ ember/ember-rich-text/README.md	2026-12-08 21:37:15.729375000 +0100
+@@ -20,7 +20,7 @@
+ ## Installation
+ 
+ ```scala
+-libraryDependencies += "com.anjunar" %% "scalajs-ember-rich-text" % "1.0.4"
++libraryDependencies += "com.anjunar" %% "scalajs-ember-rich-text" % "2.0.0"
+ ```
+ 
+ ## Quick start
+diff -ruN -x target -x node_modules -x .bsp -x .metals -x .bloop -x .idea -x .sbt -x test-results -x playwright-report -x material.ttf -x '*.class' -x project ember-baseline/ember-standard/README.md ember/ember-standard/README.md
+--- ember-baseline/ember-standard/README.md	2026-11-05 07:56:08.000000000 +0100
++++ ember/ember-standard/README.md	2026-12-08 21:37:15.730377000 +0100
+@@ -55,7 +55,7 @@
+ ## Installation
+ 
+ ```scala
+-libraryDependencies += "com.anjunar" %% "scalajs-ember-standard" % "1.0.4"
++libraryDependencies += "com.anjunar" %% "scalajs-ember-standard" % "2.0.0"
+ ```
+ 
+ ## Why this is a separate module
 diff -ruN -x target -x node_modules -x .bsp -x .metals -x .bloop -x .idea -x .sbt -x test-results -x playwright-report -x material.ttf -x '*.class' -x project ember-baseline/ember-standard/src/test/scala-3/ember/editor/standard/CodeProjectionSpec.scala ember/ember-standard/src/test/scala-3/ember/editor/standard/CodeProjectionSpec.scala
 --- ember-baseline/ember-standard/src/test/scala-3/ember/editor/standard/CodeProjectionSpec.scala	2026-11-05 07:56:08.000000000 +0100
 +++ ember/ember-standard/src/test/scala-3/ember/editor/standard/CodeProjectionSpec.scala	2026-12-07 19:30:27.625150700 +0100
@@ -6733,6 +7155,46 @@ diff -ruN -x target -x node_modules -x .bsp -x .metals -x .bloop -x .idea -x .sb
      DocumentView.mount(session, cursor, TableSupport.views, RenderProfile.Editor)
  
      cursor.collectHtml() should include("data-ember-node=\"b\"")
+diff -ruN -x target -x node_modules -x .bsp -x .metals -x .bloop -x .idea -x .sbt -x test-results -x playwright-report -x material.ttf -x '*.class' -x project ember-baseline/ember-table/README.md ember/ember-table/README.md
+--- ember-baseline/ember-table/README.md	2026-11-05 07:56:08.000000000 +0100
++++ ember/ember-table/README.md	2026-12-08 21:37:15.732377200 +0100
+@@ -21,7 +21,7 @@
+ ## Installation
+ 
+ ```scala
+-libraryDependencies += "com.anjunar" %% "scalajs-ember-table" % "1.0.4"
++libraryDependencies += "com.anjunar" %% "scalajs-ember-table" % "2.0.0"
+ ```
+ 
+ ## Quick start
+diff -ruN -x target -x node_modules -x .bsp -x .metals -x .bloop -x .idea -x .sbt -x test-results -x playwright-report -x material.ttf -x '*.class' -x project ember-baseline/ember-toolbar/README.md ember/ember-toolbar/README.md
+--- ember-baseline/ember-toolbar/README.md	2026-11-05 07:56:08.000000000 +0100
++++ ember/ember-toolbar/README.md	2026-12-08 21:37:15.788531700 +0100
+@@ -6,7 +6,7 @@
+ | --- | --- |
+ | sbt ID / artifact | `scalajs-ember-toolbar` |
+ | Scala package | `ember.editor.toolbar` |
+-| Production dependencies | `scalajs-ember-core`, `scalajs-ember-rich-text`, `scalajs-ember-history`, `scalajs-ember-link`, `scalajs-ember-image`, `scalajs-ember-clipboard`, `scalajs-ember-ui`, `scalajs-ember-browser`, `com.anjunar:scalajs-ui-core` |
++| Production dependencies | `scalajs-ember-core`, `scalajs-ember-rich-text`, `scalajs-ember-history`, `scalajs-ember-link`, `scalajs-ember-image`, `scalajs-ember-clipboard`, `scalajs-ember-ui`, `scalajs-ember-browser`, `com.anjunar:scala-ee-ui-browser` |
+ 
+ ## Overview
+ 
+@@ -14,13 +14,13 @@
+ [`ember-core`](../ember-core/README.md), [`ember-ui`](../ember-ui/README.md),
+ [`ember-browser`](../ember-browser/README.md) and [`ember-forms`](../ember-forms/README.md) do not
+ need this module — there is no back-edge and no additional UI runtime. Components use the
+-published `scalajs-ui-core`; a native `<dialog>` handles modality and background inertness, with
++published Scala EE UI (`scala-ee-ui-browser`); a native `<dialog>` handles modality and background inertness, with
+ Tab wrapped at both dialog edges and Escape handled explicitly.
+ 
+ ## Installation
+ 
+ ```scala
+-libraryDependencies += "com.anjunar" %% "scalajs-ember-toolbar" % "1.0.4"
++libraryDependencies += "com.anjunar" %% "scalajs-ember-toolbar" % "2.0.0"
+ ```
+ 
+ ## Assembling a toolbar
 diff -ruN -x target -x node_modules -x .bsp -x .metals -x .bloop -x .idea -x .sbt -x test-results -x playwright-report -x material.ttf -x '*.class' -x project ember-baseline/ember-toolbar/src/main/scala-3/ember/editor/toolbar/CommandButton.scala ember/ember-toolbar/src/main/scala-3/ember/editor/toolbar/CommandButton.scala
 --- ember-baseline/ember-toolbar/src/main/scala-3/ember/editor/toolbar/CommandButton.scala	2026-11-05 07:56:08.000000000 +0100
 +++ ember/ember-toolbar/src/main/scala-3/ember/editor/toolbar/CommandButton.scala	2026-12-07 19:30:25.154639400 +0100
@@ -7280,6 +7742,35 @@ diff -ruN -x target -x node_modules -x .bsp -x .metals -x .bloop -x .idea -x .sb
  import scala.scalajs.js
  private final class TriggerButton(val group: ToolbarGroup) extends Button:
    def refresh(): Unit = disabled = !group.actions.exists(_.state().enabled)
+diff -ruN -x target -x node_modules -x .bsp -x .metals -x .bloop -x .idea -x .sbt -x test-results -x playwright-report -x material.ttf -x '*.class' -x project ember-baseline/ember-ui/README.md ember/ember-ui/README.md
+--- ember-baseline/ember-ui/README.md	2026-11-05 07:56:08.000000000 +0100
++++ ember/ember-ui/README.md	2026-12-08 21:37:30.419408900 +0100
+@@ -7,19 +7,19 @@
+ | --- | --- |
+ | sbt ID / artifact | `scalajs-ember-ui` |
+ | Scala package | `ember.editor.ui` |
+-| Production dependencies | `scalajs-ember-core`, `scalajs-ember-html`, `com.anjunar:scalajs-ui-core` |
++| Production dependencies | `scalajs-ember-core`, `scalajs-ember-html`, `com.anjunar:scala-ee-ui-browser`, `com.anjunar:scala-ee-ui-ssr` |
+ 
+ ## Overview
+ 
+-`ui-core` is consumed as a published Maven Central artifact. This is enforced strictly: the
+-dependency boundary lint blocklists `scalajs-ui` as a whole and reopens exactly
+-`scalajs-ui-core` through an explicit allowlist entry — an accidental `ui-forms` or `ui-viewport`
+-import fails the build with a clear message rather than slipping through.
++Scala EE UI is consumed as published Maven Central artifacts. This is enforced strictly: the
++dependency boundary lint blocklists `scala-ee-ui` (and the old `scalajs-ui`) as a whole and reopens
++exactly its core, browser and server modules through an explicit allowlist — an accidental forms or
++viewport import fails the build with a clear message rather than slipping through.
+ 
+ ## Installation
+ 
+ ```scala
+-libraryDependencies += "com.anjunar" %% "scalajs-ember-ui" % "1.0.4"
++libraryDependencies += "com.anjunar" %% "scalajs-ember-ui" % "2.0.0"
+ ```
+ 
+ ## Quick start
 diff -ruN -x target -x node_modules -x .bsp -x .metals -x .bloop -x .idea -x .sbt -x test-results -x playwright-report -x material.ttf -x '*.class' -x project ember-baseline/ember-ui/src/main/scala-3/ember/editor/ui/CaretPlaceholder.scala ember/ember-ui/src/main/scala-3/ember/editor/ui/CaretPlaceholder.scala
 --- ember-baseline/ember-ui/src/main/scala-3/ember/editor/ui/CaretPlaceholder.scala	2026-11-05 07:56:08.000000000 +0100
 +++ ember/ember-ui/src/main/scala-3/ember/editor/ui/CaretPlaceholder.scala	2026-12-07 19:30:22.530322500 +0100
@@ -7791,13 +8282,15 @@ diff -ruN -x target -x node_modules -x .bsp -x .metals -x .bloop -x .idea -x .sb
  
  /** Registry der Adapter. Heterogen, mit dem Deskriptor als Typzeugen. */
  final class ViewSupport private (val views: Vector[NodeView[?]]):
+diff -ruN -x target -x node_modules -x .bsp -x .metals -x .bloop -x .idea -x .sbt -x test-results -x playwright-report -x material.ttf -x '*.class' -x project ember-baseline/project/build.properties ember/project/build.properties
 --- ember-baseline/project/build.properties	2026-11-05 07:56:08.000000000 +0100
 +++ ember/project/build.properties	2026-12-07 19:30:29.508748600 +0100
 @@ -1 +1 @@
 -sbt.version = 2.0.8
 +sbt.version = 2.1.2
+diff -ruN -x target -x node_modules -x .bsp -x .metals -x .bloop -x .idea -x .sbt -x test-results -x playwright-report -x material.ttf -x '*.class' -x project ember-baseline/project/plugins.sbt ember/project/plugins.sbt
 --- ember-baseline/project/plugins.sbt	2026-11-05 07:56:08.000000000 +0100
-+++ ember/project/plugins.sbt	2026-12-07 19:54:45.801356100 +0100
++++ ember/project/plugins.sbt	2026-12-08 21:24:12.215952400 +0100
 @@ -1,5 +1,10 @@
 -addSbtPlugin("org.scala-js" % "sbt-scalajs" % "1.22.0")
 +addSbtPlugin("org.scala-js" % "sbt-scalajs" % "1.23.0")
@@ -7809,4 +8302,4 @@ diff -ruN -x target -x node_modules -x .bsp -x .metals -x .bloop -x .idea -x .sb
 +addSbtPlugin("ch.epfl.scala"  % "sbt-scalafix" % "0.14.9")
 +// Scala EE UI's port (UI8): a form over a model binds through the model's description. The editor's suites mark their
 +// model @reflect; read only from ~/.ivy2/local, as Scala EE UI reads it.
-+addSbtPlugin("com.anjunar" % "sbt-scala-ee-reflection" % "1.0.1-SNAPSHOT")
++addSbtPlugin("com.anjunar" % "sbt-scala-ee-reflection" % "1.0.1")
