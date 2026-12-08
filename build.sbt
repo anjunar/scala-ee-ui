@@ -49,6 +49,8 @@
 //   tier1Check   Tier 1 for the browser's string backend on Node.js; fails on a line with FAIL
 //   rulesCheck   UI8: the rule set ScalaEeUi over its fixtures, compared with the expected files
 //   siteCheck    UI8: the site's Scala suite and link, its starter linked, its JavaFX snippet compiled; then site/test
+// The API check (18, docs/compatibility.md), from Git Bash: scripts/verify-compatibility.sh, MiMa and TASTy-MiMa of the
+// published libraries against project/compatibility-baselines.txt.
 // The Playwright suite, with Tier 1 for the DOM and the hydrating backend: browser-testsJS/fastLinkJS, then in
 // npm/browser-tests
 //   node ..\..\node_modules\@playwright\test\cli.js test
@@ -119,12 +121,69 @@ lazy val nativeRow = Seq(
   nativeConfig ~= (_.withMode(scala.scalanative.build.Mode.releaseFast))
 )
 
+// The API check of the family (18; docs/compatibility.md): from 1.0.0 on, every release stays binary (MiMa) and TASTy
+// (TASTy-MiMa) compatible with each published version of project/compatibility-baselines.txt until a major release, as in
+// Scala EE Reflection, CDI and Validation. Until 1.0.0 is published, scripts/verify-compatibility.sh publishes the baseline
+// from a commit into a scratch Ivy home. Checked are the published libraries: the JVM rows with both tools, the Scala.js
+// rows with TASTy-MiMa. The rule set `rules` is not: an application names it in its Scalafix configuration and compiles
+// nothing against it. The Scala Native rows are not published.
+
+def compatibilityBaselines(root: File): Seq[String] =
+  IO.readLines(root / "project" / "compatibility-baselines.txt").map(_.trim).filter(l => l.nonEmpty && !l.startsWith("#"))
+
+// Not API: the code Reflection generates into a described module, its metadata classes (`C$$Reflection`) and its module
+// class (`com.anjunar.scalaee.reflection.generated.<module>.Module`): Reflection's ABI, not this build's API (its 5.4).
+// `private[ui]` members are private to the artifacts for TASTy-MiMa, and MiMa reads their Scala visibility: modules call
+// each other's, so the artifacts of one release go together (docs/compatibility.md).
+val generatedCode = Seq("*$$Reflection*", "com.anjunar.scalaee.reflection.generated.*")
+
+/** MiMa and TASTy-MiMa of a JVM row against every baseline. */
+lazy val jvmCompatibility: Seq[Setting[?]] = TastyMima.settings ++ Seq(
+  mimaPreviousArtifacts := compatibilityBaselines((ThisBuild / baseDirectory).value)
+    .map(v => organization.value % (moduleName.value + "_" + scalaBinaryVersion.value) % v).toSet,
+  // MiMa compares the JAR, what is published, as TASTy-MiMa does: Reflection's pass writes its generated classes into a
+  // class directory of its own, which MiMa's default, `Compile / classDirectory`, does not hold (Scala EE CDI's E-C52).
+  mimaCurrentClassfiles := Def.uncached(fileConverter.value.toPath((Compile / packageBin).value).toFile),
+  mimaBinaryIssueFilters ++= generatedCode.map(com.typesafe.tools.mima.core.ProblemFilters.exclude[com.typesafe.tools.mima.core.Problem](_)),
+  TastyMima.tastyMiMaPreviousArtifacts := compatibilityBaselines((ThisBuild / baseDirectory).value)
+    .map(v => organization.value % (moduleName.value + "_" + scalaBinaryVersion.value) % v).toSet,
+  TastyMima.tastyMiMaProblemFilters          := generatedCode,
+  TastyMima.tastyMiMaArtifactPrivatePackages := Seq("com.anjunar.scalaee.ui")
+)
+
+/** TASTy-MiMa of a Scala.js row: the TASTy of the published `<name>_sjs1_3`. */
+lazy val jsCompatibility: Seq[Setting[?]] = TastyMima.settings ++ Seq(
+  TastyMima.tastyMiMaPreviousArtifacts := compatibilityBaselines((ThisBuild / baseDirectory).value)
+    .map(v => organization.value % (moduleName.value + "_sjs1_" + scalaBinaryVersion.value) % v).toSet,
+  TastyMima.tastyMiMaProblemFilters          := generatedCode,
+  TastyMima.tastyMiMaArtifactPrivatePackages := Seq("com.anjunar.scalaee.ui")
+)
+
+/** The TASTy files of Reflection's generated metadata classes kept in the JAR of a described library, as Scala EE CDI
+  * keeps them (its RR-35): Reflection's plugin leaves them out, but the generated class files keep their TASTy attribute,
+  * and MiMa, which reads the TASTy a class file names, fails on a JAR without it. Only the JVM rows have such class files;
+  * nothing of them reaches a Scala.js bundle.
+  */
+lazy val keepGeneratedTasty: Seq[Setting[?]] = Seq(
+  Compile / packageBin / mappings := Def.uncached {
+    val c     = fileConverter.value
+    val kept  = (Compile / packageBin / mappings).value
+    val paths = kept.map(_._2).toSet
+    val tasty = kept.collect {
+      case (file, path) if path.endsWith("$$Reflection.class") =>
+        val cls = c.toPath(file)
+        (cls.resolveSibling(cls.getFileName.toString.stripSuffix(".class") + ".tasty"), path.stripSuffix(".class") + ".tasty")
+    }.collect { case (file, path) if java.nio.file.Files.exists(file) && !paths(path) => (c.toVirtualFile(file): HashedVirtualFileRef, path) }
+    kept ++ tasty
+  }
+)
+
 lazy val core = projectMatrix
   .in(file("core"))
   .withId("core")
   .settings(name := "scala-ee-ui-core")
-  .jvmPlatform(scalaVersions = Seq(scalaV), settings = withProperty)
-  .jsPlatform(scalaVersions = Seq(scalaV), settings = withProperty)
+  .jvmPlatform(scalaVersions = Seq(scalaV), settings = jvmCompatibility ++ withProperty)
+  .jsPlatform(scalaVersions = Seq(scalaV), settings = jsCompatibility ++ withProperty)
   .nativePlatform(scalaVersions = Seq(scalaV), settings = nativeRow :+ (Compile / unmanagedSourceDirectories += propertySources))
 
 lazy val testkit = projectMatrix
@@ -132,8 +191,8 @@ lazy val testkit = projectMatrix
   .withId("testkit")
   .dependsOn(core)
   .settings(name := "scala-ee-ui-testkit")
-  .jvmPlatform(scalaVersions = Seq(scalaV))
-  .jsPlatform(scalaVersions = Seq(scalaV))
+  .jvmPlatform(scalaVersions = Seq(scalaV), settings = jvmCompatibility)
+  .jsPlatform(scalaVersions = Seq(scalaV), settings = jsCompatibility)
   .nativePlatform(scalaVersions = Seq(scalaV), settings = nativeRow)
 
 def platformSources(project: String, dir: String) =
@@ -201,7 +260,7 @@ lazy val browser = projectMatrix
   .withId("browser")
   .dependsOn(core)
   .settings(name := "scala-ee-ui-browser")
-  .jsPlatform(scalaVersions = Seq(scalaV), settings = Seq(libraryDependencies += "org.scala-js" %% "scalajs-dom" % scalajsDomV))
+  .jsPlatform(scalaVersions = Seq(scalaV), settings = jsCompatibility ++ Seq(libraryDependencies += "org.scala-js" %% "scalajs-dom" % scalajsDomV))
 
 // 1.1.7's unit suites of its core, carried over onto this kernel (MS5), run here on Node.js: they render with the
 // string backend, as they did with 1.x's SsrCursor. The remote lists' suites go with the lists to scala-ee-ui-rest
@@ -215,7 +274,7 @@ lazy val ssr = projectMatrix
   .settings(name := "scala-ee-ui-ssr")
   .jsPlatform(
     scalaVersions = Seq(scalaV),
-    settings = Seq(libraryDependencies += "org.scalatest" %% "scalatest" % scalatestV % Test)
+    settings = jsCompatibility ++ Seq(libraryDependencies += "org.scalatest" %% "scalatest" % scalatestV % Test)
   )
 
 // The breadth of UI2 (22.1): scalajs-ui 1.1.7's other modules, carried over (19) as scala-ee-ui-browser-*, each with
@@ -226,7 +285,7 @@ lazy val browserWebAuthn = projectMatrix
   .settings(name := "scala-ee-ui-browser-webauthn")
   .jsPlatform(
     scalaVersions = Seq(scalaV),
-    settings = Seq(
+    settings = jsCompatibility ++ Seq(
       libraryDependencies += "org.scala-js"  %% "scalajs-dom" % scalajsDomV,
       libraryDependencies += "org.scalatest" %% "scalatest"   % scalatestV % Test
     )
@@ -243,21 +302,21 @@ lazy val browserTestkit = projectMatrix
   .withId("browser-testkit")
   .dependsOn(browser)
   .settings(name := "scala-ee-ui-browser-testkit")
-  .jsPlatform(scalaVersions = Seq(scalaV))
+  .jsPlatform(scalaVersions = Seq(scalaV), settings = jsCompatibility)
 
 lazy val browserRouter = projectMatrix
   .in(file("browser-router"))
   .withId("browser-router")
   .dependsOn(browser, ssr % Test, browserTestkit % Test)
   .settings(name := "scala-ee-ui-browser-router")
-  .jsPlatform(scalaVersions = Seq(scalaV), settings = browserModule)
+  .jsPlatform(scalaVersions = Seq(scalaV), settings = jsCompatibility ++ browserModule)
 
 lazy val browserViewport = projectMatrix
   .in(file("browser-viewport"))
   .withId("browser-viewport")
   .dependsOn(browser, ssr % Test)
   .settings(name := "scala-ee-ui-browser-viewport")
-  .jsPlatform(scalaVersions = Seq(scalaV), settings = browserModule)
+  .jsPlatform(scalaVersions = Seq(scalaV), settings = jsCompatibility ++ browserModule)
 
 // 1.1.7's controls, with the neutral part of its remote lists (control.data, D11); the REST loader is UI5's. As in 1.x
 // it knows no router: a crawlable collection reads the path from the context the router provides. The calendar works
@@ -271,7 +330,7 @@ lazy val browserControls = projectMatrix
   .settings(name := "scala-ee-ui-browser-controls")
   .jsPlatform(
     scalaVersions = Seq(scalaV),
-    settings = browserModule :+ (libraryDependencies += "io.github.cquiroz" %% "scala-java-time" % scalaJavaTimeV)
+    settings = jsCompatibility ++ browserModule :+ (libraryDependencies += "io.github.cquiroz" %% "scala-java-time" % scalaJavaTimeV)
   )
 
 // The neutral form session (5.1, 11.3; UI4): what 2.0's sections 7 and 8 decided, below the platforms. Reflection's
@@ -282,6 +341,7 @@ lazy val forms = projectMatrix
   .withId("forms")
   .dependsOn(core, testkit % Test)
   .enablePlugins(ScalaEeReflectionPlugin)
+  .settings(keepGeneratedTasty)
   .settings(
     name            := "scala-ee-ui-forms",
     reflectionScope := ReflectionScope.Annotated,
@@ -293,10 +353,10 @@ lazy val forms = projectMatrix
       "org.scalatest" %% "scalatest"                    % scalatestV % Test
     )
   )
-  .jvmPlatform(scalaVersions = Seq(scalaV), settings = Seq(platformSources("forms", "scala-jvm")))
+  .jvmPlatform(scalaVersions = Seq(scalaV), settings = jvmCompatibility ++ Seq(platformSources("forms", "scala-jvm")))
   .jsPlatform(
     scalaVersions = Seq(scalaV),
-    settings = Seq(
+    settings = jsCompatibility ++ Seq(
       platformSources("forms", "scala-js"),
       libraryDependencies += "io.github.cquiroz" %% "scala-java-time" % scalaJavaTimeV
     )
@@ -310,6 +370,7 @@ lazy val cdi = projectMatrix
   .withId("cdi")
   .dependsOn(core, forms, testkit % Test)
   .enablePlugins(ScalaEeCdiPlugin)
+  .settings(keepGeneratedTasty)
   .settings(
     name                          := "scala-ee-ui-cdi",
     reflectionScope               := ReflectionScope.Annotated,
@@ -322,8 +383,8 @@ lazy val cdi = projectMatrix
     // The suites start containers: the container's runtime on the test class path, which Scala.js links.
     libraryDependencies += "com.anjunar" %% "scala-ee-cdi-runtime" % familyV % Test
   )
-  .jvmPlatform(scalaVersions = Seq(scalaV))
-  .jsPlatform(scalaVersions = Seq(scalaV), settings = Seq(
+  .jvmPlatform(scalaVersions = Seq(scalaV), settings = jvmCompatibility)
+  .jsPlatform(scalaVersions = Seq(scalaV), settings = jsCompatibility ++ Seq(
     Test / unmanagedSourceDirectories += (ThisBuild / baseDirectory).value / "cdi" / "src" / "test" / "scala-js",
     libraryDependencies += "io.github.cquiroz" %% "scala-java-time" % scalaJavaTimeV))
 
@@ -332,6 +393,7 @@ lazy val rest = projectMatrix
   .withId("rest")
   .dependsOn(core, forms, cdi, testkit % Test)
   .enablePlugins(ScalaEeCdiPlugin)
+  .settings(keepGeneratedTasty)
   .settings(
     name                          := "scala-ee-ui-rest",
     reflectionScope               := ReflectionScope.Annotated,
@@ -344,8 +406,8 @@ lazy val rest = projectMatrix
     ),
     libraryDependencies += "com.anjunar" %% "scala-ee-cdi-runtime" % familyV % Test
   )
-  .jvmPlatform(scalaVersions = Seq(scalaV), settings = Seq(Test / unmanagedSourceDirectories += (ThisBuild / baseDirectory).value / "rest" / "src" / "test" / "scala-jvm"))
-  .jsPlatform(scalaVersions = Seq(scalaV), settings = Seq(
+  .jvmPlatform(scalaVersions = Seq(scalaV), settings = jvmCompatibility ++ Seq(Test / unmanagedSourceDirectories += (ThisBuild / baseDirectory).value / "rest" / "src" / "test" / "scala-jvm"))
+  .jsPlatform(scalaVersions = Seq(scalaV), settings = jsCompatibility ++ Seq(
     Test / unmanagedSourceDirectories += (ThisBuild / baseDirectory).value / "rest" / "src" / "test" / "scala-js",
     libraryDependencies += "io.github.cquiroz" %% "scala-java-time" % scalaJavaTimeV))
 
@@ -356,7 +418,7 @@ lazy val browserForms = projectMatrix
   // The suites' models are marked @reflect; on Scala.js the plug-in lists the described modules of the test program.
   .enablePlugins(ScalaEeReflectionPlugin)
   .settings(name := "scala-ee-ui-browser-forms", reflectionScope := ReflectionScope.Annotated)
-  .jsPlatform(scalaVersions = Seq(scalaV), settings = browserModule)
+  .jsPlatform(scalaVersions = Seq(scalaV), settings = jsCompatibility ++ browserModule)
 
 // B-UI3 for the statements: S1's corpus on this kernel, its markup compared with 1.1.7's (markup/golden).
 lazy val markup = projectMatrix
@@ -463,7 +525,7 @@ lazy val javafx = projectMatrix
   .settings(name := "scala-ee-ui-javafx")
   .jvmPlatform(
     scalaVersions = Seq(scalaV),
-    settings = javafxModule ++ Seq(
+    settings = jvmCompatibility ++ javafxModule ++ Seq(
       libraryDependencies += "com.anjunar" %% "scala-ee-property-javafx" % familyV,
       libraryDependencies ++= openJfx("javafx-base", "javafx-graphics")
     )
@@ -474,7 +536,7 @@ lazy val javafxControls = projectMatrix
   .withId("javafx-controls")
   .dependsOn(javafx % "compile->compile;test->test")
   .settings(name := "scala-ee-ui-javafx-controls")
-  .jvmPlatform(scalaVersions = Seq(scalaV), settings = javafxModule ++ Seq(libraryDependencies ++= openJfx("javafx-controls")))
+  .jvmPlatform(scalaVersions = Seq(scalaV), settings = jvmCompatibility ++ javafxModule ++ Seq(libraryDependencies ++= openJfx("javafx-controls")))
 
 lazy val javafxRichtext = projectMatrix
   .in(file("javafx-richtext"))
@@ -483,7 +545,7 @@ lazy val javafxRichtext = projectMatrix
   .settings(name := "scala-ee-ui-javafx-richtext")
   .jvmPlatform(
     scalaVersions = Seq(scalaV),
-    settings = javafxModule ++ Seq(libraryDependencies ++= openJfx("jfx-incubator-input", "jfx-incubator-richtext"))
+    settings = jvmCompatibility ++ javafxModule ++ Seq(libraryDependencies ++= openJfx("jfx-incubator-input", "jfx-incubator-richtext"))
   )
 
 lazy val javafxTerminal = projectMatrix
@@ -491,7 +553,7 @@ lazy val javafxTerminal = projectMatrix
   .withId("javafx-terminal")
   .dependsOn(javafxControls % "compile->compile;test->test")
   .settings(name := "scala-ee-ui-javafx-terminal")
-  .jvmPlatform(scalaVersions = Seq(scalaV), settings = javafxModule)
+  .jvmPlatform(scalaVersions = Seq(scalaV), settings = jvmCompatibility ++ javafxModule)
 
 // The sample's JavaFX view (22.4, G7; UI8 D6): the shared module unchanged, bound by JavaFX's DSL. `sample-javafx/run`
 // opens it; its suite drives it on the FX thread, locally and through TaskSync against a server in memory.

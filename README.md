@@ -35,4 +35,6 @@ sbt --server "Test/testFull"
 $env:LLVM_BIN='C:/Program Files/LLVM/bin'; sbt --server "tier0Check; tier1Check; scanCheck; sampleCheck; markupCheck; rulesCheck; siteCheck"
 ```
 
-The header of `build.sbt` lists every check and the Playwright suites. Licence: MIT.
+The header of `build.sbt` lists every check and the Playwright suites. The API check of the family, MiMa and
+TASTy-MiMa against the baselines of `project/compatibility-baselines.txt`, runs from Git Bash as
+`scripts/verify-compatibility.sh` ([docs/compatibility.md](docs/compatibility.md)). Licence: MIT.

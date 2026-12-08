@@ -1,6 +1,6 @@
 # Changelog
 
-Scala EE UI follows semantic versioning from 1.0.0.
+Scala EE UI follows semantic versioning from 1.0.0 ([docs/compatibility.md](docs/compatibility.md)).
 
 ## 1.0.0 (unreleased)
 
