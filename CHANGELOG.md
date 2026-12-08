@@ -2,7 +2,7 @@
 
 Scala EE UI follows semantic versioning from 1.0.0 ([docs/compatibility.md](docs/compatibility.md)).
 
-## 1.0.0 (unreleased)
+## 1.0.0 (2026-12-08)
 
 The first release, for Scala 3 on the JVM and Scala.js, on Scala EE Property, Reflection, Validation, CDI, the JSON
 Mapper and the JAX-RS client. What it contains is described in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md); the

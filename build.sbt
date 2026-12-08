@@ -63,9 +63,9 @@ import org.scalajs.linker.interface.{ESVersion, ModuleKind}
 import scala.sys.process.*
 
 lazy val scalaV      = "3.9.0"
-lazy val familyV     = "1.0.0-SNAPSHOT"
+lazy val familyV     = "1.0.0"
 lazy val scalafixV   = "0.14.9"
-lazy val reflectionV = "1.0.1-SNAPSHOT" // UI8, XR-UI10: ADR-030 of Reflection
+lazy val reflectionV = "1.0.1" // UI8, XR-UI10: ADR-030 of Reflection
 // UI8: the site's editor page is scalajs-ember's editor control (Q-U5), from ember's port on Scala EE UI. The site is not
 // published, so this is the one place this build reads a library built on it; until ember releases it, from ~/.ivy2/local.
 lazy val emberV      = sys.props.getOrElse("site.ember.version", "2.0.0-SNAPSHOT")
