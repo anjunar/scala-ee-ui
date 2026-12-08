@@ -36,8 +36,9 @@ Portal, the Portal user token (`SONATYPE_CENTRAL_USERNAME` and `SONATYPE_CENTRAL
 1. Every sibling this build names on Maven Central at 1.0: Reflection, Property, Validation, CDI, the JSON Mapper and
    JAX-RS (its api, client and mapper module), published by the owner with the rest of the family; `familyV` and
    `reflectionV` in `build.sbt` and the plug-ins in `project/plugins.sbt` set to the released versions instead of the
-   snapshots. Reflection's fix after its tag (`0f3c37d`, ADR-030, XR-UI10) has to be in the Reflection this build uses:
-   the site and the sample need it.
+   snapshots. Reflection's fix after its tag (`0f3c37d`, ADR-030, XR-UI10), which the site and the sample need,
+   is released as Reflection 1.0.1 together with 1.0.0 (decided by the owner on 2026-12-08); shortly before the
+   publication every member of the family moves to 1.0.1 at once, so that no application mixes two Reflection releases.
 2. The checks green, as `docs/ui8/report.md` section 2 lists them: every suite with `testFull`, `tier0Check`,
    `tier1Check`, `scanCheck`, `sampleCheck`, `markupCheck`, `rulesCheck`, `siteCheck`, both Playwright suites.
 3. The repository's line endings: decided by the owner on 2026-12-07 (`docs/ui8/report.md`, F13), `.gitattributes`
