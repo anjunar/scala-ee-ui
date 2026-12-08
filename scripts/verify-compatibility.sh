@@ -127,7 +127,7 @@ for b in "${baselines[@]}"; do
   # The published artifacts of build.sbt's publishedProjects: nine JVM rows, thirteen Scala.js rows and the rule set.
   expected=23
   if ( cd "$work" && SBT_LOCAL_CACHE="$dir/cache-baseline-$b-$stamp" $SBT publishAllLocal ) > "$dir/baseline-$b-publish.log" 2>&1; then
-    jars="$(find "$ivy/local/com.anjunar" -path "*scala-ee-ui-*/$b/jars/*.jar" ! -name '*-sources.jar' ! -name '*-javadoc.jar' | wc -l | tr -d ' ')"
+    jars="$(find "$ivy/local/com.anjunar" -path "*/com.anjunar/scala-ee-ui-*/$b/jars/*.jar" ! -name '*-sources.jar' ! -name '*-javadoc.jar' | wc -l | tr -d ' ')"
     say "# published baseline $b: $jars JARs"
     if [ "$jars" -ge "$expected" ]; then result ok "the baseline $b is in the scratch repository ($jars JARs)"; else result fail "the baseline $b has $jars JARs, not $expected (see $dir/baseline-$b-publish.log)"; fi
   else
