@@ -7,6 +7,7 @@ import com.anjunar.scalaee.rs.json.mapper.JsonMapperFeature
 import com.anjunar.scalaee.ui.component.*
 import com.anjunar.scalaee.ui.dsl.DslLayer
 import com.anjunar.scalaee.ui.sample.*
+import com.anjunar.scalaee.ui.sample.server.TaskServer
 import com.anjunar.scalaee.ui.statement.foreach
 import com.anjunar.scalaee.ui.testkit.ManualDispatcher
 import com.anjunar.scalaee.ui.testkit.conformance.Conformance
@@ -14,13 +15,10 @@ import com.anjunar.scalaee.ui.testkit.headless.*
 import com.anjunar.scalaee.validation.ValidatorFactory
 import com.anjunar.scalaee.validation.property.{LiveValidation, PropertyValueAccess}
 
-import scala.collection.mutable
-import scala.concurrent.Future
-
 // The sample's check (ARCHITECTURE 22.4): the shared module rendered on the headless backend through a view written in
-// its DSL, its form validated live and as a server would, its REST interface made into a proxy, and its
-// synchronisation run against an in-memory server on the UI thread's executor. The same program on the JVM and on
-// Node.js; sampleCheck compares the two logs.
+// its DSL, its form validated live and as a server would, its REST interface made into deferred calls, and its
+// synchronisation run against the server in memory (sample/server) on the UI thread's executor. The same program on
+// the JVM and on Node.js; sampleCheck compares the two logs.
 
 /** The headless view of the task board: the shape every platform's view has (8.4). */
 final class TaskView(board: TaskBoard, factory: ValidatorFactory) extends AbstractCustomComponent:
@@ -48,38 +46,6 @@ final class TaskView(board: TaskBoard, factory: ValidatorFactory) extends Abstra
         }
       }
     }
-
-/** The server of the synchronisation scenario: the trait implemented in memory, answering at once. */
-final class MemoryTaskApi extends TaskApi:
-  private val stored = mutable.ArrayBuffer(new TaskData("1", "Read the draft", true), new TaskData("2", "Write the report"))
-  private var next   = 3
-  val calls          = mutable.ArrayBuffer.empty[String]
-
-  private def copy(t: TaskData) = new TaskData(t.id, t.title, t.done)
-
-  def list(): Future[Seq[TaskData]] =
-    calls += "GET /api/tasks"
-    Future.successful(stored.toSeq.map(copy))
-
-  def create(task: TaskData): Future[TaskData] =
-    calls += s"POST /api/tasks \"${task.title}\""
-    val created = new TaskData(next.toString, task.title, task.done)
-    next += 1
-    stored += created
-    Future.successful(copy(created))
-
-  def update(id: String, task: TaskData): Future[TaskData] =
-    calls += s"PUT /api/tasks/$id done=${task.done}"
-    stored.indexWhere(_.id == id) match
-      case -1 => Future.failed(new NoSuchElementException(s"task $id"))
-      case i =>
-        stored(i) = copy(task)
-        Future.successful(copy(task))
-
-  def delete(id: String): Future[Unit] =
-    calls += s"DELETE /api/tasks/$id"
-    stored.filterInPlace(_.id != id)
-    Future.unit
 
 object Main:
   def main(args: Array[String]): Unit =
@@ -176,18 +142,19 @@ object Main:
       check(factory.validator.validate(form).isEmpty, "a valid form: none")
     }
 
-    plain("the REST interface: the client makes its proxy, so the trait has no problem (JAX-RS 11.3)") {
+    plain("the REST interface: the client makes its deferred calls, so the trait has no problem (JAX-RS 11.3)") {
       val client = ClientBuilder.newBuilder.register(JsonMapperFeature(JsonMapper.permitAll)).build()
-      val e      = attempt(client.target("http://localhost:9").proxy[TaskApi])
+      val e      = attempt(client.target("http://localhost:9").calls[TaskApi])
       line(s"  ${describe(e)}")
-      check(e == null, "the proxy is made")
+      check(e == null, "the deferred calls are made")
     }
 
     plain("synchronisation: the server's answers are applied on the UI thread, in a batch") {
       val board                     = new TaskBoard
       val (root, view, dispatcher, environment) = mount(board)
-      val api                       = new MemoryTaskApi
-      val sync                      = new TaskSync(board, api)(using environment.executionContext)
+      val server                    = new TaskServer
+      val api                       = server.api
+      val sync                      = new TaskSync(board, server.tasks)(using environment.executionContext)
       val _                         = sync.load()
       check(board.tasks.isEmpty, "nothing before the UI thread is free")
       dispatcher.runPending()

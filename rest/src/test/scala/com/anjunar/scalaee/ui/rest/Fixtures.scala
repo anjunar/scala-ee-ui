@@ -29,6 +29,17 @@ trait NoteApi:
   @PUT @Path("/{id}") @Consumes("application/json") @Produces("application/json")
   def save(@PathParam id: String, note: Json, cancel: Cancellation): Future[Json]
 
+/** The same service as one trait for both sides (since 1.1, A-U6; JAX-RS 11.3): @Path and no @RestClient, written
+  * without `Future`, as the server's resource class implements it; a component calls it through `DeferredCalls`.
+  */
+@Path("/notes")
+trait NoteService:
+  @GET @Path("/{id}") @Produces("application/json")
+  def read(@PathParam id: String): Note
+
+  @GET @Produces("application/json")
+  def list(): Seq[Note]
+
 /** A server behind the client's engine SPI (JAX-RS 11.4): it holds each call until the suite releases it, then answers
   * elsewhere, in a later turn on Scala.js and on another thread on the JVM. A cancelled call fails as the engines fail it.
   */

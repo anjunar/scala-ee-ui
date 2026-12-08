@@ -10,6 +10,8 @@
 // sample/       the sample application's shared module (22.4): the task board's model, view model, validated form and
 //               REST interface; it names no type of Scala EE UI (5.3). sample-check renders it on the headless backend
 //               and validates its form
+// sample/server the sample's server in memory (sample-server, 1.1, A-U6): the resource class that implements the shared
+//               trait, on JAX-RS's test kit, for sample-check and the JavaFX suite
 // browser/      scala-ee-ui-browser (UI2): scalajs-ui 1.1.7's browser module on the core: DOM nodes and hosts, hydration,
 //               the HTML elements and their DSL, the document head, Rendering, fetch, the mutation guard (12, 19.1)
 // ssr/          scala-ee-ui-ssr: the string nodes and the server render, renderToString(Async), the server's head sink
@@ -66,6 +68,10 @@ lazy val scalaV      = "3.9.0"
 lazy val familyV     = "1.0.0"
 lazy val scalafixV   = "0.14.9"
 lazy val reflectionV = "1.0.1" // UI8, XR-UI10: ADR-030 of Reflection
+// 1.1, A-U6 of the stack plan: JAX-RS 1.1's deferred calls of a service's trait (its A-RS10), and the JSON mapper's 1.1,
+// which JAX-RS 1.1 builds on (its XR-RS3). From ~/.ivy2/local until the family publishes 1.1.
+lazy val jaxRsV      = "1.1.0-SNAPSHOT"
+lazy val mapperV     = "1.1.0-SNAPSHOT"
 // UI8: the site's editor page is scalajs-ember's editor control (Q-U5), from ember's port on Scala EE UI. The site is not
 // published, so this is the one place this build reads a library built on it; until ember releases it, from ~/.ivy2/local.
 lazy val emberV      = sys.props.getOrElse("site.ember.version", "2.0.0-SNAPSHOT")
@@ -222,11 +228,30 @@ lazy val sample = projectMatrix
     name           := "scala-ee-ui-sample",
     publish / skip := true,
     // Reflection describes every class of the module (its default scope, All): Validation reads the form's constraints,
-    // JAX-RS's client the trait's shape.
+    // JAX-RS's client the trait's shape. TaskSync calls the trait through the client's deferred calls (1.1, A-U6).
     libraryDependencies ++= Seq(
-      "com.anjunar" %% "scala-ee-property"   % familyV,
-      "com.anjunar" %% "scala-ee-validation" % familyV,
-      "com.anjunar" %% "scala-ee-jax-rs-api" % familyV
+      "com.anjunar" %% "scala-ee-property"      % familyV,
+      "com.anjunar" %% "scala-ee-validation"    % familyV,
+      "com.anjunar" %% "scala-ee-jax-rs-client" % jaxRsV
+    )
+  )
+  .jvmPlatform(scalaVersions = Seq(scalaV))
+  .jsPlatform(scalaVersions = Seq(scalaV))
+
+// The sample's server in memory (1.1, A-U6): `MemoryTaskApi` implements the shared trait as a resource class would, and
+// `TaskServer` puts it on JAX-RS's test kit, whose client sends in the same process, the same on the JVM and on Node.js.
+lazy val sampleServer = projectMatrix
+  .in(file("sample/server"))
+  .withId("sample-server")
+  .dependsOn(sample)
+  .enablePlugins(ScalaEeReflectionPlugin)
+  .settings(
+    name           := "scala-ee-ui-sample-server",
+    publish / skip := true,
+    libraryDependencies ++= Seq(
+      "com.anjunar" %% "scala-ee-jax-rs-testkit"     % jaxRsV,
+      "com.anjunar" %% "scala-ee-jax-rs-json-mapper" % jaxRsV,
+      "com.anjunar" %% "scala-ee-json-mapper"        % mapperV
     )
   )
   .jvmPlatform(scalaVersions = Seq(scalaV))
@@ -235,7 +260,7 @@ lazy val sample = projectMatrix
 lazy val sampleProgram = projectMatrix
   .in(file("sample/check"))
   .withId("sample-check")
-  .dependsOn(sample, testkit)
+  .dependsOn(sample, sampleServer, testkit)
   .enablePlugins(ScalaEeReflectionPlugin)
   .settings(
     name                := "scala-ee-ui-sample-check",
@@ -244,8 +269,8 @@ lazy val sampleProgram = projectMatrix
     Compile / mainClass := Some("com.anjunar.scalaee.ui.sample.check.Main"),
     libraryDependencies ++= Seq(
       "com.anjunar" %% "scala-ee-validation-property" % familyV,
-      // The client, its JSON layer and the mapper: the check makes the REST interface's proxy.
-      "com.anjunar" %% "scala-ee-jax-rs-json-mapper" % familyV
+      // The client, its JSON layer and the mapper: the check makes the REST interface's deferred calls.
+      "com.anjunar" %% "scala-ee-jax-rs-json-mapper" % jaxRsV
     )
   )
   .jvmPlatform(scalaVersions = Seq(scalaV))
@@ -399,9 +424,9 @@ lazy val rest = projectMatrix
     reflectionScope               := ReflectionScope.Annotated,
     ReflectTest / reflectionScope := ReflectionScope.Annotated,
     libraryDependencies ++= Seq(
-      "com.anjunar"   %% "scala-ee-jax-rs-client"      % familyV,
-      "com.anjunar"   %% "scala-ee-jax-rs-json-mapper" % familyV,
-      "com.anjunar"   %% "scala-ee-json-mapper"        % familyV,
+      "com.anjunar"   %% "scala-ee-jax-rs-client"      % jaxRsV,
+      "com.anjunar"   %% "scala-ee-jax-rs-json-mapper" % jaxRsV,
+      "com.anjunar"   %% "scala-ee-json-mapper"        % mapperV,
       "org.scalatest" %% "scalatest"                   % scalatestV % Test
     ),
     libraryDependencies += "com.anjunar" %% "scala-ee-cdi-runtime" % familyV % Test
@@ -560,7 +585,7 @@ lazy val javafxTerminal = projectMatrix
 lazy val sampleJavafx = projectMatrix
   .in(file("sample/javafx"))
   .withId("sample-javafx")
-  .dependsOn(sample, javafxControls % "compile->compile;test->test")
+  .dependsOn(sample, sampleServer % Test, javafxControls % "compile->compile;test->test")
   .settings(
     name                := "scala-ee-ui-sample-javafx",
     publish / skip      := true,

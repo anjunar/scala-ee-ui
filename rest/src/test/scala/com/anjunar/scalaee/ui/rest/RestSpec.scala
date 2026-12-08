@@ -4,7 +4,7 @@ import com.anjunar.scalaee.cdi.se.SeContainerInitializer
 import com.anjunar.scalaee.json.Json
 import com.anjunar.scalaee.json.mapper.{JsonMapper, View}
 import com.anjunar.scalaee.rs.client.spi.EngineRequest
-import com.anjunar.scalaee.rs.client.{ClientBuilder, CancelledException}
+import com.anjunar.scalaee.rs.client.{ClientBuilder, CancelledException, DeferredCalls}
 import com.anjunar.scalaee.rs.json.mapper.JsonMapperFeature
 import com.anjunar.scalaee.ui.cdi.{RenderScopes, RootScope}
 import com.anjunar.scalaee.ui.component.{Runtime, UiEnvironment}
@@ -60,6 +60,7 @@ class RestSpec extends AsyncFlatSpec with Matchers {
       builder.build()
     }
     val api: NoteApi = client().target("http://server").proxy[NoteApi]
+    val service: DeferredCalls[NoteService] = client().target("http://server").calls[NoteService]
   }
 
   "A call of a component" should "go through the proxy, deliver on the UI thread, and hold the render until it is applied" in {
@@ -111,6 +112,56 @@ class RestSpec extends AsyncFlatSpec with Matchers {
     } yield {
       error shouldBe a[CancelledException]
       title shouldBe "First"
+    }
+  }
+
+  "A deferred call of a service's trait" should "deliver on the UI thread and hold the render, as a proxy's call does" in {
+    val f       = new Fixture()
+    var onUi    = false
+    val title = Calls.call(f.service)(_.read("1")) { note =>
+      onUi = TestLoop.dispatcher.isUiThread
+      note.title.get
+    }(using f.root)
+    f.engine.last.request.uri shouldBe "http://server/notes/1"
+    f.screen.tasks should have size 1
+    f.engine.last.release()
+    for {
+      t <- title
+      _ <- f.screen.tasks.head
+    } yield {
+      t shouldBe "First"
+      onUi shouldBe true
+    }
+  }
+
+  it should "be cancelled with its component through the call's Cancellation, and deliver nothing" in {
+    val f   = new Fixture()
+    var ran = false
+    val result = Calls.callTry(f.service)(_.list())(_ => ran = true)(using f.root)
+    val held   = f.engine.last
+    held.request.uri shouldBe "http://server/notes"
+    Runtime.unmount(f.root)
+    held.cancelled shouldBe true
+    result.failed.map { error =>
+      error shouldBe a[CancelledException]
+      ran shouldBe false
+    }
+  }
+
+  it should "be superseded through Latest" in {
+    val f      = new Fixture()
+    val latest = Latest(using f.root)
+    val first  = latest.call(f.service)(_.list())(_.size)
+    val held   = f.engine.last
+    val second = latest.callTry(f.service)(_.read("1"))(_.map(_.title.get))
+    held.cancelled shouldBe true
+    f.engine.last.release()
+    for {
+      error <- first.failed
+      title <- second
+    } yield {
+      error shouldBe a[CancelledException]
+      title.get shouldBe "First"
     }
   }
 

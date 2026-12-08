@@ -4,7 +4,8 @@ import com.anjunar.scalaee.ui.component.Runtime
 import com.anjunar.scalaee.ui.javafx.component.FxRuntime
 import com.anjunar.scalaee.ui.javafx.fx.FxEnvironment
 import com.anjunar.scalaee.ui.javafx.testsupport.FxTestRuntime.{forceCssAndLayout, runOnFxAndWait}
-import com.anjunar.scalaee.ui.sample.{TaskApi, TaskBoard, TaskData, TaskForm, TaskSync}
+import com.anjunar.scalaee.ui.sample.{TaskBoard, TaskForm, TaskSync}
+import com.anjunar.scalaee.ui.sample.server.TaskServer
 import com.anjunar.scalaee.validation.ValidatorFactory
 import com.anjunar.scalaee.validation.property.PropertyValueAccess
 import javafx.css.PseudoClass
@@ -16,8 +17,7 @@ import javafx.stage.Stage
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import scala.collection.mutable
-import scala.concurrent.{ExecutionContext, Future}
+import scala.concurrent.ExecutionContext
 import scala.jdk.CollectionConverters.*
 
 // The sample's JavaFX view (22.4, G7): the scenarios of sample/check's headless view, on JavaFX's nodes and the FX
@@ -136,12 +136,13 @@ class TaskBoardFxViewSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "ask the server first through TaskSync, whose answers arrive on the FX thread" in {
-    val api   = new MemoryTaskApi
-    val board = new TaskBoard
-    withView(board, (board, ui) => TaskActions.synced(new TaskSync(board, api)(using ui), error => throw error)(using ui)) { view =>
+    val server = new TaskServer
+    val api    = server.api
+    val board  = new TaskBoard
+    withView(board, (board, ui) => TaskActions.synced(new TaskSync(board, server.tasks)(using ui), error => throw error)(using ui)) { view =>
       // The load is the application's step; the board is empty until the server answered on the FX thread.
       runOnFxAndWait() {
-        val _ = new TaskSync(board, api)(using FxEnvironment().executionContext).load()
+        val _ = new TaskSync(board, server.tasks)(using FxEnvironment().executionContext).load()
         board.tasks.size shouldBe 0
       }
       runOnFxAndWait() {
@@ -172,43 +173,5 @@ class TaskBoardFxViewSpec extends AnyFlatSpec with Matchers {
         "DELETE /api/tasks/1"
       )
     }
-  }
-}
-
-/** The server of the synchronisation scenario, as sample/check's: the trait implemented in memory, answering at once. */
-final class MemoryTaskApi extends TaskApi {
-  private val stored = mutable.ArrayBuffer(new TaskData("1", "Read the draft", true), new TaskData("2", "Write the report"))
-  private var next   = 3
-  val calls          = mutable.ArrayBuffer.empty[String]
-
-  private def copy(t: TaskData) = new TaskData(t.id, t.title, t.done)
-
-  def list(): Future[Seq[TaskData]] = synchronized {
-    calls += "GET /api/tasks"
-    Future.successful(stored.toSeq.map(copy))
-  }
-
-  def create(task: TaskData): Future[TaskData] = synchronized {
-    calls += s"POST /api/tasks \"${task.title}\""
-    val created = new TaskData(next.toString, task.title, task.done)
-    next += 1
-    stored += created
-    Future.successful(copy(created))
-  }
-
-  def update(id: String, task: TaskData): Future[TaskData] = synchronized {
-    calls += s"PUT /api/tasks/$id done=${task.done}"
-    stored.indexWhere(_.id == id) match {
-      case -1 => Future.failed(new NoSuchElementException(s"task $id"))
-      case i =>
-        stored(i) = copy(task)
-        Future.successful(copy(task))
-    }
-  }
-
-  def delete(id: String): Future[Unit] = synchronized {
-    calls += s"DELETE /api/tasks/$id"
-    stored.filterInPlace(_.id != id)
-    Future.unit
   }
 }
