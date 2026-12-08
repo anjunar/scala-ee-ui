@@ -124,22 +124,53 @@ export function pageTokens(html, { anchors = true } = {}) {
 
 /**
  * Where a page differs from 1.1.7's on purpose. `anchors: false` compares a page without its comment anchors; `tokens`
- * names the tokens of 1.1.7's page, by their start, that may differ; `lineEndings: true` reads 1.1.7's page with LF.
+ * names the tokens of 1.1.7's page, by their start, that may differ; `lineEndings: true` reads 1.1.7's page with LF;
+ * `dated` names the class of a control that renders the day it runs, compared only on the day 1.1.7's page was
+ * rendered (the function `dated`).
  */
 export const intended = {
   '/overview': { tokens: ['The declarative Scala DSL', 'Die deklarative Scala-DSL'], why: 'its introduction names one kernel and JavaFX, not one runtime and TypeScript' },
   '/table': { tokens: ['Dragging the \\"Book\\"', 'The snap-to-grid policy replaces'], why: '1.1.7 showed a stray backslash before the quotes' },
-  '/calendar': { tokens: ['<button class="ui-calendar__nav'], why: 'the German page translates the buttons\' labels, as the page asks; 1.1.7 kept them English before and after hydration' },
+  '/calendar': { tokens: ['<button class="ui-calendar__nav'], dated: 'ui-calendar', why: 'the German page translates the buttons\' labels, as the page asks; 1.1.7 kept them English before and after hydration. Its calendars show the month of the day they render, mark that day as today and disable the days before it, so they are compared only on the day 1.1.7\'s pages were rendered (2026-12-07)' },
   '/carousel': { anchors: false, why: '1.x\'s unkeyed foreach over the slides is a dynamic in 2.0 (6.7, F29), so the anchors around the slides differ; elements and texts do not' },
   '/editor': { lineEndings: true, tokens: ['Markdown: 389 characters'], why: 'the demo\'s Markdown is a multi-line literal, which takes its source file\'s line endings: 1.1.7\'s markup was rendered from U0\'s Windows checkout of 1.1.7, whose sources had CRLF (core.autocrlf), so its text had 13 carriage returns and counted 389 characters; the site\'s sources are LF (376). 1.1.7\'s text is compared with LF' },
 };
+
+/** The day a page's calendar marks as today (`data-date` of the cell with `aria-current="date"`), or undefined. */
+export const markedToday = html =>
+  html.match(/<[^>]*\baria-current="date"[^>]*>/)?.[0].match(/\bdata-date="([^"]+)"/)?.[1];
+
+/**
+ * A dated control (`intended`'s `dated`): every element whose class list holds `root` replaced by one token with its
+ * children, when the two pages were rendered on different days. On the same day it is compared like the rest.
+ */
+export function dated(tokens, root) {
+  const out = [];
+  for (let i = 0; i < tokens.length; i++) {
+    const open = tokens[i].match(/^<([a-zA-Z][\w-]*)\b[^>]*\bclass="([^"]*)"/);
+    if (!open || !open[2].split(/\s+/).includes(root)) { out.push(tokens[i]); continue; }
+    const start = new RegExp(`^<${open[1]}\\b`);
+    const end = `</${open[1]}>`;
+    for (let depth = 0; i < tokens.length; i++) {
+      if (start.test(tokens[i]) && !tokens[i].endsWith('/>')) depth++;
+      else if (tokens[i] === end) depth--;
+      if (depth === 0) break;
+    }
+    out.push(`<${root}: dated, not compared>`);
+  }
+  return out;
+}
 
 /** The tokens in which a page differs from 1.1.7's, beyond what `intended` allows. */
 export function unexpectedDifferences(route, siteHtml, html117) {
   const allowed = intended[route] ?? {};
   const options = { anchors: allowed.anchors ?? true };
-  const site = pageTokens(siteHtml, options);
-  const old = pageTokens(allowed.lineEndings ? html117.replace(/\r\n/g, '\n') : html117, options);
+  let site = pageTokens(siteHtml, options);
+  let old = pageTokens(allowed.lineEndings ? html117.replace(/\r\n/g, '\n') : html117, options);
+  if (allowed.dated && markedToday(siteHtml) !== markedToday(html117)) {
+    site = dated(site, allowed.dated);
+    old = dated(old, allowed.dated);
+  }
   const differences = [];
   for (let i = 0; i < Math.max(site.length, old.length); i++) {
     if (site[i] === old[i]) continue;
