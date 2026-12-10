@@ -182,6 +182,31 @@ class FormSpec extends AnyFlatSpec with Matchers {
     Runtime.unmount(root)
   }
 
+  it should "bind a text field by name to a value held as an Option, empty text as None" in {
+    val resident             = new Resident()
+    var nicknameInput: Input = null
+
+    val root = mount {
+      form(resident) {
+        nicknameInput = input("nickname") {}
+      }
+    }
+
+    nicknameInput.value.get shouldBe ""
+    resident.nickname.set(Some("Ada"))
+    nicknameInput.value.get shouldBe "Ada"
+    nicknameInput.value.set("Grace")
+    resident.nickname.get shouldBe Some("Grace")
+    nicknameInput.value.set("  ")
+    resident.nickname.get shouldBe None
+    resident.nickname.set(Some("Lin"))
+    nicknameInput.value.get shouldBe "Lin"
+    resident.nickname.set(None)
+    nicknameInput.value.get shouldBe ""
+
+    Runtime.unmount(root)
+  }
+
   it should "render and synchronize array controls across structural list changes" in {
     val person = Person()
     person.tags.setAll(Seq("math", "compilers"))

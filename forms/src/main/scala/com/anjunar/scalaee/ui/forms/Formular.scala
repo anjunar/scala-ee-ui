@@ -163,14 +163,14 @@ trait Formular[M] extends FormController, Editable { self: AbstractComponent =>
           clearControlValue(control, initial)
           control.hideLiveViolations()
           Subscription.empty
-        } else bindNow(control, model)
+        } else bindNow(control, model, initial)
     }
   }
 
-  private def bindNow(control: Control[?], model: M): Subscription = {
+  private def bindNow(control: Control[?], model: M, initial: Any): Subscription = {
     val support = FormSupport.of(using self)
     val pairing =
-      try pair(control, model, support)
+      try pair(control, model, support, initial)
       catch { case NonFatal(error) => Left(error.getMessage) }
 
     pairing match {
@@ -189,7 +189,7 @@ trait Formular[M] extends FormController, Editable { self: AbstractComponent =>
   }
 
   /** The control's value bound to the model's property, or why it cannot be. */
-  private def pair(control: Control[?], model: M, support: FormSupport): Either[String, Subscription] =
+  private def pair(control: Control[?], model: M, support: FormSupport, initial: Any): Either[String, Subscription] =
     control.fieldBinding match {
       case byPath: FieldBinding.ByPath[?, ?, ?] =>
         val resolved = support.resolver.resolve(byPath.path)
@@ -214,9 +214,10 @@ trait Formular[M] extends FormController, Editable { self: AbstractComponent =>
             control match {
               case field: FieldControl[?] if field.valueToken.exists(_.tpe == scalar.valueType) =>
                 pairScalar(control, scalar.asInstanceOf[LogicalProperty.Scalar[Any]], model, Converter.identityInstance[Any])
-              case nested: (FieldControl[?] & Formular[?]) if nested.valueToken.exists(t => optionOf(scalar.valueType, t.tpe)) =>
-                // A nested model the model may lack (`Property[Option[N]]`): `None` is no model, as a sub-form shows it.
-                pairScalar(control, scalar.asInstanceOf[LogicalProperty.Scalar[Any]], model, Converter.optionalModel[Any])
+              case field: FieldControl[?] if field.valueToken.exists(t => optionOf(scalar.valueType, t.tpe)) =>
+                // A value the model may lack (`Option` of the control's type, as an ORM model holds a nullable column or an
+                // optional nested model): `None` shows as the control's empty value, the one it was built with.
+                pairScalar(control, scalar.asInstanceOf[LogicalProperty.Scalar[Any]], model, Converter.optional[Any](initial))
               case field: FieldControl[?] =>
                 val controlType = field.valueToken.fold("a value of unknown type")(_.tpe.show)
                 Left(

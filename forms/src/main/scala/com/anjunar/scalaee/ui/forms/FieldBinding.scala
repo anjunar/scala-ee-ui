@@ -21,7 +21,8 @@ object FieldBinding {
   }
 
   /** A field written by name (2.0, 7.2: generated forms), bound to a holder of the control's own type, or to a list
-    * holder (D5). A sub-form also binds to an `Option` of its model's type, where `None` is no nested model.
+    * holder (D5). It also binds to an `Option` of its own type, where `None` is the control's empty value: no nested
+    * model for a sub-form, empty text for a text field.
     */
   final class ByName private[forms] (val name: String) extends FieldBinding {
     override def toString: String = s"ByName($name)"

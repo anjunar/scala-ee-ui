@@ -7,9 +7,10 @@ Scala EE UI follows semantic versioning from 1.0.0 ([docs/compatibility.md](docs
 - **Translations** fall back as in scalajs-ui 1.1.7: a text without an entry for the tree's locale or its parents
   shows its English entry, then its source text. 1.0.0 fell back to `I18nConfig.defaultLocale` first, so a German
   site's English pages showed German wherever a text had no English entry (`I18nRuntime`, the forms' messages).
-- **Sub-forms** bind by name to a nested model the model may lack (`Property[Option[N]]`, as an ORM model holds an
-  optional embedded value): `None` is no nested model, which the sub-form shows as none, and clearing the sub-form or
-  making a new instance writes `None` or `Some`. 1.0.0 refused the pairing, since the types differ.
+- **Fields written by name** bind to a value the model may lack, an `Option` of the control's own type (as an ORM
+  model holds a nullable column or an optional embedded value): `None` shows as the control's empty value, no nested
+  model for a sub-form and empty text for a text field, and that value reads back as `None`, blank text too. 1.0.0
+  refused the pairing, since the types differ.
 
 ## 1.0.0 (2026-12-08)
 

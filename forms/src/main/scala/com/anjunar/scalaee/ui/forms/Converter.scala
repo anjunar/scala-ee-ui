@@ -75,12 +75,20 @@ object Converter extends LowPriorityConverters:
 
   private[forms] def identityInstance[T]: Converter[T, T] = Identity.asInstanceOf[Converter[T, T]]
 
-  /** A nested model the model may lack, for a sub-form: `None` is no model, which a sub-form holds as `null`. */
-  private[forms] def optionalModel[T]: Converter[Option[T], T] = OptionalModel.asInstanceOf[Converter[Option[T], T]]
-
-  private object OptionalModel extends Converter[Option[Any], Any]:
-    def toControl(value: Option[Any]): Any                       = if value == null then null else value.orNull
-    def toModel(value: Any): Either[RuntimeMessage, Option[Any]] = Right(Option(value))
+  /** A value the model may lack, in a control of its type written by name: `None` shows as the control's empty value,
+    * the one it was built with (`null` for a sub-form, empty text for a text field), and that value reads back as
+    * `None`, blank text too.
+    */
+  private[forms] def optional[T](empty: T): Converter[Option[T], T] =
+    apply(
+      value => if value == null then empty else value.getOrElse(empty),
+      shown =>
+        val absent = shown == empty || shown == null || (shown match
+          case text: String => text.trim.isEmpty
+          case _            => false
+        )
+        Right(if absent then None else Some(shown))
+    )
 
 trait LowPriorityConverters:
   /** A control of the model's own type. */
