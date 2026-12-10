@@ -178,7 +178,7 @@ object Control {
   }
 
   private[forms] def resolve(runtime: I18nRuntime, locale: I18nLocale, message: RuntimeMessage): String =
-    runtime.resolver.resolve(message, LocaleFallback(locale, runtime.defaultLocale))
+    runtime.resolver.resolve(message, LocaleFallback(locale))
 }
 
 /** A control that edits one value, the core's `ValueControl` (9.2; D2), as a form's field. `valueToken` is its

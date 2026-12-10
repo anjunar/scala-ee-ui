@@ -140,7 +140,7 @@ final class I18nResolver(
       locale: ReadOnlyProperty[I18nLocale],
       defaultLocale: I18nLocale
   ): ReadOnlyProperty[String] =
-    locale.map(loc => resolve(message, LocaleFallback(if (loc == null) defaultLocale else loc, defaultLocale)))
+    locale.map(loc => resolve(message, LocaleFallback(if (loc == null) defaultLocale else loc)))
 
   private def interpolate(pattern: String, args: Vector[MessageArg], locale: I18nLocale): String =
     if (args.isEmpty || pattern.indexOf('{') < 0) pattern
@@ -206,6 +206,10 @@ final case class I18nConfig(
 
 /** The locale of a tree as a holder, and its catalogues (6.6, 9.1). One per root: a server renders requests of several
   * languages in one process, and a desktop application may give each window its own.
+  *
+  * A text without an entry for the locale or its parents falls back to English, the language of the source texts, and
+  * then to its source text, as in scalajs-ui 1.1.7; `defaultLocale` stands in only for a tree without a locale. Falling
+  * back to the default locale would show a German site's English pages in German wherever a text has no English entry.
   */
 trait I18nRuntime {
   def locale: ReadOnlyProperty[I18nLocale]
@@ -221,12 +225,12 @@ trait I18nRuntime {
   /** The message in the current locale, as a tracked read of the locale inside `computed`. */
   def translate(message: RuntimeMessage)(using Tracking): String = {
     val current = locale()
-    resolver.resolve(message, LocaleFallback(if (current == null) defaultLocale else current, defaultLocale))
+    resolver.resolve(message, LocaleFallback(if (current == null) defaultLocale else current))
   }
 
   def resolveNow(message: RuntimeMessage): String = {
     val current = Option(locale.get).getOrElse(defaultLocale)
-    resolver.resolve(message, LocaleFallback(current, defaultLocale))
+    resolver.resolve(message, LocaleFallback(current))
   }
 }
 
