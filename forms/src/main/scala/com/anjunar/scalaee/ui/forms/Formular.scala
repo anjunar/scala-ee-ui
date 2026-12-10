@@ -2,7 +2,7 @@ package com.anjunar.scalaee.ui.forms
 
 import com.anjunar.scalaee.property.resolution.LogicalProperty
 import com.anjunar.scalaee.property.{ListProperty, Property, ReadOnlyProperty, Subscription, Subscriptions}
-import com.anjunar.scalaee.reflection.TypeToken
+import com.anjunar.scalaee.reflection.{Type, TypeToken}
 import com.anjunar.scalaee.ui.component.AbstractComponent
 import com.anjunar.scalaee.validation.property.LiveValidation
 
@@ -214,6 +214,9 @@ trait Formular[M] extends FormController, Editable { self: AbstractComponent =>
             control match {
               case field: FieldControl[?] if field.valueToken.exists(_.tpe == scalar.valueType) =>
                 pairScalar(control, scalar.asInstanceOf[LogicalProperty.Scalar[Any]], model, Converter.identityInstance[Any])
+              case nested: (FieldControl[?] & Formular[?]) if nested.valueToken.exists(t => optionOf(scalar.valueType, t.tpe)) =>
+                // A nested model the model may lack (`Property[Option[N]]`): `None` is no model, as a sub-form shows it.
+                pairScalar(control, scalar.asInstanceOf[LogicalProperty.Scalar[Any]], model, Converter.optionalModel[Any])
               case field: FieldControl[?] =>
                 val controlType = field.valueToken.fold("a value of unknown type")(_.tpe.show)
                 Left(
@@ -229,6 +232,10 @@ trait Formular[M] extends FormController, Editable { self: AbstractComponent =>
             Left(s"model property '$fieldName' (${other.describe}) is no holder a control can edit")
         }
     }
+
+  /** Whether `holder` is `Option[element]`. */
+  private def optionOf(holder: Type, element: Type): Boolean =
+    holder.classSymbol.exists(_.fullName == "scala.Option") && holder.typeArguments == Seq(element)
 
   private def pairScalar(
       control: Control[?],

@@ -145,6 +145,43 @@ class FormSpec extends AnyFlatSpec with Matchers {
     Runtime.unmount(root)
   }
 
+  it should "bind a sub-form by name to a nested model held as an Option" in {
+    val member                   = new Resident()
+    var nested: SubForm[Address] = null
+    var streetInput: Input       = null
+
+    val root = mount {
+      form(member) {
+        nested = subForm[Address]("address") {
+          SubForm.factory = () => Address()
+          streetInput = input("street") {}
+        }
+      }
+    }
+
+    nested.value.get shouldBe null
+    streetInput.value.get shouldBe ""
+
+    val first = Address()
+    first.street.set("First")
+    member.address.set(Some(first))
+    nested.value.get shouldBe first
+    streetInput.value.get shouldBe "First"
+    streetInput.value.set("Edited")
+    first.street.get shouldBe "Edited"
+
+    nested.clearForm()
+    member.address.get shouldBe None
+    streetInput.value.get shouldBe ""
+
+    nested.newInstance()
+    member.address.get.map(_.street.get) shouldBe Some("")
+    streetInput.value.set("New")
+    member.address.get.map(_.street.get) shouldBe Some("New")
+
+    Runtime.unmount(root)
+  }
+
   it should "render and synchronize array controls across structural list changes" in {
     val person = Person()
     person.tags.setAll(Seq("math", "compilers"))
