@@ -93,9 +93,14 @@ trait Formular[M] extends FormController, Editable { self: AbstractComponent =>
 
   /** Shows every control's own messages and answers whether the model and the controls are valid (2.0, 8.3): live
     * validation of the whole model, the controls' converters and checks.
+    *
+    * The model is validated again as it stands first: live validation does not notice every change, e.g. one inside an
+    * element that a constraint on its collection reads (Validation 5.9), and a form submitted on such a stale result
+    * would be refused for a violation that no longer holds, with no control to show it.
     */
   def validate(): Boolean = {
     var valid = true
+    liveValidation.foreach(_.revalidate())
     controls.snapshot.foreach(control => if (!control.validate()) valid = false)
     liveValidation.foreach(l => if (!l.isValid.get) valid = false)
     valid
