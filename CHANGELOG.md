@@ -2,7 +2,7 @@
 
 Scala EE UI follows semantic versioning from 1.0.0 ([docs/compatibility.md](docs/compatibility.md)).
 
-## 1.1.0 (unreleased)
+## 1.1.0 (2026-12-13)
 
 - **Translations** fall back as in scalajs-ui 1.1.7: a text without an entry for the tree's locale or its parents
   shows its English entry, then its source text. 1.0.0 fell back to `I18nConfig.defaultLocale` first, so a German
