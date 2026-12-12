@@ -1,31 +1,122 @@
 # Scala EE UI
 
-One component kernel for the browser and the desktop, on Scala EE Property: the same DSL renders HTML on the server,
-hydrates it in the browser, and builds JavaFX scenes. For Scala 3 on the JVM and Scala.js. It is scalajs-ui 2.0 for the
-browser and scala-jfx's successor for JavaFX, both carried over onto the common kernel.
+One component kernel for the browser and the desktop, on Scala EE Property: the same Scala DSL renders HTML on the
+server, hydrates it in the browser, and builds JavaFX scenes. A component builds its children once; what it shows
+follows the properties it reads. For Scala 3 on the JVM and Scala.js. It is scalajs-ui 2.0 for the browser and
+scala-jfx's successor for JavaFX, both carried over onto the common kernel.
 
-* [Getting started](docs/guide/getting-started.md), [the concepts](docs/guide/concepts.md), and the guides for
-  [migrating from scalajs-ui 1.1.x](docs/guide/migrating-from-scalajs-ui.md) and
-  [from scala-jfx](docs/guide/migrating-from-scala-jfx.md).
-* The design and its decisions: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md); each phase's report in `docs/ui<n>/`.
-* What a release contains: [`CHANGELOG.md`](CHANGELOG.md); how it is published: [`docs/release.md`](docs/release.md).
+UI is a member of the [Scala EE family](https://docs.anjunar.com/en/start/family), Jakarta EE's concepts in Scala 3:
+a form binds to the model classes the server uses, and a page calls the server through the JAX-RS trait the server
+implements.
+
+**Documentation: [docs.anjunar.com/en/guides/ui](https://docs.anjunar.com/en/guides/ui)**
+
+## Adding it to a build
+
+A browser module is a Scala.js project:
+
+```scala
+// project/plugins.sbt
+addSbtPlugin("org.scala-js" % "sbt-scalajs" % "1.23.0")
+
+// build.sbt
+import org.scalajs.linker.interface.ModuleKind
+
+enablePlugins(ScalaJSPlugin)
+scalaVersion                    := "3.9.0"
+scalaJSUseMainModuleInitializer := true
+scalaJSLinkerConfig ~= (_.withModuleKind(ModuleKind.ESModule))
+libraryDependencies += "com.anjunar" %% "scala-ee-ui-browser" % "1.0.0"
+```
+
+A form binds through its model's description, so a module with forms also enables Scala EE Reflection's plug-in
+(`sbt-scala-ee-reflection`) and depends on `scala-ee-ui-browser-forms`. A JavaFX application depends on
+`scala-ee-ui-javafx-controls` and on OpenJFX for its platform; the
+[JavaFX page](https://docs.anjunar.com/en/guides/ui/javafx) has that build. It needs sbt 2.1 and Scala 3.9.0 or
+later; the family is built and checked on JDK 25.
+
+1.0.0 is the current release, on Maven Central under `com.anjunar`. The branch `master` builds 1.1.0-SNAPSHOT, which
+is not published: `sbt publishAllLocal` puts it into the local Ivy repository.
+
+## A first example
+
+```scala
+import com.anjunar.scalaee.property.Property
+import com.anjunar.scalaee.ui.browser.UiBrowser
+import com.anjunar.scalaee.ui.dsl.DslLayer.render
+import com.anjunar.scalaee.ui.html.Button.button
+import com.anjunar.scalaee.ui.html.ElementComponent
+import com.anjunar.scalaee.ui.html.EventDsl.onClick
+import com.anjunar.scalaee.ui.html.TextComponent.text
+import com.anjunar.scalaee.ui.html.VBox.vbox
+import org.scalajs.dom
+
+final class Counter extends ElementComponent:
+  val tagName = "div"
+
+  override def compose(): Unit =
+    render(this) {
+      val count = Property(0)
+      vbox {
+        text(count.map(n => s"Count: $n")) {}       // follows the property while the component lives
+        button("Increment") { onClick(_ => count.set(count.get + 1)) }
+      }
+    }
+
+object Main:
+  def main(args: Array[String]): Unit =
+    UiBrowser.render(dom.document.getElementById("root"))(new Counter)
+```
+
+`sbt fastLinkJS` links the module; a page with `<div id="root"></div>` loads it with `<script type="module">`. The
+same component is rendered to HTML on Node.js with `UiServer.renderToString()(new Counter)` (`scala-ee-ui-ssr`). For
+JavaFX the imports, the widgets and the mounting change (`FxRuntime.launch`); the state and the component's shape do
+not.
 
 ## Modules
 
-| Artifact | Platforms | What |
+| Artifact | Platforms | Contents |
 |---|---|---|
-| `scala-ee-ui-core` | JVM, Scala.js | The kernel, the DSL's base, the statements, context, i18n |
-| `scala-ee-ui-testkit` | JVM, Scala.js | A headless backend that records native operations, a manual dispatcher |
-| `scala-ee-ui-forms` | JVM, Scala.js | Form sessions over a model with typed fields and live validation |
-| `scala-ee-ui-cdi`, `scala-ee-ui-rest` | JVM, Scala.js | The container in the tree; calls through the JAX-RS client |
-| `scala-ee-ui-browser`, `-ssr` | Scala.js | HTML components, the DOM backend, hydration; the server render on Node.js |
-| `scala-ee-ui-browser-router`, `-viewport`, `-controls`, `-forms`, `-webauthn`, `-testkit` | Scala.js | scalajs-ui's modules of the same names |
-| `scala-ee-ui-javafx`, `-javafx-controls`, `-javafx-richtext`, `-javafx-terminal` | JVM, native image | The JavaFX backend and scala-jfx's modules |
-| `scala-ee-ui-rules` | Scalafix | The rule set `ScalaEeUi` that migrates scalajs-ui 1.1.x sources |
+| `scala-ee-ui-core` | JVM, Scala.js | the kernel: components, their tree and lifetime, the DSL's base, statements, context, i18n |
+| `scala-ee-ui-browser` | Scala.js | HTML components and events, the DOM backend, hydration |
+| `scala-ee-ui-ssr` | Scala.js | the browser's tree rendered to HTML on Node.js |
+| `scala-ee-ui-forms`, `-browser-forms` | JVM, Scala.js | forms over a model with typed fields and live validation |
+| `scala-ee-ui-browser-router`, `-viewport`, `-controls`, `-webauthn` | Scala.js | routes, windows and notifications, tables, grids, lists, calendar, combo box, WebAuthn |
+| `scala-ee-ui-rest`, `scala-ee-ui-cdi` | JVM, Scala.js | calls through the JAX-RS client that a component owns; CDI beans in the tree |
+| `scala-ee-ui-javafx`, `-javafx-controls`, `-javafx-richtext`, `-javafx-terminal` | JVM, native image | the JavaFX backend and scala-jfx's modules |
+| `scala-ee-ui-testkit`, `-browser-testkit` | JVM, Scala.js | headless trees and nodes without a DOM, for tests |
+| `scala-ee-ui-rules` | Scalafix | the rule set `ScalaEeUi` that migrates scalajs-ui 1.1.x sources |
 
-## Building
+## Documentation
 
-sbt 2.1 with the family's snapshots in the local Ivy repository; from PowerShell:
+The family's documentation is one site, [docs.anjunar.com](https://docs.anjunar.com/en), which is itself written in
+Scala EE UI. It describes the 1.1 line, and the pages of the UI part run their examples.
+
+* [UI guide](https://docs.anjunar.com/en/guides/ui): components, state, elements, events, layout, statements, styles,
+  then [forms](https://docs.anjunar.com/en/guides/ui/forms), the [router](https://docs.anjunar.com/en/guides/ui/router),
+  [rendering on the server](https://docs.anjunar.com/en/guides/ui/rendering), tables and grids,
+  [calling the server](https://docs.anjunar.com/en/guides/ui/server-calls) and
+  [JavaFX](https://docs.anjunar.com/en/guides/ui/javafx).
+* [Moving from scalajs-ui 1.1](https://docs.anjunar.com/en/guides/ui/moving), and the rich text editor
+  [scalajs-ember 2.0](https://docs.anjunar.com/en/guides/ui/ember), which builds on UI.
+* [Quickstart](https://docs.anjunar.com/en/start/quickstart) and [tutorial](https://docs.anjunar.com/en/tutorial): a
+  page with its server, from an empty directory to a complete application.
+* Reference: [modules](https://docs.anjunar.com/en/reference/modules).
+
+In this repository:
+
+| Document | For |
+|---|---|
+| [Getting started](docs/guide/getting-started.md), [concepts](docs/guide/concepts.md) | the same counter for the browser, JavaFX and the server; the kernel's ideas |
+| [Migrating from scalajs-ui 1.1.x](docs/guide/migrating-from-scalajs-ui.md), [from scala-jfx](docs/guide/migrating-from-scala-jfx.md) | the steps of a move |
+| [Architecture](docs/ARCHITECTURE.md) | the design and its decisions; each phase's report in `docs/ui<n>/` |
+| [Compatibility](docs/compatibility.md) | how a release is checked against the one before |
+| [Changelog](CHANGELOG.md), [release](docs/release.md) | what each release contains; the owner's steps to publish |
+
+## Building from source
+
+sbt 2.1 from PowerShell, Scala 3.9.0, JDK 25, Node.js for Scala.js. `master` takes Scala EE JAX-RS and the JSON mapper
+as 1.1.0-SNAPSHOT from the local Ivy repository (`sbt publishAllLocal` in their repositories).
 
 ```powershell
 sbt --server "Test/testFull"
@@ -35,6 +126,9 @@ sbt --server "Test/testFull"
 $env:LLVM_BIN='C:/Program Files/LLVM/bin'; sbt --server "tier0Check; tier1Check; scanCheck; sampleCheck; markupCheck; rulesCheck; siteCheck"
 ```
 
-The header of `build.sbt` lists every check and the Playwright suites. The API check of the family, MiMa and
-TASTy-MiMa against the baselines of `project/compatibility-baselines.txt`, runs from Git Bash as
-`scripts/verify-compatibility.sh` ([docs/compatibility.md](docs/compatibility.md)). Licence: MIT.
+The header of `build.sbt` lists every check and the Playwright suites. The API check, MiMa and TASTy-MiMa against the
+baselines of `project/compatibility-baselines.txt`, runs from Git Bash as `scripts/verify-compatibility.sh`.
+
+## Licence
+
+MIT ([LICENSE](LICENSE)).
