@@ -17,6 +17,8 @@ Scala EE UI follows semantic versioning from 1.0.0 ([docs/compatibility.md](docs
   markup as they were; it matters where an application takes a name or a style value from its users' data.
 - **JSON-LD in the document head** has every `<` as its Unicode escape, the same JSON: 1.0.0 escaped `</` only, and
   text with `<!--` and `<script` in it kept the script element open past its end.
+- **JavaFX on every platform**: the POMs of `scala-ee-ui-javafx` and its siblings name OpenJFX without a platform. 1.0.0
+  named the Windows JARs beside them, so an application on Linux or macOS got those too.
 
 ## 1.0.0 (2026-12-08)
 

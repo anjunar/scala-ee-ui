@@ -34,7 +34,7 @@
 //               u0/bench/target/browser-20 for u0/bench/tools/browser.mjs (label 20)
 // browser-conformance  Tier 1 (18.1): the test kit's scenarios on the string, DOM and hydrating backends, a probe each
 //
-// Scala EE Property: the JVM and Scala.js rows from ~/.ivy2/local (1.0.0-SNAPSHOT). Its Scala Native rows are not
+// Scala EE Property: the JVM and Scala.js rows from Maven Central. Its Scala Native rows are not
 // published (Property's Q-P14, Q-P57; XR-UI1), so this build's Native rows compile Property's core sources from the
 // neighbouring repository, read only, and are not published either. They exist to run Tier 0 on Scala Native.
 //
@@ -65,13 +65,13 @@ import org.scalajs.linker.interface.{ESVersion, ModuleKind}
 import scala.sys.process.*
 
 lazy val scalaV      = "3.9.0"
-lazy val familyV     = "1.0.0"
+lazy val familyV     = "1.1.0"
 lazy val scalafixV   = "0.14.9"
-lazy val reflectionV = "1.0.1" // UI8, XR-UI10: ADR-030 of Reflection
+lazy val reflectionV = "1.1.0" // UI8, XR-UI10: ADR-030 of Reflection
 // 1.1, A-U6 of the stack plan: JAX-RS 1.1's deferred calls of a service's trait (its A-RS10), and the JSON mapper's 1.1,
-// which JAX-RS 1.1 builds on (its XR-RS3). From ~/.ivy2/local until the family publishes 1.1.
-lazy val jaxRsV      = "1.1.0-SNAPSHOT"
-lazy val mapperV     = "1.1.0-SNAPSHOT"
+// which JAX-RS 1.1 builds on (its XR-RS3).
+lazy val jaxRsV      = "1.1.0"
+lazy val mapperV     = "1.1.0"
 // UI8: the site's editor page is scalajs-ember's editor control (Q-U5), from ember's port on Scala EE UI. The site is not
 // published, so this is the one place this build reads a library built on it; until ember releases it, from ~/.ivy2/local.
 lazy val emberV      = sys.props.getOrElse("site.ember.version", "2.0.0-SNAPSHOT")
@@ -527,12 +527,29 @@ lazy val openJfxPlatform: String = {
   else sys.error(s"Unsupported OpenJFX platform: $os ($arch)")
 }
 
-/** The OpenJFX modules, platform-neutral for the POM and with this machine's native classes to run. */
+/** The OpenJFX modules, platform-neutral for the POM and with this machine's native classes to run; `platformNeutralPom`
+  * keeps the latter out of the POM.
+  */
 def openJfx(modules: String*): Seq[ModuleID] =
   modules.flatMap(m => Seq("org.openjfx" % m % openJfxV, ("org.openjfx" % m % openJfxV).classifier(openJfxPlatform)))
 
+/** Leaves this machine's OpenJFX classes out of the POM: 1.0.0 named them, so that an application on Linux or macOS got
+  * the JARs of Windows as well. The modules without a classifier stay; OpenJFX's own POMs choose the platform's.
+  */
+lazy val platformNeutralPom = pomPostProcess := { (node: scala.xml.Node) =>
+  new scala.xml.transform.RuleTransformer(new scala.xml.transform.RewriteRule {
+    override def transform(n: scala.xml.Node): Seq[scala.xml.Node] = n match {
+      case e: scala.xml.Elem
+          if e.label == "dependency" && (e \ "groupId").text == "org.openjfx" && (e \ "classifier").text == openJfxPlatform =>
+        Nil
+      case other => other
+    }
+  }).transform(node).head
+}
+
 /** scala-jfx's test settings: a forked JVM with JavaFX's native access and the header bar's preview (its 3.8). */
 lazy val javafxModule = Seq(
+  platformNeutralPom,
   libraryDependencies += "org.scalatest" %% "scalatest" % scalatestV % Test,
   Test / fork              := true,
   Test / parallelExecution := false,

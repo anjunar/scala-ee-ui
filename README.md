@@ -26,7 +26,7 @@ enablePlugins(ScalaJSPlugin)
 scalaVersion                    := "3.9.0"
 scalaJSUseMainModuleInitializer := true
 scalaJSLinkerConfig ~= (_.withModuleKind(ModuleKind.ESModule))
-libraryDependencies += "com.anjunar" %% "scala-ee-ui-browser" % "1.0.0"
+libraryDependencies += "com.anjunar" %% "scala-ee-ui-browser" % "1.1.0"
 ```
 
 A form binds through its model's description, so a module with forms also enables Scala EE Reflection's plug-in
@@ -35,8 +35,8 @@ A form binds through its model's description, so a module with forms also enable
 [JavaFX page](https://docs.anjunar.com/en/guides/ui/javafx) has that build. It needs sbt 2.1 and Scala 3.9.0 or
 later; the family is built and checked on JDK 25.
 
-1.0.0 is the current release, on Maven Central under `com.anjunar`. The branch `master` builds 1.1.0-SNAPSHOT, which
-is not published: `sbt publishAllLocal` puts it into the local Ivy repository.
+1.1.0 is the current release, on Maven Central under `com.anjunar`. The branch `master` builds the next version's
+snapshot, which is not published: `sbt publishAllLocal` puts it into the local Ivy repository.
 
 ## A first example
 
@@ -115,8 +115,8 @@ In this repository:
 
 ## Building from source
 
-sbt 2.1 from PowerShell, Scala 3.9.0, JDK 25, Node.js for Scala.js. `master` takes Scala EE JAX-RS and the JSON mapper
-as 1.1.0-SNAPSHOT from the local Ivy repository (`sbt publishAllLocal` in their repositories).
+sbt 2.1 from PowerShell, Scala 3.9.0, JDK 25, Node.js for Scala.js. The other members come from
+Maven Central.
 
 ```powershell
 sbt --server "Test/testFull"

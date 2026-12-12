@@ -1,6 +1,6 @@
 {
   "name": "scala-ee-ui-site",
-  "version": "1.0.0-SNAPSHOT",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "The documentation site of Scala EE UI: 1.1.7's demo through the rule set ScalaEeUi, rendered on Node.js and hydrated (UI8). Its packages resolve from the repository's node_modules.",

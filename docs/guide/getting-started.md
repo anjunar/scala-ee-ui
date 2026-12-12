@@ -38,7 +38,7 @@ scalaVersion                    := "3.9.0"
 scalaJSUseMainModuleInitializer := true
 scalaJSLinkerConfig ~= (_.withModuleKind(ModuleKind.ESModule))
 Compile / fastLinkJS / scalaJSLinkerOutputDirectory := baseDirectory.value / "public"
-libraryDependencies += "com.anjunar" %% "scala-ee-ui-browser" % "1.0.0"
+libraryDependencies += "com.anjunar" %% "scala-ee-ui-browser" % "1.1.0"
 ```
 
 `src/main/scala/example/Counter.scala`, the component:
