@@ -15,6 +15,9 @@ import com.anjunar.scalaee.ui.html.HeadSink
 import scala.collection.mutable
 
 final class SsrHostElement(val tagName: String) extends HostElement, SsrNode {
+  // The root's host has no name and is never written itself (renderChildrenHtml).
+  if (tagName.nonEmpty) Checks.tagName(tagName)
+
   private val attrs      = mutable.LinkedHashMap.empty[String, String]
   private val styles     = mutable.LinkedHashMap.empty[String, String]
   private val children   = mutable.ArrayBuffer.empty[SsrNode]
@@ -23,6 +26,7 @@ final class SsrHostElement(val tagName: String) extends HostElement, SsrNode {
 
   def setAttribute(name: String, value: String): Unit = {
     if (attrs.get(name).contains(value)) return
+    Checks.attributeName(name)
     HostMutationGuard.checkWrite(this)
     attrs(name) = value
   }
@@ -52,9 +56,10 @@ final class SsrHostElement(val tagName: String) extends HostElement, SsrNode {
   def property[T](name: String): Option[T] =
     properties.get(name).asInstanceOf[Option[T]]
 
+  /** As `style.setProperty`: a name or a value that is not one declaration's is ignored, and what was set stays. */
   def setStyle(name: String, value: String): Unit = {
     HostMutationGuard.checkWrite(this)
-    styles(name) = value
+    if (Checks.isStyleName(name) && Checks.isStyleValue(value)) styles(name) = value
   }
   def style(name: String): Option[String] = styles.get(name)
   def removeStyle(name: String): Unit     = {

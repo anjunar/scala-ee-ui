@@ -63,14 +63,15 @@ object HeadEntry {
       key,
       "script",
       Seq("type" -> "application/ld+json"),
-      Some(escapeClosingTag(json)),
+      Some(escapeMarkup(json)),
       rawText = true
     )
 
-  /** Raw text ends at the first `</script`, wherever it appears -- inside a JSON string as well.
-    * `<\/` is the escape JSON itself allows, so the payload stays valid and the element stays
-    * closed where it should be.
+  /** Raw text ends at the first `</script`, wherever it appears -- inside a JSON string as well -- and
+    * `<!--` with a `<script` after it makes the parser pass over the element's own end tag. JSON has a
+    * `<` only inside strings, where its Unicode escape is the same character, so the payload stays
+    * valid and the element stays closed where it should be.
     */
-  private def escapeClosingTag(value: String): String =
-    value.replace("</", "<\\/")
+  private def escapeMarkup(value: String): String =
+    value.replace("<", "\\u003c")
 }

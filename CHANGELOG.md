@@ -11,6 +11,12 @@ Scala EE UI follows semantic versioning from 1.0.0 ([docs/compatibility.md](docs
   model holds a nullable column or an optional embedded value): `None` shows as the control's empty value, no nested
   model for a sub-form and empty text for a text field, and that value reads back as `None`, blank text too. 1.0.0
   refused the pairing, since the types differ.
+- **The server render refuses what the browser's DOM refuses** (the family's security review of 2026-12-12): an
+  element's or attribute's name with a character that ends it throws an `IllegalArgumentException`, a style whose name
+  or value is not one declaration is left out, and a comment's text cannot end the comment. 1.0.0 wrote them into the
+  markup as they were; it matters where an application takes a name or a style value from its users' data.
+- **JSON-LD in the document head** has every `<` as its Unicode escape, the same JSON: 1.0.0 escaped `</` only, and
+  text with `<!--` and `<script` in it kept the script element open past its end.
 
 ## 1.0.0 (2026-12-08)
 

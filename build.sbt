@@ -811,7 +811,9 @@ lazy val markupDeviations: Map[String, String] = Map(
   "stranger|add c" ->
     "F8: 1.1.7 put the new row's nodes after a component mounted behind the Foreach's back and the row before it; the positions come from the children list, as in S1",
   "stranger|add c, children" ->
-    "the same order; the core's row class is Foreach's Row, 1.x's was ForeachItem (its anchors keep that name, D2)"
+    "the same order; the core's row class is Foreach's Row, 1.x's was ForeachItem (its anchors keep that name, D2)",
+  "document|async" ->
+    "JSON-LD's `<` is its Unicode escape, where 1.1.7 wrote `<\\/` for `</` only (the security review's UI-1)"
 )
 
 /** Runs `main` with `args` on each platform and returns its output per platform; a non-zero exit fails. */

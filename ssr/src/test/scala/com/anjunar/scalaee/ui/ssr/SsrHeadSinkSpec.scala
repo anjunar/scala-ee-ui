@@ -45,8 +45,16 @@ class SsrHeadSinkSpec extends AnyFlatSpec with Matchers {
     val html = render(HeadEntry.jsonLd("ld:site", """{"name":"a </script> trap"}"""))
 
     // The payload keeps its quotes and ampersands, but cannot end the element early.
-    html should include("""{"name":"a <\/script> trap"}""")
+    html should include("""{"name":"a \u003c/script> trap"}""")
     html.indexOf("</script>") shouldBe html.lastIndexOf("</script>")
+  }
+
+  // After `<!--` and `<script` the parser passes over the next `</script>` (the security review's UI-1).
+  it should "leave no way for JSON-LD to open a second script or a comment" in {
+    val html = render(HeadEntry.jsonLd("ld:site", """{"name":"<!-- <script>"}"""))
+
+    html should include("""{"name":"\u003c!-- \u003cscript>"}""")
+    html should not include "<!--"
   }
 
   it should "replace its previous content rather than appending to it" in {
