@@ -90,3 +90,10 @@ a timeout is not a failed release, so check the deployment's state and never upl
 * Major: the list in `project/compatibility-baselines.txt` is replaced with the new major's first release once it is
   published.
 * `CHANGELOG.md` gets a section per release before the tag.
+
+## 1.1.0, released on 2026-12-13
+
+The twelve members of the family were published together, on the owner's word: in a release clone the branch `1.1.x`,
+the release commit and the tag `v1.1.0`, the signed bundle from that tag, the upload as `USER_MANAGED`, and the Portal's
+release of each member after the ones it depends on. Every sibling and plug-in is named at 1.1.0. `1.1.x` goes on as
+1.1.1-SNAPSHOT and `master` as 1.2.0-SNAPSHOT, both on the siblings' releases from Maven Central; `project/compatibility-baselines.txt` lists 1.1.0 from here on.
