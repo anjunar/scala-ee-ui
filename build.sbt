@@ -73,8 +73,8 @@ lazy val reflectionV = "1.1.0" // UI8, XR-UI10: ADR-030 of Reflection
 lazy val jaxRsV      = "1.1.0"
 lazy val mapperV     = "1.1.0"
 // UI8: the site's editor page is scalajs-ember's editor control (Q-U5), from ember's port on Scala EE UI. The site is not
-// published, so this is the one place this build reads a library built on it; until ember releases it, from ~/.ivy2/local.
-lazy val emberV      = sys.props.getOrElse("site.ember.version", "2.0.0-SNAPSHOT")
+// published, so this is the one place this build reads a library built on it.
+lazy val emberV      = sys.props.getOrElse("site.ember.version", "2.0.0")
 
 ThisBuild / organization  := "com.anjunar"
 ThisBuild / scalaVersion  := scalaV
