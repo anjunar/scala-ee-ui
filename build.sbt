@@ -714,7 +714,8 @@ lazy val site = projectMatrix
         root / "site" / "starter",
         root / "site" / "snippets" / "javafx",
         LandingSourcesGenerator.Versions(
-          release = version.value.stripSuffix("-SNAPSHOT"),
+          // what a reader can fetch: a release names itself, a snapshot the last release
+          release = if (version.value.endsWith("-SNAPSHOT")) compatibilityBaselines(root).last else version.value,
           scala = scalaV,
           scalaJs = """"sbt-scalajs"\s*%\s*"([^"]+)"""".r
             .findFirstMatchIn(IO.read(root / "project" / "plugins.sbt"))
