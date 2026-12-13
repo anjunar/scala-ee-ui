@@ -1,0 +1,191 @@
+# Continuous integration on Linux: the README's checks on the JVM, Node.js and Scala Native, JavaFX's suites on a
+# virtual display, and the Playwright suite in Chromium, Firefox and WebKit.
+# The other members of the family come from Maven Central, in the versions the build names. Each step is an sbt of its
+# own (`sbt --server -batch`, no thin client), and runs even if an earlier one failed, so that one run names every
+# failing check.
+name: CI
+
+on:
+  push:
+    # Branches only: a release's tag names a commit that its branch has checked already.
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to the same branch ends the older run.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: checks (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: scala-ee-ui
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          path: scala-ee-ui
+          fetch-depth: 0
+
+      # The Scala Native rows compile Property's core from the neighbouring folder (build.sbt, the header).
+      - name: Check out Scala EE Property
+        uses: actions/checkout@v7
+        with:
+          repository: anjunar/scala-ee-property
+          ref: v1.1.0
+          path: scala-ee-property
+
+      - name: JDK 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Node.js 26
+        uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+
+      - name: sbt launcher
+        uses: sbt/setup-sbt@v1
+        with:
+          sbt-runner-version: 2.1.2
+          disk-cache: false
+
+      # What sbt downloads, kept between the runs. The key leaves version.sbt out, and an older cache is better than none:
+      # Maven Central answers with HTTP 429 when many jobs fetch everything at once.
+      - name: Cache of the downloads
+        id: cache
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.sbt/boot
+            ~/.cache/coursier
+          key: sbt-${{ runner.os }}-${{ hashFiles('scala-ee-ui/build.sbt', 'scala-ee-ui/project/*.sbt', 'scala-ee-ui/project/build.properties') }}
+          restore-keys: sbt-${{ runner.os }}-
+
+      # The tries after a 429 get what the earlier ones did not.
+      - name: Dependencies
+        id: dependencies
+        run: |
+          for pause in 60 120 240 0; do
+            sbt --server -batch update && exit 0
+            sleep $pause
+          done
+          exit 1
+
+      - name: The suites, JavaFX on a virtual display
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
+        run: xvfb-run -a sbt --server -batch "Test/testFull"
+
+      - name: Tier 0 on the JVM, Node.js and Scala Native, Tier 1 on Node.js
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
+        run: sbt --server -batch "tier0Check; tier1Check"
+
+      - name: Class files, the sample and the markup of 1.1.7
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
+        run: sbt --server -batch "scanCheck; sampleCheck; markupCheck"
+
+      - name: The rule set ScalaEeUi
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
+        run: sbt --server -batch "rulesCheck"
+
+      - name: The documentation site's suite and links
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
+        run: sbt --server -batch "siteCheck"
+
+      - name: API check against the releases on Maven Central (MiMa, TASTy-MiMa)
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
+        run: scripts/verify-compatibility.sh --use-published
+
+      - name: Keep the downloads
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' && steps.cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ~/.sbt/boot
+            ~/.cache/coursier
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+
+  browsers:
+    name: Chromium, Firefox, WebKit
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: scala-ee-ui
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          path: scala-ee-ui
+          fetch-depth: 0
+
+      # The Scala Native rows compile Property's core from the neighbouring folder (build.sbt, the header).
+      - name: Check out Scala EE Property
+        uses: actions/checkout@v7
+        with:
+          repository: anjunar/scala-ee-property
+          ref: v1.1.0
+          path: scala-ee-property
+
+      - name: JDK 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Node.js 26
+        uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+
+      - name: sbt launcher
+        uses: sbt/setup-sbt@v1
+        with:
+          sbt-runner-version: 2.1.2
+          disk-cache: false
+
+      # What sbt downloads, kept between the runs. The key leaves version.sbt out, and an older cache is better than none:
+      # Maven Central answers with HTTP 429 when many jobs fetch everything at once.
+      - name: Cache of the downloads
+        id: cache
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.sbt/boot
+            ~/.cache/coursier
+          key: sbt-${{ runner.os }}-${{ hashFiles('scala-ee-ui/build.sbt', 'scala-ee-ui/project/*.sbt', 'scala-ee-ui/project/build.properties') }}
+          restore-keys: sbt-${{ runner.os }}-
+
+      # The tries after a 429 get what the earlier ones did not.
+      - name: Dependencies
+        id: dependencies
+        run: |
+          for pause in 60 120 240 0; do
+            sbt --server -batch update && exit 0
+            sleep $pause
+          done
+          exit 1
+
+      - name: The test application
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
+        run: sbt --server -batch "browser-testsJS/fastLinkJS"
+
+      - name: Playwright with its browsers
+        working-directory: scala-ee-ui/npm/browser-tests
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium firefox webkit
+
+      - name: The Playwright suite
+        working-directory: scala-ee-ui/npm/browser-tests
+        run: npx playwright test
