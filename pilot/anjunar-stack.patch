@@ -12553,14 +12553,14 @@ diff -ruN -x target -x node_modules -x .bsp -x .metals -x .bloop -x .idea -x .sb
 -      js.JSON
 +    val profile = JsonMapper.permitAll.read[SiteProfile](
 +      JsJson.fromJs(js.JSON
-         .parse("""{"id":"p1","version":7,"contactEmail":"dominik@example.org","phone":"0171 6330866",
-           |"postalAddress":"Johanna-Kirchner-Weg 5, 49205 Hasbergen, Deutschland",
-           |"socialLinks":[{"id":"s1","platform":"instagram","url":"https://www.instagram.com/dominik/","listed":true},
+         .parse("""{"id":"p1","version":7,"contactEmail":"mara@example.org","phone":"0171 0000000",
+           |"postalAddress":"Musterweg 1, 12345 Musterstadt, Deutschland",
+           |"socialLinks":[{"id":"s1","platform":"instagram","url":"https://www.instagram.com/mara/","listed":true},
 -          |{"id":"s2","platform":"facebook","url":"https://facebook.com/hidden"}]}""".stripMargin)
 +          |{"id":"s2","platform":"facebook","url":"https://facebook.com/hidden"}]}""".stripMargin))
      )
      val entries = ProfileSeo.business(
-       "Dominik Lemli",
+       "Mara Muster",
 --- anjunar-stack-baseline/features/shop/build.sbt	2026-12-06 23:31:58.000000000 +0100
 +++ anjunar-stack/features/shop/build.sbt	2026-12-08 21:56:58.657914500 +0100
 @@ -1,5 +1,7 @@
