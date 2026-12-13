@@ -5,8 +5,9 @@ import sbt._
   *
   * The page shows these files and offers them for download (site/vite.config.js serves them under `starters/`); the
   * starter's `Counter` is compiled into the site as its live example, the starter by `siteStarter` and the snippet by
-  * `siteSnippets`. So what a reader copies is what this build compiles, and a version the starter names that differs
-  * from the build's own fails the site's compile here.
+  * `siteSnippets`. So what a reader copies is what this build compiles, and a starter that names another version of
+  * Scala, Scala.js or sbt than the build, or another release than the last one (on a release's commit: the release
+  * itself), fails the site's compile here.
   */
 object LandingSourcesGenerator {
 
@@ -59,7 +60,7 @@ object LandingSourcesGenerator {
   private def check(what: String, pattern: String, text: String, expected: String): Unit = {
     val found = pattern.r.findFirstMatchIn(text).map(_.group(1))
     if (!found.contains(expected))
-      sys.error(s"$what is ${found.getOrElse("missing")}, the build's is $expected: the starter must name what 1.0 publishes")
+      sys.error(s"$what is ${found.getOrElse("missing")}, the build expects $expected: the starter must name a release and the build's tools")
   }
 
   private def escape(value: String): String =
