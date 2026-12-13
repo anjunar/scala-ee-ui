@@ -82,6 +82,20 @@ jobs:
           done
           exit 1
 
+      # The documentation site takes its styles and its preferences module from scalajs-ui 1.1.7, the archived predecessor,
+      # which is not on npm in that version.
+      - name: Check out scalajs-ui 1.1.7
+        uses: actions/checkout@v7
+        with:
+          repository: anjunar/scalajs-ui
+          ref: bd6765481a8e4a1d379251d91749d71ce560483d
+          path: scalajs-ui
+
+      - name: scalajs-ui as the site's package
+        run: |
+          mkdir -p node_modules/@anjunar
+          ln -s "$GITHUB_WORKSPACE/scalajs-ui/npm/scalajs-ui" node_modules/@anjunar/scalajs-ui
+
       - name: The suites, JavaFX on a virtual display
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         run: xvfb-run -a sbt --server -batch "Test/testFull"
