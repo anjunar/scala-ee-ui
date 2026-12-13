@@ -118,6 +118,9 @@ git -C ../../anjunar-stack -c core.autocrlf=false archive 7ea314cd | tar -x -C a
 cd anjunar-stack && patch -p1 < ../anjunar-stack.patch
 ```
 
+In the patch a person's name, address and phone number are replaced by invented ones; `patch` refuses that one hunk of
+`ProfileSectionsSpec.scala`.
+
 Only these frontends are ported: the other features' frontends and the application's still name scalajs-ui 1.x, so
 build and test only the ported ones in the copy.
 
