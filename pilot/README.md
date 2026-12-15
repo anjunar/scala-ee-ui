@@ -41,7 +41,7 @@ in a temp folder, so that the owner's own config is not touched; `bench/b-ui6.ps
 
 Phase UI8's ember step (docs/ui8/plan.md, step 6; Q-U5) is scalajs-ember's suites on this port, with scalajs-ui 1.1.7's
 editor (`scala/scalajs-ui-editor`) moved into ember as the module `scalajs-ember-control`. The checkout
-(`C:\Users\Patrick\IdeaProjects\scalajs-ember`) is only read; the pilot runs on two copies here.
+(`C:\Users\Patrick\IdeaProjects\scala-ee\scala-ee-ui-ember`, the repository `anjunar/scala-ee-ui-ember`, called `scalajs-ember` until 2026-12-15) is only read; the pilot runs on two copies here.
 
 | Folder | What |
 |---|---|
@@ -57,8 +57,8 @@ To make both again, in Git Bash in this folder:
 
 ```sh
 mkdir ember-baseline ember
-git -C ../../scalajs-ember -c core.autocrlf=false archive 85a0b74 | tar -x -C ember-baseline
-git -C ../../scalajs-ember -c core.autocrlf=false archive 85a0b74 | tar -x -C ember
+git -C ../../scala-ee-ui-ember -c core.autocrlf=false archive 85a0b74 | tar -x -C ember-baseline
+git -C ../../scala-ee-ui-ember -c core.autocrlf=false archive 85a0b74 | tar -x -C ember
 cd ember && patch -p1 < ../ember.patch
 ```
 
