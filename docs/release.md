@@ -97,3 +97,11 @@ The twelve members of the family were published together, on the owner's word: i
 the release commit and the tag `v1.1.0`, the signed bundle from that tag, the upload as `USER_MANAGED`, and the Portal's
 release of each member after the ones it depends on. Every sibling and plug-in is named at 1.1.0. `1.1.x` goes on as
 1.1.1-SNAPSHOT and `master` as 1.2.0-SNAPSHOT, both on the siblings' releases from Maven Central; `project/compatibility-baselines.txt` lists 1.1.0 from here on.
+
+## 1.1.1, released on 2026-12-18
+
+This member alone, on the owner's order, for JCommander: `FxRuntime.applicationIcons`. It is an addition, which
+[compatibility.md](compatibility.md) gives to a minor release; it was proposed to the owner and released as 1.1.1, and it stays binary and TASTy
+compatible with 1.0.0 and 1.1.0. The release commit and the tag `v1.1.1` are on `1.1.x`, which goes on as
+1.1.2-SNAPSHOT; the bundle was uploaded from that tag as `AUTOMATIC`. `project/compatibility-baselines.txt` lists 1.1.1
+from here on.
