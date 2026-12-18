@@ -2,14 +2,15 @@ package com.anjunar.scalaee.ui.javafx.component
 
 import com.anjunar.scalaee.ui.component.{AbstractComponent, Runtime, UiEnvironment}
 import com.anjunar.scalaee.ui.dsl.DslLayer
-import com.anjunar.scalaee.ui.javafx.fx.{ownFx, FxEnvironment}
+import com.anjunar.scalaee.ui.javafx.fx.{ownFx, FxEnvironment, FxThreadGuard}
 import com.anjunar.scalaee.ui.javafx.text.FxTextValue
 import com.anjunar.scalaee.ui.javafx.stage.{SceneComponent, StageComponent}
 import java.util.Collections
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicReference}
 import javafx.application.{Application, HostServices}
 import javafx.collections.ListChangeListener
-import javafx.stage.{Modality, Stage as JfxStage, StageStyle}
+import javafx.scene.image.Image
+import javafx.stage.{Modality, Stage as JfxStage, StageStyle, Window}
 
 import scala.jdk.CollectionConverters.*
 
@@ -69,7 +70,33 @@ object FxRuntime {
     openRootStages.clear()
   }
 
-  /** Launches the JavaFX application (callable once per JVM) and blocks until exit (§3.6). */
+  @volatile private var iconsListener: ListChangeListener[Window] | Null = null
+
+  /** Gives every window of the application its icon: the stages shown now and every one shown later, dialogs
+    * included, unless a window has icons of its own. `icons` are resource URLs of the same picture in several sizes
+    * (16 to 256 pixels); the system picks the size it needs for title bar, task bar and switcher. Call it on the FX
+    * thread; a later call replaces the icons for windows still to come.
+    */
+  def applicationIcons(icons: Seq[String]): Unit = {
+    FxThreadGuard.requireFxThread("applicationIcons")
+    Option(iconsListener).foreach(listener => Window.getWindows.removeListener(listener))
+    if (icons.nonEmpty) {
+      val images = icons.map(url => new Image(url))
+      def apply(window: Window): Unit = window match {
+        case stage: JfxStage if stage.getIcons.isEmpty => stage.getIcons.setAll(images*)
+        case _                                         => ()
+      }
+      val listener: ListChangeListener[Window] = change =>
+        while (change.next()) if (change.wasAdded()) change.getAddedSubList.asScala.foreach(apply)
+      iconsListener = listener
+      Window.getWindows.addListener(listener)
+      Window.getWindows.asScala.toVector.foreach(apply)
+    } else iconsListener = null
+  }
+
+  /** Launches the JavaFX application (callable once per JVM) and blocks until exit (§3.6). `icons` are the
+    * application's icon in several sizes, as resource URLs, for every window ([[applicationIcons]]).
+    */
   def launch[T](
       title: T,
       width: Double = 960.0,
@@ -77,13 +104,17 @@ object FxRuntime {
       stylesheets: Seq[String] = Seq.empty,
       args: Array[String] = Array.empty,
       stageStyle: StageStyle = StageStyle.DECORATED,
-      environment: => UiEnvironment = FxEnvironment()
+      environment: => UiEnvironment = FxEnvironment(),
+      icons: Seq[String] = Seq.empty
   )(rootFactory: => AbstractComponent)(using tv: FxTextValue[T]): Unit = {
     if (!launchedFlag.compareAndSet(false, true)) {
       throw new IllegalStateException("FxRuntime.launch may only be invoked once per JVM.")
     }
 
     val startup: JfxStage => Unit = { primaryStage =>
+      if (icons.nonEmpty) applicationIcons(icons)
+      // The primary stage is not in Window.getWindows before it shows.
+      if (icons.nonEmpty && primaryStage.getIcons.isEmpty) primaryStage.getIcons.setAll(icons.map(url => new Image(url))*)
       mountRootStage(primaryStage, title, width, height, stylesheets, stageStyle = stageStyle, environment = environment)(
         rootFactory
       )
@@ -92,6 +123,20 @@ object FxRuntime {
     pendingStartup.set(startup)
     Application.launch(classOf[FxApplicationLauncher], args*)
   }
+
+  /** `launch` as 1.0 and 1.1.0 had it, without icons: code compiled against them calls this method. It has no default
+    * arguments, so a call that leaves one out takes the method above, whose defaults are the same.
+    */
+  def launch[T](
+      title: T,
+      width: Double,
+      height: Double,
+      stylesheets: Seq[String],
+      args: Array[String],
+      stageStyle: StageStyle,
+      environment: => UiEnvironment
+  )(rootFactory: => AbstractComponent)(using tv: FxTextValue[T]): Unit =
+    launch(title, width, height, stylesheets, args, stageStyle, environment, Seq.empty)(rootFactory)
 
   /** Mounts a root [[StageComponent]] onto an existing `Stage` (useful in `FxRuntime.launch` and in
     * Tier-2 tests). Shows the stage only after composition completes. A `stageStyle` other than the
