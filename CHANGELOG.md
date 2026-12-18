@@ -2,7 +2,7 @@
 
 Scala EE UI follows semantic versioning from 1.0.0 ([docs/compatibility.md](docs/compatibility.md)).
 
-## 1.1.1 (unreleased)
+## 1.1.1 (2026-12-18)
 
 - **An icon for every window** of a JavaFX application: `FxRuntime.applicationIcons` (and `launch(..., icons = ...)`)
   gives every window, dialogs included, the application's icon in several sizes; a window with icons of its own keeps
