@@ -26,7 +26,7 @@ enablePlugins(ScalaJSPlugin)
 scalaVersion                    := "3.9.0"
 scalaJSUseMainModuleInitializer := true
 scalaJSLinkerConfig ~= (_.withModuleKind(ModuleKind.ESModule))
-libraryDependencies += "com.anjunar" %% "scala-ee-ui-browser" % "1.1.0"
+libraryDependencies += "com.anjunar" %% "scala-ee-ui-browser" % "1.1.1"
 ```
 
 A form binds through its model's description, so a module with forms also enables Scala EE Reflection's plug-in
@@ -35,7 +35,7 @@ A form binds through its model's description, so a module with forms also enable
 [JavaFX page](https://docs.anjunar.com/en/guides/ui/javafx) has that build. It needs sbt 2.1 and Scala 3.9.0 or
 later; the family is built and checked on JDK 25.
 
-1.1.0 is the current release, on Maven Central under `com.anjunar`. The branch `master` builds the next version's
+1.1.1 is the current release, on Maven Central under `com.anjunar`. The branch `master` builds the next version's
 snapshot, which is not published: `sbt publishAllLocal` puts it into the local Ivy repository.
 
 ## A first example
