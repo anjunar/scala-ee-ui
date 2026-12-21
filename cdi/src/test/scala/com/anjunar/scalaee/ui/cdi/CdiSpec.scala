@@ -16,6 +16,14 @@ final class Greeted(what: String) extends Box:
   var line = ""
   override def compose(): Unit = line = inject[Greeting](using this).greet(what)
 
+/** A component that injects a helper of its own and the request it renders for. */
+final class Uploading extends Box:
+  var uploads: Uploads = null
+  var visitor          = ""
+  override def compose(): Unit =
+    uploads = inject[Uploads](using this)
+    visitor = inject[Visitor](using this).name
+
 class CdiSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll {
 
   private var container: SeContainer = null
@@ -43,6 +51,26 @@ class CdiSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll {
       Runtime.unmount(root)
     } finally page.close()
     Ledger.destroyed should contain("ada")
+  }
+
+  it should "destroy a dependent bean with the component that injected it, and leave the request to its scope" in {
+    Ledger.destroyed.clear()
+    val page = RootScope.page(container)
+    try {
+      container.select[Visitor].get.begin("ada")
+      val root = new Box
+      Cdi.provide(container)(using root)
+      var inner: Uploading = null
+      DslLayer.root(root, new Screen, environment(new ManualDispatcher)) {
+        inner = DslLayer.child(new Uploading) {}
+      }
+      inner.uploads should not be null
+      inner.visitor shouldBe "ada"
+      Ledger.destroyed shouldBe empty
+      Runtime.unmount(root)
+      Ledger.destroyed.toVector shouldBe Vector("uploads")
+    } finally page.close()
+    Ledger.destroyed.toVector shouldBe Vector("uploads", "ada")
   }
 
   it should "name the type and the component when no bean has the type" in {

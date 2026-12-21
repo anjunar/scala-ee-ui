@@ -2,6 +2,12 @@
 
 Scala EE UI follows semantic versioning from 1.0.0 ([docs/compatibility.md](docs/compatibility.md)).
 
+## Unreleased
+
+- **A dependent bean dies with its component**: `inject[T]` destroys a `@Dependent` bean, with its `@PreDestroy` and
+  its own dependents, when the component that injected it is disposed. 1.1 left it to the container until the page or
+  the server render ended, so a helper of a closed window or form kept its resources that long.
+
 ## 1.1.1 (2026-12-18)
 
 - **An icon for every window** of a JavaFX application: `FxRuntime.applicationIcons` (and `launch(..., icons = ...)`)

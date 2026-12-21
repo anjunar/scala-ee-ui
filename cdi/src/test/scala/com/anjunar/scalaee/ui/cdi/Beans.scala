@@ -1,7 +1,7 @@
 package com.anjunar.scalaee.ui.cdi
 
 import com.anjunar.scalaee.annotation.PreDestroy
-import com.anjunar.scalaee.cdi.context.{ApplicationScoped, RequestScoped}
+import com.anjunar.scalaee.cdi.context.{ApplicationScoped, Dependent, RequestScoped}
 import com.anjunar.scalaee.property.Property
 import com.anjunar.scalaee.reflection.annotation.reflect
 import com.anjunar.scalaee.validation.constraints.NotBlank
@@ -33,3 +33,7 @@ trait Greeting:
 /** A form's model: live validation must read its holder's value (D3). */
 @reflect final class Profile:
   @NotBlank val name: Property[String] = Property("")
+
+/** A helper that belongs to the component that injects it, as a form's uploads do. */
+@Dependent class Uploads:
+  @PreDestroy def released(): Unit = Ledger.destroyed += "uploads"
