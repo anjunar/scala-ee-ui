@@ -54,3 +54,9 @@ final class LivePage(i18n: I18nRuntime = I18nRuntime.Identity, errors: UiErrorHa
     }
   }
 }
+
+object LivePage {
+
+  /** The version of what goes over the wire. The page and the browser's end have to be of one. */
+  final val Version = Protocol.Version
+}

@@ -248,33 +248,38 @@ final class LivePageView(container: dom.Element) {
   }
 }
 
-private object LivePageView {
-  val WaitingAttribute = "data-remote-waiting"
+object LivePageView {
+
+  /** The version of what goes over the wire. The page and the browser's end have to be of one. */
+  final val Version = Protocol.Version
+
+  /** On an element that waits for the page's answer. */
+  final val WaitingAttribute = "data-remote-waiting"
 
   /** What comes in runs of which only the last counts, whether its listener's rule says so or not. */
-  val Runs: List[String] = List(
+  private val Runs: List[String] = List(
     "input", "scroll", "wheel", "pointermove", "mousemove", "touchmove", "drag", "dragover", "resize", "selectionchange",
     "timeupdate", "progress"
   )
 
   /** What tells how something is now, not that the user wants something done. */
-  val Lasting: List[String] = Runs ::: List("change", "focus", "blur", "focusin", "focusout", "toggle", "select")
+  private val Lasting: List[String] = Runs ::: List("change", "focus", "blur", "focusin", "focusout", "toggle", "select")
 
   /** Between two of a run, in milliseconds; on a slow connection the answer to the one before takes longer. */
-  final val RunPace = 50
+  private final val RunPace = 50
 
   /** When a user who clicked has to see that something happens. */
-  final val ReactAfter = 100
+  private final val ReactAfter = 100
 
   /** The listeners of one pace that an event has met, from the inside to the outside: node, rule, node, rule. A negative
     * pace is the pause of a debounced listener, 0 is for those that hear each event.
     */
-  final class Way(val pace: Int) {
+  private final class Way(val pace: Int) {
     val stops: js.Array[Int] = js.Array()
   }
 
   /** An event on its way through the page. */
-  final class Happening(val raw: dom.Event, val name: String, val details: js.Array[js.Any], val applied: Int) {
+  private final class Happening(val raw: dom.Event, val name: String, val details: js.Array[js.Any], val applied: Int) {
     var ways                  = List.empty[Way]
     private val inner: js.Any = raw.currentTarget.asInstanceOf[js.Any]
 
@@ -291,7 +296,7 @@ private object LivePageView {
   }
 
   /** A message that the page has not answered. */
-  final class Told(val number: Int, val message: String, way: Way, val element: dom.Element) {
+  private final class Told(val number: Int, val message: String, way: Way, val element: dom.Element) {
     var isMarked = false
 
     def isFrom(node: Int, rule: Int): Boolean = {
