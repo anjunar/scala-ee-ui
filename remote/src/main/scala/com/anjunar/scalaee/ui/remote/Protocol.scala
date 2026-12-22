@@ -20,6 +20,9 @@ package com.anjunar.scalaee.ui.remote
   * each with the count of the user's edits of that field and its value, a text or for a checkbox and a radio button a
   * boolean. A message without an event ends with the fields. The browser keeps a message until it is answered.
   *
+  * `[number, applied, [field...], address]` says that the browser has gone to this address, Back or Forward or on a way
+  * that was not the page's.
+  *
   * `[applied]` alone says that the browser has shown the batches up to this number, and gets no answer. It goes out when
   * [[ConfirmAfter]] has come since the last word, so that a page that changes by itself goes on.
   *
@@ -32,7 +35,7 @@ package com.anjunar.scalaee.ui.remote
 private[ui] object Protocol {
 
   /** Player and server have to be of one version. */
-  final val Version = 1
+  final val Version = 2
 
   /** `[0, parent, before, node...]`: nodes that go into `parent`, in this order, before its child `before`, or at the end
     * for 0.
@@ -65,8 +68,8 @@ private[ui] object Protocol {
   /** `[8, node, event]`, or `[8, node, event, rule]`: it does so no longer. */
   final val Unlisten = 8
 
-  /** `[9, first, last, first, last...]`: the numbers of nodes that are gone, from the first to the last of each pair. The
-    * last operation of a batch that has it.
+  /** `[9, first, last, first, last...]`: the numbers of nodes that are gone, from the first to the last of each pair.
+    * After it a batch changes no node any more.
     */
   final val Forget = 9
 
@@ -74,6 +77,49 @@ private[ui] object Protocol {
     * The first operations of a batch that has it; a rule keeps its number as long as the page lives.
     */
   final val Rule = 10
+
+  /** `[11, address, replaces, ways]`: the page has gone to this address, with a new entry in the browser's history, or for
+    * 1 with another address for the one shown. `ways` is how many of the user's own ways the page knew, the messages with
+    * an address: if there have been more since, the browser stays where the user went. Before what the batch changes.
+    */
+  final val Navigate = 11
+
+  /** `[12, node, ways]`: scroll to this node, or for 0 to the top. After what the batch changes. */
+  final val Scroll = 12
+
+  /** `[13, [attribute, value...], entry...]`: all that the page wants in the head of the document, each entry as
+    * `[key, tag, [attribute, value...]]` or with a text at the end; first the attributes of the `<html>` element.
+    */
+  final val Head = 13
+
+  /** `[14, address]`: the browser loads a file from there, and the page stays. */
+  final val Download = 14
+
+  /** `[15, address, ways]`: the page is to be left for the one at this address, through the history if it was opened from
+    * there. The browser says where it is then. The last operation of a batch.
+    */
+  final val Back = 15
+
+  /** Whether `text` can be the address of a page: an absolute path of this server with what may follow it, as a browser
+    * writes it. `//name` and `/\name` are those of another server.
+    */
+  private[remote] def isAddress(text: String): Boolean =
+    text.length <= LongestAddress && text.startsWith("/") && !text.startsWith("//") && !text.startsWith("/\\") && {
+      var index = 0
+      while (index < text.length && text.charAt(index) > ' ' && text.charAt(index) != 0x7f) index += 1
+      index == text.length
+    }
+
+  /** An address as a browser writes it, which takes a space for one as well. */
+  private[remote] def written(address: String): String =
+    if (address == null || address.forall(c => c > ' ' && c != 0x7f)) address
+    else address.map(c => if (c > ' ' && c != 0x7f) c.toString else (if (c < 0x10) "%0" else "%") + c.toInt.toHexString.toUpperCase).mkString
+
+  private[remote] def requireAddress(text: String): Unit =
+    if (text == null || !isAddress(text)) throw new IllegalArgumentException(s"Not an address of a page: '$text'.")
+
+  /** What a server takes in the first line of a request. */
+  private final val LongestAddress = 8192
 
   /** The element that holds the page, which the browser has before the first batch. */
   final val Root = 1

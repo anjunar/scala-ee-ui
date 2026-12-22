@@ -24,13 +24,19 @@ object Rendering {
     stream != null && stream.isOpen
   }
 
-  /** The URL the browser shows, path, query and fragment, as the render's root reports it; none on a server. */
+  /** The URL the browser shows, path, query and fragment, as the render's root reports it; none in a server render. */
   def browserUrl(using component: AbstractComponent): Option[String] =
-    if (!isBrowser) None
+    if (!isLive) None
     else {
       val root = RenderTree.root(component)
       if (root == null) RenderRoot.windowUrl() else root.browserUrl
     }
+
+  /** The history of the browser that shows `component`, if it is not this window's. */
+  private[ui] def history(using component: AbstractComponent): PageHistory | Null = {
+    val root = RenderTree.root(component)
+    if (root == null) null else root.history
+  }
 
   def asyncContext(using component: AbstractComponent): Option[AsyncRenderContext] = {
     val root = RenderTree.root(component)

@@ -33,6 +33,9 @@ trait RenderRoot extends HtmlHost with PendingWork {
     * render without a window answers its own, as 1.x's test cursors did.
     */
   def browserUrl: Option[String] = if (isBrowser) RenderRoot.windowUrl() else None
+
+  /** The history of the browser that shows the tree, if it is not this window's. */
+  private[ui] def history: PageHistory | Null = null
 }
 
 object RenderRoot {

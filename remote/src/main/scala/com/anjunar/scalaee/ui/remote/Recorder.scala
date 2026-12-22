@@ -24,6 +24,9 @@ private[ui] final class Recorder(anchors: Boolean) {
   private var answered = 0
   private var nodes    = 0
 
+  /** What goes out about the browser's address and the document's head. */
+  private[remote] var frame: RemoteFrame | Null = null
+
   private val parents = mutable.ArrayBuffer.empty[RemoteElement]
   private val changes = mutable.LinkedHashSet.empty[Recorder.Change]
 
@@ -103,6 +106,7 @@ private[ui] final class Recorder(anchors: Boolean) {
     val out = new java.lang.StringBuilder(256)
     out.append('[').append(batches + 1).append(',').append(answer)
     val start = out.length
+    if (frame != null) frame.nn.writeFirst(out)
 
     // From the outside to the inside: when a list of children is put in order, the element that holds it is where it
     // belongs, so that no node goes into one of its own.
@@ -139,6 +143,7 @@ private[ui] final class Recorder(anchors: Boolean) {
     }
     last.foreach(change => write(change, out))
     writeGone(gone, out)
+    if (frame != null) frame.nn.writeLast(out)
     if (newRules.length > 0) {
       out.insert(start, newRules)
       newRules.setLength(0)

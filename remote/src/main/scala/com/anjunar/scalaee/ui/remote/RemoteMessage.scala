@@ -9,6 +9,7 @@ private[ui] final class RemoteMessage private (
     val number: Int,
     val applied: Int,
     val fields: Vector[RemoteMessage.Field],
+    val address: String | Null,
     val event: String | Null,
     val details: Vector[Any],
     val path: Vector[RemoteMessage.Stop]
@@ -28,12 +29,12 @@ private[ui] object RemoteMessage {
       catch { case NonFatal(_) => refuse("it is not JSON") }
     val parts  = array(read)
     val length = parts.length
-    if (length == 1) new RemoteMessage(0, whole(parts(0), 1), Vector.empty, null, Vector.empty, Vector.empty)
+    if (length == 1) new RemoteMessage(0, whole(parts(0), 1), Vector.empty, null, null, Vector.empty, Vector.empty)
     else told(parts, length)
   }
 
   private def told(parts: Wire.Values, length: Int): RemoteMessage = {
-    if (length != 3 && (length < 7 || length % 2 == 0)) refuse("it has another length")
+    if (length != 3 && length != 4 && (length < 7 || length % 2 == 0)) refuse("it has another length")
     val number  = whole(parts(0), 1)
     val applied = whole(parts(1), 0)
     val values  = array(parts(2))
@@ -46,7 +47,14 @@ private[ui] object RemoteMessage {
       }
       new Field(whole(values(index * 3), 1), whole(values(index * 3 + 1), 1), value)
     }
-    if (length == 3) new RemoteMessage(number, applied, fields, null, Vector.empty, Vector.empty)
+    if (length == 3) new RemoteMessage(number, applied, fields, null, null, Vector.empty, Vector.empty)
+    else if (length == 4) {
+      val address = parts(3) match {
+        case text: String if Protocol.isAddress(text) => text
+        case _                                        => refuse("it has gone to what is no address")
+      }
+      new RemoteMessage(number, applied, fields, address, null, Vector.empty, Vector.empty)
+    }
     else {
       val event = parts(3) match {
         case name: String if name.nonEmpty => name
@@ -62,7 +70,7 @@ private[ui] object RemoteMessage {
       val path = Vector.tabulate((length - 5) / 2) { index =>
         new Stop(whole(parts(index * 2 + 5), 1), whole(parts(index * 2 + 6), 0))
       }
-      new RemoteMessage(number, applied, fields, event, details, path)
+      new RemoteMessage(number, applied, fields, null, event, details, path)
     }
   }
 

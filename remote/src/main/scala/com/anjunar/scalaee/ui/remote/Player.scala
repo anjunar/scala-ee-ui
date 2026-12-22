@@ -2,6 +2,7 @@ package com.anjunar.scalaee.ui.remote
 
 import com.anjunar.scalaee.property.Subscription
 import com.anjunar.scalaee.ui.browser.{EventRule, HostElement, HtmlNode, TextAreaContent, TextNode, UiEvent}
+import com.anjunar.scalaee.ui.html.HeadEntry
 
 /** Plays batches in the browser (ARCHITECTURE 16.2): the recorder's operations on the nodes of the element that shows the
   * page. The nodes are the DOM backend's, with its rules for a move, for the focus and for the text of a `<textarea>`; on
@@ -13,7 +14,11 @@ import com.anjunar.scalaee.ui.browser.{EventRule, HostElement, HtmlNode, TextAre
   * @param onEvent
   *   what happened at a node the page listens to: its number, that of the rule, the event's name and the event
   */
-private[ui] final class Player(container: HostElement, onEvent: (Int, Int, String, UiEvent) => Unit) {
+private[ui] final class Player(
+    container: HostElement,
+    onEvent: (Int, Int, String, UiEvent) => Unit,
+    frame: PageFrame = PageFrame.None
+) {
   private val nodes     = new Numbered[HtmlNode]
   private val listeners = new Numbered[Player.Listening]
   private val texts     = new Numbered[TextAreaContent]
@@ -21,6 +26,7 @@ private[ui] final class Player(container: HostElement, onEvent: (Int, Int, Strin
   private val rules     = new Numbered[EventRule]
   private var changed   = List.empty[Player.Field] // the last first
   private var played    = 0
+  private var ways      = 0 // that the user has gone
 
   nodes.put(Protocol.Root, container)
 
@@ -69,6 +75,9 @@ private[ui] final class Player(container: HostElement, onEvent: (Int, Int, Strin
 
   /** The fields of `form` hold again what they held at first, and no event says so for each. */
   def resetForm(form: Any): Unit = fields.foreach(field => if (field.form == form && !field.isFile) edit(field))
+
+  /** The user has gone to another address: what the page says about one it was at before is void from now on. */
+  def moved(): Unit = ways += 1
 
   /** Gives `tell` the fields that the user has changed since the last call: the number, the count of the edits, and what
     * the field holds now.
@@ -166,7 +175,34 @@ private[ui] final class Player(container: HostElement, onEvent: (Int, Int, Strin
         while (id <= last) { forget(id); id += 1 }
         index += 2
       }
-    case other => throw new IllegalStateException(s"There is no operation $other.")
+    case Protocol.Navigate =>
+      if (Player.int(op(3)) == ways) frame.navigate(op(1).asInstanceOf[String], Player.int(op(2)) == 1)
+    case Protocol.Scroll =>
+      if (Player.int(op(2)) == ways) frame.scrollTo(if (Player.int(op(1)) == 0) null else element(op(1)))
+    case Protocol.Head =>
+      var entries = List.empty[HeadEntry]
+      var index   = op.length - 1
+      while (index >= 2) {
+        val entry = Wire.values(op(index))
+        val text  = if (entry.length > 3) Some(entry(3).asInstanceOf[String]) else None
+        entries ::= new HeadEntry(entry(0).asInstanceOf[String], entry(1).asInstanceOf[String], attributes(entry(2)), text)
+        index -= 1
+      }
+      frame.describe(entries, attributes(op(1)))
+    case Protocol.Download => frame.download(op(1).asInstanceOf[String])
+    case Protocol.Back     => if (Player.int(op(2)) == ways) frame.back(op(1).asInstanceOf[String])
+    case other             => throw new IllegalStateException(s"There is no operation $other.")
+  }
+
+  private def attributes(list: Any): List[(String, String)] = {
+    val values = Wire.values(list)
+    var result = List.empty[(String, String)]
+    var index  = values.length - 2
+    while (index >= 0) {
+      result ::= (values(index).asInstanceOf[String], values(index + 1).asInstanceOf[String])
+      index -= 2
+    }
+    result
   }
 
   private def ruleOf(op: Wire.Values): Int = if (op.length > 3) Player.int(op(3)) else 0

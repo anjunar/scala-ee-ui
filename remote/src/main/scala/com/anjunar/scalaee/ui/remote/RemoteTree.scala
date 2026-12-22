@@ -1,14 +1,15 @@
 package com.anjunar.scalaee.ui.remote
 
 import com.anjunar.scalaee.property.Subscription
-import com.anjunar.scalaee.ui.browser.{AsyncRenderContext, Engine, EventRule, HydrationSession, NodeParent, RenderRoot, UiEvent}
+import com.anjunar.scalaee.ui.browser.{AsyncRenderContext, Engine, EventRule, HydrationSession, NodeParent, PageHistory, RenderRoot, UiEvent}
 import com.anjunar.scalaee.ui.component.{AbstractComponent, HostNode, UiErrorHandler}
+import com.anjunar.scalaee.ui.html.HeadSink
 
 import scala.collection.mutable
 import scala.util.control.NonFatal
 
 /** The place a remote page's tree goes: its handlers run, and there is no DOM (ARCHITECTURE 16.2). */
-private[ui] final class RemoteRoot(recorder: Recorder, val asyncContext: Option[AsyncRenderContext])
+private[ui] final class RemoteRoot(recorder: Recorder, frame: RemoteFrame, val asyncContext: Option[AsyncRenderContext])
     extends AbstractComponent
     with RenderRoot {
   private[ui] def nodeParent: NodeParent                     = recorder.container
@@ -16,6 +17,8 @@ private[ui] final class RemoteRoot(recorder: Recorder, val asyncContext: Option[
   override def isLive: Boolean                               = true
   private[ui] def hydrationSession: HydrationSession | Null  = null
   override private[ui] def createHostNode(): HostNode | Null = recorder.container
+  override def browserUrl: Option[String]                    = Some(frame.address)
+  override private[ui] def history: PageHistory | Null       = frame
 }
 
 /** What the browser told of an event: the `raw` of the handlers' `UiEvent`s in a remote page. */
@@ -81,16 +84,32 @@ private[remote] class RemoteUiEvent(val raw: RemoteEvent, listener: RemoteElemen
 private[ui] final class RemoteTree(
     errors: UiErrorHandler,
     anchors: Boolean = false,
-    asyncContext: Option[AsyncRenderContext] = None
+    asyncContext: Option[AsyncRenderContext] = None,
+    address: String = "/"
 ) {
   private val recorder = new Recorder(anchors)
+  private val frame    = new RemoteFrame(recorder.container, errors, address)
   private var received = 0
 
+  recorder.frame = frame
+
   /** Where the page's component is mounted. */
-  val root: RemoteRoot = new RemoteRoot(recorder, asyncContext)
+  val root: RemoteRoot = new RemoteRoot(recorder, frame, asyncContext)
+
+  /** Where the page's `DocumentHead` writes. */
+  def head: HeadSink = frame
+
+  /** Where the browser is, as far as the page knows. */
+  def currentAddress: String = frame.address
+
+  /** Lets the browser load a file, see [[PageFrame.download]]. */
+  def download(address: String): Unit = frame.download(address)
 
   /** What the browser has not seen yet, or `null`, for whoever shows it at once and needs no connection. */
-  def batch(): String | Null = recorder.batch(received)
+  def batch(): String | Null = {
+    frame.settle()
+    recorder.batch(received)
+  }
 
   /** How many nodes the browser has. */
   def nodeCount: Int = recorder.nodeCount
@@ -116,12 +135,15 @@ private[ui] final class RemoteTree(
   }
 
   /** Sends what has changed, if there is somebody to send it to and room on the way. */
-  def flush(): Unit = if (send != null && weight < Protocol.UnderWay) {
-    val batch = recorder.batch(received)
-    if (batch != null) {
-      underWay += new RemoteTree.Sent(recorder.lastBatch, batch.nn)
-      weight += Protocol.weight(batch.nn)
-      send.nn(batch.nn)
+  def flush(): Unit = {
+    frame.settle()
+    if (send != null && weight < Protocol.UnderWay) {
+      val batch = recorder.batch(received)
+      if (batch != null) {
+        underWay += new RemoteTree.Sent(recorder.lastBatch, batch.nn)
+        weight += Protocol.weight(batch.nn)
+        send.nn(batch.nn)
+      }
     }
   }
 
@@ -144,6 +166,7 @@ private[ui] final class RemoteTree(
     if (message.number == received + 1) {
       received = message.number
       message.fields.foreach(report)
+      if (message.address != null) frame.moved(message.address.nn)
       if (message.event != null) fire(message, new RemoteEvent(message.event.nn, message.details))
     }
   }

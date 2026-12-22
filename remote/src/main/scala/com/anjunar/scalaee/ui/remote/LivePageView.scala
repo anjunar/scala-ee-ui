@@ -17,7 +17,7 @@ import scala.scalajs.js
   * An element whose event the page has not answered after a tenth of a second gets the attribute `data-remote-waiting`
   * until it has, and `container` is `aria-busy`: for the style sheet to show.
   */
-final class LivePageView(container: dom.Element) {
+final class LivePageView(container: dom.Element, frame: PageFrame = PageFrame.None) {
   import LivePageView.*
 
   private var send: (String => Unit) | Null = null
@@ -31,7 +31,9 @@ final class LivePageView(container: dom.Element) {
   private var isSuspended                   = false
   private val settling: js.Function0[Any]   = () => settle()
 
-  private[remote] val player = new Player(new DomHostElement(container), happened)
+  private var movedLast                     = 0 // the number of the last message with an address
+
+  private[remote] val player = new Player(new DomHostElement(container), happened, frame)
 
   private var closing = List.empty[() => Unit]
   // Before the page's own listeners: an event does not know what the user typed after it.
@@ -85,10 +87,21 @@ final class LivePageView(container: dom.Element) {
       if (!unanswered.exists(_.isMarked)) container.removeAttribute("aria-busy")
     }
     attempt()
+    frame.shown(movedLast <= answered)
     if (unconfirmed >= Protocol.ConfirmAfter && send != null) {
       unconfirmed = 0
       send.nn(s"[${player.applied}]")
     }
+  }
+
+  /** The browser has gone to this address of the page's, Back or Forward or on a way that was not the page's own. It is
+    * told, also later if there is no connection now, and what it says about the address it was at before is void.
+    */
+  def moved(address: String): Unit = {
+    flush()
+    player.moved()
+    say(address, null, container, js.undefined)
+    movedLast = sent
   }
 
   /** Tells at once what the user did, also what would wait. */
@@ -216,19 +229,26 @@ final class LivePageView(container: dom.Element) {
 
   // --- messages ---------------------------------------------------------------------------------------------------------
 
-  private def tell(event: Happening, way: Way): Unit = {
+  private def tell(event: Happening, way: Way): Unit = say(event.name, way, event.element(container), event)
+
+  /** A message about `event` that went its way, or without one about `what`, an address. */
+  private def say(what: String, way: Way | Null, element: dom.Element, event: js.UndefOr[Happening]): Unit = {
     val fields = js.Array[js.Any]()
     player.takeEdits { (id, edits, value) =>
       val _ = fields.push(id, edits, value.asInstanceOf[js.Any])
     }
     sent += 1
-    val message = js.Array[js.Any](sent, event.applied, fields, event.name, event.details)
-    way.stops.foreach(number => { val _ = message.push(number) })
-    val told = new Told(sent, js.JSON.stringify(message), way, event.element(container))
+    val applied = if (event.isEmpty) player.applied else event.get.applied
+    val message = js.Array[js.Any](sent, applied, fields, what)
+    if (way != null) {
+      val _ = message.push(event.get.details)
+      way.nn.stops.foreach(number => { val _ = message.push(number) })
+    }
+    val told = new Told(sent, js.JSON.stringify(message), way, element)
     unanswered = unanswered ::: told :: Nil
-    if (event.applied == player.applied) unconfirmed = 0
+    if (applied == player.applied) unconfirmed = 0
     if (send != null) send.nn(told.message)
-    if (!isLasting(event.name)) { val _ = later(ReactAfter)(if (told.number > answered) mark(told)) }
+    if (way == null || !isLasting(what)) { val _ = later(ReactAfter)(if (told.number > answered) mark(told)) }
   }
 
   private def mark(told: Told): Unit = {
@@ -300,13 +320,14 @@ object LivePageView {
   }
 
   /** A message that the page has not answered. */
-  private final class Told(val number: Int, val message: String, way: Way, val element: dom.Element) {
+  private final class Told(val number: Int, val message: String, way: Way | Null, val element: dom.Element) {
     var isMarked = false
 
-    def isFrom(node: Int, rule: Int): Boolean = {
+    def isFrom(node: Int, rule: Int): Boolean = way != null && {
+      val stops = way.nn.stops
       var index = 0
-      while (index < way.stops.length && !(way.stops(index) == node && way.stops(index + 1) == rule)) index += 2
-      index < way.stops.length
+      while (index < stops.length && !(stops(index) == node && stops(index + 1) == rule)) index += 2
+      index < stops.length
     }
   }
 }

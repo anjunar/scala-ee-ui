@@ -1,6 +1,7 @@
 package com.anjunar.scalaee.ui.router
 
 import com.anjunar.scalaee.property.Subscription
+import com.anjunar.scalaee.ui.browser.PageHistory
 
 import scala.collection.mutable
 
@@ -16,12 +17,25 @@ private final class TestRouterHistory(var url: String) extends RouterHistory {
 
   override def pushState(next: String): Unit = {
     writes += s"push $next"
+    from = Some(url)
     url = next
   }
 
   override def replaceState(next: String): Unit = {
     writes += s"replace $next"
     url = next
+  }
+
+  /** What the entry shown was made from. */
+  var from = Option.empty[String]
+
+  override def back(target: String): Boolean = {
+    val isPage = from.exists(PageHistory.isPage(_, target))
+    if (isPage) {
+      writes += "back"
+      travel(from.get)
+    }
+    isPage
   }
 
   override def onPopState(listener: () => Unit): Subscription = {

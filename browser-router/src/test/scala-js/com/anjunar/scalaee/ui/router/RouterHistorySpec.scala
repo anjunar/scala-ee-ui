@@ -109,7 +109,35 @@ class RouterHistorySpec extends AnyFlatSpec with UiSuite with Matchers {
     Runtime.unmount(router)
   }
 
-  it should "stop being answered once the router is unmounted" in {
+  "A page that is left" should "give way to the one it was opened from, as that was" in {
+    val history = new TestRouterHistory("/docs?q=ada#row")
+    val router  = mounted(history)
+    router.navigate("/")
+    history.writes.clear()
+    history.scrolls.clear()
+
+    router.back("/docs")
+
+    history.writes.toSeq shouldBe Seq("back")
+    history.scrolls shouldBe empty
+    router.state.get.url shouldBe "/docs?q=ada#row"
+    Runtime.unmount(router)
+  }
+
+  it should "be replaced where it was opened from elsewhere" in {
+    val history = new TestRouterHistory("/docs?q=ada")
+    val router  = mounted(history)
+    router.back("/")
+    history.writes.toSeq shouldBe Seq("replace /")
+    router.navigate("/docs?q=bob")
+    history.writes.clear()
+    // A query that is asked for is one that the page has to have.
+    router.back("/?q=ada")
+    history.writes.toSeq shouldBe Seq("replace /?q=ada")
+    Runtime.unmount(router)
+  }
+
+  "Back or Forward" should "stop being answered once the router is unmounted" in {
     val history = new TestRouterHistory("/")
     val router  = mounted(history)
 

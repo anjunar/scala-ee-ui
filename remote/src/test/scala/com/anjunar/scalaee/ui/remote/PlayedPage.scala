@@ -2,7 +2,7 @@ package com.anjunar.scalaee.ui.remote
 
 import com.anjunar.scalaee.ui.browser.{EventRule, HostElement, UiBrowser}
 import com.anjunar.scalaee.ui.component.{AbstractComponent, Runtime, UiEnvironment, UiErrorHandler}
-import com.anjunar.scalaee.ui.html.ElementComponent
+import com.anjunar.scalaee.ui.html.{DocumentHead, ElementComponent, HeadEntry}
 import com.anjunar.scalaee.ui.i18n.I18nRuntime
 import com.anjunar.scalaee.ui.ssr.SsrHostElement
 
@@ -14,8 +14,33 @@ import scala.collection.mutable
   */
 final class ShownPage {
   val screen       = new SsrHostElement("div")
-  val player       = new Player(screen, (_, _, _, _) => ())
+  val player       = new Player(screen, (_, _, _, _) => (), frame)
   private var sent = 0
+
+  /** What the page did with what is around it. */
+  val journal                               = mutable.ArrayBuffer.empty[String]
+  var entries: List[HeadEntry]              = Nil
+  var htmlAttributes: List[(String, String)] = Nil
+
+  private lazy val frame: PageFrame = new PageFrame {
+    def navigate(address: String, replaces: Boolean): Unit = journal += s"${if (replaces) "replace" else "push"} $address"
+    def back(address: String): Unit                        = journal += s"back $address"
+    def scrollTo(element: HostElement | Null): Unit        =
+      journal += s"scroll ${if (element == null) "top" else element.nn.attribute("id").get}"
+    def describe(next: List[HeadEntry], attributes: List[(String, String)]): Unit = { entries = next; htmlAttributes = attributes }
+    def download(address: String): Unit = journal += s"download $address"
+    def shown(isThere: Boolean): Unit   = ()
+  }
+
+  /** The user goes to `address`, Back or Forward. */
+  def went(address: String): String = {
+    player.moved()
+    sent += 1
+    val out = new java.lang.StringBuilder
+    out.append('[').append(sent).append(',').append(player.applied).append(",[],")
+    Json.string(address, out)
+    out.append(']').toString
+  }
 
   /** Whether a rule prevented what the browser does by default with the last event. */
   var isPrevented: Boolean = false
@@ -140,15 +165,15 @@ final class ShownPage {
 }
 
 /** A page and the browser that shows it, without a wire: every turn's batch is played at once. */
-final class PlayedPage(anchors: Boolean = false, language: I18nRuntime = I18nRuntime.Identity) {
+final class PlayedPage(anchors: Boolean = false, language: I18nRuntime = I18nRuntime.Identity, address: String = "/") {
   val errors  = mutable.ArrayBuffer.empty[String]
   val batches = mutable.ArrayBuffer.empty[String]
 
   private val note: UiErrorHandler = (error, where) => { val _ = errors += s"$where: ${error.getMessage}" }
 
-  val tree    = new RemoteTree(note, anchors)
+  val tree    = new RemoteTree(note, anchors, address = address)
   val browser = new ShownPage
-  export browser.{edited, html, idOf, isPrevented, player, shown}
+  export browser.{edited, entries, html, htmlAttributes, idOf, isPrevented, journal, player, shown}
 
   val environment: UiEnvironment = new UiEnvironment(UiBrowser.environment().dispatcher, note, language)
 
@@ -168,7 +193,16 @@ final class PlayedPage(anchors: Boolean = false, language: I18nRuntime = I18nRun
     }
   }
 
-  def open[A <: AbstractComponent](component: => A): A = turn(Runtime.mountRoot(component, tree.root, environment))
+  def open[A <: AbstractComponent](component: => A): A = turn {
+    val head = new DocumentHead
+    head.connect(tree.head)
+    val made = component
+    DocumentHead.provide(head)(using made)
+    Runtime.mountRoot(made, tree.root, environment)
+  }
+
+  /** The user goes to `address`, Back or Forward. */
+  def goes(address: String): Unit = receive(browser.went(address))
 
   def receive(message: String): Unit = turn(tree.receive(RemoteMessage.parse(message)))
 

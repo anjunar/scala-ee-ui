@@ -19,7 +19,7 @@ class Router private[router] (
     routes: Seq[Route],
     initialUrl: String,
     config: RouterConfig,
-    history: RouterHistory
+    chosenHistory: RouterHistory
 )(using ec: ExecutionContext)
     extends AbstractCustomComponent {
 
@@ -34,6 +34,9 @@ class Router private[router] (
   private var routeAbortController  = Option.empty[dom.AbortController]
   private var asyncCursorContext    = Option.empty[AsyncRenderContext]
   private var browserEnabled        = false
+  private var isLive                = false // somebody uses the page: in a browser here, or in one that shows it (16.5)
+  private var history               = chosenHistory
+  private var lasting               = Option.empty[RoutedComponent] // the page shown, if its route keeps it
   private var currentBrowserUrl     = () => initialUrl
   private var initialized           = false
   private var pendingScroll         = Option.empty[(String, Option[String])]
@@ -110,6 +113,10 @@ class Router private[router] (
     val hydrating = Rendering.isHydrating(using this)
     asyncCursorContext = Rendering.asyncContext(using this)
     browserEnabled = Rendering.isBrowser(using this)
+    isLive = Rendering.isLive(using this)
+    if (chosenHistory eq RouterHistory.Browser) history = RouterHistory.of(this)
+    // A browser scrolls to the fragment of a document that it loads; of a page on a server it knows no element by then.
+    if (isLive && !browserEnabled) stateProperty.get.fragment.foreach(id => pendingScroll = Some(stateProperty.get.url -> Some(id)))
     currentBrowserUrl = () => Rendering.browserUrl(using this).getOrElse(initialUrl)
 
     own(Subscription.onClose {
@@ -172,7 +179,7 @@ class Router private[router] (
   def navigate(path: String, replace: Boolean = false): Unit = {
     val nextState = resolve(path, Some(currentLocale))
 
-    if (browserEnabled) {
+    if (isLive) {
       pendingScroll = Some(nextState.url -> nextState.fragment)
 
       // A navigation to the entry already shown replaces it: the active link clicked twice must
@@ -184,6 +191,16 @@ class Router private[router] (
     applyState(nextState)
     if (!loadingProperty.get) schedulePendingScroll()
   }
+
+  /** Leaves the page shown for the one at `path`, for a form that has been saved: through the browser's history if the
+    * page was opened from there, so that the list is as it was left, searched and scrolled, and Back does not lead into
+    * the form again. Otherwise, on a bookmark for one, its entry is replaced. A `path` without a query is that page
+    * whatever its query was.
+    */
+  def back(path: String): Unit =
+    if (!isLive || !history.back(resolve(path, Some(currentLocale)).url)) navigate(path, replace = true)
+
+  def back(to: PageAddress): Unit = back(to.url)
 
   /** Goes to a page of the application, see [[PageContract]]. */
   def navigate(to: PageAddress): Unit =
@@ -212,7 +229,28 @@ class Router private[router] (
     stateProperty.set(nextState)
     synchronizeI18n(nextState)
     // Resolve outside Property's notification chain: lifecycle listeners may themselves navigate.
-    if (changed && isBound && !isDisposed) resolveCurrentRoute()
+    if (isBound && !isDisposed) {
+      if (!changed) lasting.foreach(_.moveTo(nextState))
+      else if (lasts(previous, nextState)) stay(nextState)
+      else resolveCurrentRoute()
+    }
+  }
+
+  /** Whether the page shown is that of both states. */
+  private def lasts(previous: RouterState, next: RouterState): Boolean =
+    lasting.nonEmpty && pendingLoads == 0 && previous.locale == next.locale &&
+      previous.matches.length == next.matches.length &&
+      previous.matches.lazyZip(next.matches).forall((shown, wanted) => shown.route eq wanted.route) &&
+      previous.matches.init.map(_.params) == next.matches.init.map(_.params)
+
+  /** A navigation that the page shown makes itself. */
+  private def stay(next: RouterState): Unit = {
+    val token = renderToken
+    notifyListeners(pageLoadListeners, next, token)
+    if (token == renderToken && stateProperty.get == next && !isDisposed) {
+      lasting.foreach(_.moveTo(next))
+      notifyListeners(pageResolvedListeners, next, token)
+    }
   }
 
   def localizedPath(path: String, locale: I18nLocale): String =
@@ -247,6 +285,7 @@ class Router private[router] (
     val token = renderToken
     val state = stateProperty.get
     pendingLoads = 0
+    lasting = None
     loadingProperty.set(true)
     notifyListeners(pageLoadListeners, state, token)
     if (token != renderToken || stateProperty.get != state || isDisposed) return
@@ -309,6 +348,13 @@ class Router private[router] (
         finishPage(renderContext.token)
       }
 
+    def show(component: AbstractComponent): Unit = {
+      val routed = new RoutedComponent(component, renderContext)
+      if (renderContext.index == renderContext.matches.length - 1 && renderContext.failure.isEmpty && route.load.isInstanceOf[Route.Lasting])
+        lasting = Some(routed)
+      target.set(routed)
+    }
+
     // While hydrating, the server's render is the answer to this request. A load that fails only in
     // the browser keeps it: an error page in its place would show a failure the request never had,
     // and a crawler that renders the page would index that error page.
@@ -322,9 +368,7 @@ class Router private[router] (
 
       loaded.value match {
         case Some(Success(component)) =>
-          if (renderContext.token == renderToken) {
-            target.set(new RoutedComponent(component, renderContext))
-          }
+          if (renderContext.token == renderToken) show(component)
           completed()
 
         case Some(Failure(error)) =>
@@ -345,12 +389,12 @@ class Router private[router] (
           val handled =
             loaded.transform { result =>
               val renderMayContinue =
-                asyncContext.forall(_.isActive) || (browserEnabled && !hydrating)
+                asyncContext.forall(_.isActive) || (isLive && !hydrating)
 
               if (renderContext.token == renderToken && renderMayContinue) {
                 result match {
                   case Success(component) =>
-                    target.set(new RoutedComponent(component, renderContext))
+                    show(component)
 
                   // The placeholder set above already holds the server render.
                   case Failure(error) if hydrating =>
@@ -405,7 +449,7 @@ class Router private[router] (
       hydrating: Boolean
   ): Unit = {
     val renderError =
-      browserEnabled || hydrating || config.renderErrorsOnServer
+      isLive || hydrating || config.renderErrorsOnServer
 
     if (!renderError) {
       throw error
@@ -444,6 +488,7 @@ class Router private[router] (
     renderToken += 1
     val token = renderToken
     pendingLoads = 0
+    lasting = None
 
     target match {
       case Some(matches) =>
@@ -534,12 +579,12 @@ class Router private[router] (
     }
 
   private def installPopStateListener(): Unit =
-    if (browserEnabled) {
+    if (isLive) {
       own(history.onPopState(() => restoreHistoryEntry()))
     }
 
   private def schedulePendingScroll(): Unit =
-    if (browserEnabled && pendingScroll.nonEmpty) {
+    if (isLive && pendingScroll.nonEmpty) {
       history.afterPaint { () =>
         pendingScroll.foreach { case (url, fragment) =>
           if (stateProperty.get.url == url && !loadingProperty.get && history.scrollTo(fragment)) {
@@ -561,6 +606,11 @@ class Router private[router] (
   ) extends AbstractCustomComponent
       with AdoptsHydratedContent {
 
+    private val url = Property(renderContext.state.url)
+
+    /** The address has changed, and the page stays. */
+    def moveTo(state: RouterState): Unit = url.set(state.url)
+
     override private[ui] def adoptsHydratedContent: Boolean = child == null
 
     override def compose(): Unit = {
@@ -568,11 +618,13 @@ class Router private[router] (
       // Virtualizing controls need only the current URL and a way to navigate, not the router. The
       // dependency therefore points this way: the router knows UrlScope; scalajs-ui-controls knows
       // no routing.
-      UrlScope.provide(
-        UrlScope(() => renderContext.state.url) { (url, replace) =>
-          renderContext.router.navigate(url, replace)
-        }
-      )(using this)
+      val isLasting = lasting.exists(_ eq this)
+      UrlScope.provide(new UrlScope {
+        def url: String                                        = RoutedComponent.this.url.get
+        def navigate(url: String, replace: Boolean): Unit      = renderContext.router.navigate(url, replace)
+        override def back(url: String): Unit                   = renderContext.router.back(url)
+        override def changes: Option[ReadOnlyProperty[String]] = if (isLasting) Some(RoutedComponent.this.url) else None
+      })(using this)
       Option(child).foreach(Runtime.mount(_, this))
     }
   }
@@ -632,6 +684,13 @@ object Router {
 
   def replace(to: PageAddress)(using component: AbstractComponent): Unit =
     requireCurrent.navigate(to, replace = true)
+
+  /** Leaves the page shown for the one at `path` that it was opened from, see [[Router.back]]. */
+  def back(path: String)(using component: AbstractComponent): Unit =
+    requireCurrent.back(path)
+
+  def back(to: PageAddress)(using component: AbstractComponent): Unit =
+    requireCurrent.back(to)
 
   /** Renders the next match in a nested route chain.
     *
