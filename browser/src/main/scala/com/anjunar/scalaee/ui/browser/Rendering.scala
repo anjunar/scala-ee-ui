@@ -7,8 +7,16 @@ import com.anjunar.scalaee.ui.component.AbstractComponent
   */
 object Rendering {
 
+  /** Whether `component` runs in a browser: it can measure the page and call the DOM. */
   def isBrowser(using component: AbstractComponent): Boolean =
     RenderTree.isBrowser(component)
+
+  /** Whether the handlers of `component`'s tree run: in a browser, and in a tree on a server that a browser shows
+    * (Remote, section 16), not in a server render, which nobody can click. What needs the DOM asks [[isBrowser]], what
+    * needs a user asks this.
+    */
+  def isLive(using component: AbstractComponent): Boolean =
+    RenderTree.isLive(component)
 
   /** Whether `component`'s children still claim the server's nodes. */
   def isHydrating(using component: AbstractComponent): Boolean = {

@@ -16,6 +16,9 @@ trait HtmlNode extends HostNode {
   /** Whether this is a live DOM node, a browser render's, rather than a server render's string node. */
   def isBrowser: Boolean
 
+  /** Whether the tree's handlers run: in a browser, and in a tree on a server that a browser shows ([[Rendering.isLive]]). */
+  def isLive: Boolean = isBrowser
+
   /** Whether `inner` is this node or lies below it; the mutation guard asks (D3). */
   private[ui] def containsNode(inner: HtmlNode): Boolean
 }

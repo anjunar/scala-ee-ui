@@ -13,8 +13,12 @@ import scala.concurrent.duration.FiniteDuration
   * whoever has the turn is on the UI thread. The thread that mounts the tree takes the first turn (`turn`), the tasks and
   * the continuations of its futures take theirs one after the other, on virtual threads. Each tree has a dispatcher of its
   * own, so that a server renders as many pages at once as it has processors.
+  *
+  * `ended` runs at the end of every turn, as its last part: also of the turns that a list or a nested tree takes, which
+  * ask for the dispatcher of the turn they are made in (`Engine.dispatcher`) and find this one. A turn inside a turn is a
+  * part of it and has no end of its own.
   */
-final class TurnDispatcher extends UiDispatcher {
+final class TurnDispatcher(ended: () => Unit = () => ()) extends UiDispatcher {
   private val lock    = new ReentrantLock()
   private val tasks   = new ConcurrentLinkedQueue[() => Unit]()
   private val waiting = new AtomicInteger()
@@ -25,7 +29,9 @@ final class TurnDispatcher extends UiDispatcher {
     lock.lock()
     val before = TurnDispatcher.active.get
     TurnDispatcher.active.set(this)
-    try body
+    try
+      try body
+      finally if (lock.getHoldCount == 1) ended()
     finally {
       if (before == null) TurnDispatcher.active.remove() else TurnDispatcher.active.set(before)
       lock.unlock()

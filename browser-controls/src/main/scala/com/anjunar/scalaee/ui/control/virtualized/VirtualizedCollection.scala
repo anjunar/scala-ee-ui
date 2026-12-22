@@ -74,10 +74,14 @@ abstract class VirtualizedCollection[T](protected val dataSource: ListDataSource
   protected var viewportMeasureScheduled = false
   private var viewportMeasureFrame       = 0
   protected var browserRendering         = false
+
   protected var hydrating                = false
   protected var initialScrollIndex       = -1
   protected var urlPagingStatePresent    = false
   private var displayModeConfigured      = false
+
+  /** Whether its pages are turned and loaded: in a browser, and on a server for a page that a browser shows. */
+  private def live: Boolean = browserRendering || Rendering.isLive(using this)
 
   /** The item list as a remote list, or null.
     */
@@ -275,7 +279,7 @@ abstract class VirtualizedCollection[T](protected val dataSource: ListDataSource
 
       link.own(itemStateRevisionProperty.observe(_ => updateState()))
 
-      if (browserRendering) {
+      if (live) {
         def activate(event: UiEvent): Unit = {
           event.preventDefault()
           if (enabled) setPageOffset(offset)
@@ -291,7 +295,7 @@ abstract class VirtualizedCollection[T](protected val dataSource: ListDataSource
     }
 
   protected def requestPageLoad(start: Int, end: Int): Unit =
-    if (browserRendering) {
+    if (live) {
       currentRemoteItems match {
         case null                                                                       => ()
         case remote if remote.errorProperty.get.nonEmpty                                => ()
@@ -448,7 +452,7 @@ abstract class VirtualizedCollection[T](protected val dataSource: ListDataSource
         // A known empty result is already loaded. Only bootstrap sources that may still have
         // items; otherwise mounting a preloaded empty page repeats the route's request.
         if (
-          browserRendering && remote.loadedLength == 0 &&
+          live && remote.loadedLength == 0 &&
           !remote.totalCountProperty.get.contains(0) &&
           !remote.loadingProperty.get && remote.errorProperty.get.isEmpty
         ) discardResult(remote.reload())
