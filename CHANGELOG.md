@@ -23,6 +23,9 @@ Scala EE UI follows semantic versioning from 1.0.0 ([docs/compatibility.md](docs
 - **A dependent bean dies with its component**: `inject[T]` destroys a `@Dependent` bean, with its `@PreDestroy` and
   its own dependents, when the component that injected it is disposed. 1.1 left it to the container until the page or
   the server render ended, so a helper of a closed window or form kept its resources that long.
+- **No paths of the build in a program**: the position of an `i18n` message names its source file without the path. Until
+  now every message carried the file's whole path into the browser's program, and with it the name of the directory, and
+  often of the person, that built it.
 
 ## 1.1.1 (2026-12-18)
 

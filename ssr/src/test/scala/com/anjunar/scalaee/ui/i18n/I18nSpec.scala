@@ -23,6 +23,13 @@ class I18nSpec extends AnyFlatSpec with UiSuite with Matchers {
     )
   }
 
+  it should "name the message's source file without its path, which every published program would carry" in {
+    val position = i18n"Hello".key.position.get
+
+    position.file shouldBe "I18nSpec.scala"
+    position.line should be > 20
+  }
+
   it should "support explicit placeholder names for expressions" in {
     val user = User("Mira")
 

@@ -72,7 +72,8 @@ private object I18nMacros {
 
     val fingerprint    = fingerprintOf(source, contextValue)
     val position       = Position.ofMacroExpansion
-    val sourceFile     = Expr(position.sourceFile.path)
+    // Its name alone: the path would tell every visitor of a page where on whose computer the program was built.
+    val sourceFile     = Expr(position.sourceFile.name)
     val sourceLine     = Expr(position.startLine + 1)
     val sourceColumn   = Expr(position.startColumn + 1)
     val sourcePosition = '{ MessageSourcePosition($sourceFile, $sourceLine, $sourceColumn) }

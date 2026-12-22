@@ -28,6 +28,7 @@ final case class LocaleFallback(primary: I18nLocale, defaultLocale: I18nLocale =
 
 final case class MessageContext(value: String) extends AnyVal
 final case class MessageFingerprint(value: String) extends AnyVal
+/** Where a message is written, for whoever looks for it: the name of the source file, without its path. */
 final case class MessageSourcePosition(file: String, line: Int, column: Int)
 final case class LocalizedPattern(value: String) extends AnyVal
 final case class MessageArg(name: String, value: Any)
