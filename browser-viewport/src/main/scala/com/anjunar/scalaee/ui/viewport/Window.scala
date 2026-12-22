@@ -11,7 +11,7 @@ import com.anjunar.scalaee.ui.html.Div
 import com.anjunar.scalaee.ui.html.Div.div
 import com.anjunar.scalaee.ui.html.TextComponent.text
 import com.anjunar.scalaee.ui.browser.UiEvent
-import com.anjunar.scalaee.ui.browser.{DomNodes, Rendering}
+import com.anjunar.scalaee.ui.browser.{DomNodes, EventRule, Rendering}
 import com.anjunar.scalaee.ui.html.ElementComponent
 import com.anjunar.scalaee.property.Subscription
 import org.scalajs.dom
@@ -75,8 +75,7 @@ final class Window(conf: Viewport.WindowConf) extends ElementComponent {
               classes = Seq("material-icons", "ui-window__chrome-button")
               buttonType("button")
 
-              onClick { event =>
-                event.stopPropagation()
+              on("click", EventRule.stop) { _ =>
                 conf.onClose.foreach(_(this))
                 conf.closeBehavior match {
                   case Viewport.WindowCloseBehavior.Remove => Viewport.closeWindow(conf)

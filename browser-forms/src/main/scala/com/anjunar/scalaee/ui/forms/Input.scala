@@ -9,8 +9,6 @@ import com.anjunar.scalaee.ui.dsl.DslLayer
 import com.anjunar.scalaee.ui.dsl.DslLayer.render
 import com.anjunar.scalaee.ui.html.ElementComponent
 import com.anjunar.scalaee.ui.html.EventDsl.on
-import org.scalajs.dom
-
 
 class Input(val name: String, val standalone: Boolean = false)
     extends ElementComponent,
@@ -32,19 +30,10 @@ class Input(val name: String, val standalone: Boolean = false)
 
       setAttribute("name", name)
 
-      on("input") { event =>
-        val next = event.raw match {
-          case domEvent: dom.Event =>
-            domEvent.target match {
-              case input: dom.HTMLInputElement => Option(input.value).getOrElse("")
-              case _                           => nativeValue
-            }
-          case _ => nativeValue
-        }
-
+      on("input") { _ =>
         if (editableProperty.get) {
           dirtyProperty.set(true)
-          value.set(Option(next).getOrElse(""))
+          value.set(nativeValue)
         } else {
           setProperty("value", value.get)
         }

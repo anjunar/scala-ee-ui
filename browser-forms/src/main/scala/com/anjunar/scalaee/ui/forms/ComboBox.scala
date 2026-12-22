@@ -19,8 +19,7 @@ import com.anjunar.scalaee.property.path.PropertyPath
 import com.anjunar.scalaee.reflection.TypeToken
 import com.anjunar.scalaee.ui.viewport.Overlay
 import com.anjunar.scalaee.ui.viewport.Overlay.*
-import org.scalajs.dom
-import com.anjunar.scalaee.ui.browser.{Css, Engine, UiEvent}
+import com.anjunar.scalaee.ui.browser.{Css, Engine, EventRule, Keys}
 
 final class ComboBox[T] private (
     val name: String,
@@ -69,6 +68,13 @@ final class ComboBox[T] private (
 
   private val placeholderVisibleProperty: ReadOnlyProperty[Boolean] = computed { selectionProperty().isEmpty }
 
+  // Escape is the list's only while there is one: closed, it goes on to what is around, a dialog for one.
+  private val keysProperty: ReadOnlyProperty[EventRule] = computed {
+    if (openProperty()) { if (editableProperty()) ComboBox.OpenKeys else EventRule.any }
+    else if (editableProperty()) ComboBox.ClosedKeys
+    else EventRule.never
+  }
+
   override def compose(): Unit = {
     configure(using this)
     installObservers()
@@ -90,7 +96,7 @@ final class ComboBox[T] private (
       onClick(_ => toggle())
       on("focus")(_ => focusedProperty.set(true))
       on("blur")(_ => focusedProperty.set(false))
-      on("keydown")(handleKeyDown)
+      on("keydown", keysProperty)(event => handleKey(event.key))
 
       div {
         classes = Seq("ui-combo-box__value")
@@ -150,10 +156,7 @@ final class ComboBox[T] private (
                   div {
                     classes = Seq("ui-combo-box__item")
                     classIf("is-selected", selected)
-                    onClick { event =>
-                      event.stopPropagation()
-                      selectItem(item)
-                    }
+                    on("click", EventRule.stop)(_ => selectItem(item))
 
                     itemRendererProperty.get match {
                       case Some(renderer) =>
@@ -252,23 +255,12 @@ final class ComboBox[T] private (
     else identityProperty.get(left) == identityProperty.get(right)
   }
 
-  private def handleKeyDown(event: UiEvent): Unit =
-    event.raw match {
-      case keyboard: dom.KeyboardEvent if editableProperty.get =>
-        keyboard.key match {
-          case "ArrowDown" | "ArrowUp" =>
-            event.preventDefault()
-            openProperty.set(true)
-          case "Enter" | " " =>
-            event.preventDefault()
-            toggle()
-          case "Escape" if openProperty.get =>
-            event.preventDefault()
-            openProperty.set(false)
-          case _ => ()
-        }
-      case _ if !editableProperty.get => openProperty.set(false)
-      case _                          => ()
+  private def handleKey(key: String): Unit =
+    if (!editableProperty.get) openProperty.set(false)
+    else key match {
+      case "ArrowDown" | "ArrowUp" => openProperty.set(true)
+      case "Enter" | " "           => toggle()
+      case _                       => openProperty.set(false)
     }
 }
 
@@ -277,6 +269,9 @@ object ComboBox {
     (T, ReadOnlyProperty[Boolean]) => AbstractComponent ?=> Unit
   type ValueRenderer[T] = T => AbstractComponent ?=> Unit
   type FooterRenderer   = AbstractComponent ?=> Unit
+
+  private val ClosedKeys = Keys("ArrowDown", "ArrowUp", "Enter", " ").prevent
+  private val OpenKeys   = Keys("ArrowDown", "ArrowUp", "Enter", " ", "Escape").prevent
 
   export Editable.{editable, editable_=, editableProperty}
   export Placeholder.{placeholder, placeholder_=}

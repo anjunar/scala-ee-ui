@@ -7,6 +7,16 @@ Scala EE UI follows semantic versioning from 1.0.0 ([docs/compatibility.md](docs
 - **A page that runs on a server** (`scala-ee-ui-remote`, new, the first part of Scala EE Remote): the same components are
   mounted on the JVM, each turn of the page writes what it changed as one small batch, and a player of 16 KB shows it in
   the browser. What carries the messages is not part of it yet (ARCHITECTURE 16.2).
+- **Listeners say beforehand what they want** (`scala-ee-ui-browser`): `on("keydown", Keys("ArrowDown").plain
+  .ignoreInside(EventRule.Fields).prevent) { … }`, `on("click", PrimaryClick.prevent) { … }`, a rule that follows a
+  property, `declare("submit", EventRule.prevent)` without a handler, and `onWindow`. The browser prevents and stops at
+  once, which a page that runs on a server needs; `UiEvent` tells key, modifiers, button, position, value and checked
+  without the browser's types. `on(name) { … }` with `preventDefault()` stays as it was for pages in the browser
+  ([concepts](docs/guide/concepts.md), ARCHITECTURE 16.3).
+- **Keyboard, router links, sorting and form fields without a browser's event**: `tabs`, `carousel`, `calendar`, the
+  pager, `comboBox`, a table's header, `routerLink`, `drawer`, `overlay`, `form` and `input` run on a page on a server too.
+  A key or click inside a field keeps its meaning only when that field is inside the control: an element around the
+  control that matches no longer counts.
 - **Lists turn their pages without a browser**: a `tableView`, `virtualList` or `dataGrid` on a page that a browser
   shows and a server runs loads and shows the page asked for, by the pager, by `pageIndexProperty` and by
   `pageSizeProperty`. `Rendering.isLive` tells a component whether its handlers run, `isBrowser` whether there is a DOM.

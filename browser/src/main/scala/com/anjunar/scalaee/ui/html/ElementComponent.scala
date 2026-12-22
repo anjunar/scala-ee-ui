@@ -2,6 +2,7 @@ package com.anjunar.scalaee.ui.html
 
 import com.anjunar.scalaee.property.{ReadOnlyProperty, Subscription}
 import com.anjunar.scalaee.ui.browser.{
+  EventRule,
   HostElement,
   HostMutationGuard,
   HtmlHost,
@@ -144,6 +145,19 @@ abstract class ElementComponent
 
   def onDisposable(eventName: String)(handler: UiEvent => Unit): Subscription =
     host.on(eventName)(event => dispatchEvent(handler(event)))
+
+  override def onHandler(eventName: String, rule: EventRule | ReadOnlyProperty[EventRule])(handler: UiEvent => Unit): Unit =
+    own(onDisposable(eventName, rule)(handler))
+
+  override def onDisposable(eventName: String, rule: EventRule | ReadOnlyProperty[EventRule])(
+      handler: UiEvent => Unit
+  ): Subscription =
+    host.on(eventName, rule)(event => dispatchEvent(handler(event)))
+
+  override def onWindowHandler(eventName: String, rule: EventRule | ReadOnlyProperty[EventRule])(
+      handler: UiEvent => Unit
+  ): Unit =
+    own(host.onWindow(eventName, rule)(event => dispatchEvent(handler(event))))
 
   private def dispatchEvent(body: => Unit): Unit =
     if (!isDisposed) environment.dispatch(body)

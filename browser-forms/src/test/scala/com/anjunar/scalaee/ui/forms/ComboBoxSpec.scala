@@ -1,6 +1,6 @@
 package com.anjunar.scalaee.ui.forms
 
-import com.anjunar.scalaee.ui.ssr.{SsrRoot, UiServer}
+import com.anjunar.scalaee.ui.ssr.UiServer
 import com.anjunar.scalaee.ui.component.{AbstractComponent, Runtime}
 import com.anjunar.scalaee.ui.html.ClassDsl.{classIf, classes}
 import com.anjunar.scalaee.ui.dsl.DslLayer.render
@@ -8,7 +8,6 @@ import com.anjunar.scalaee.ui.html.Div.div
 import com.anjunar.scalaee.ui.html.TextComponent.text
 import com.anjunar.scalaee.property.Property
 import com.anjunar.scalaee.property.ListProperty
-import com.anjunar.scalaee.ui.browser.testkit.UiSuite
 import com.anjunar.scalaee.ui.i18n.I18n
 import com.anjunar.scalaee.ui.control.table.TableColumn.*
 import com.anjunar.scalaee.ui.control.table.TableView.tableView
@@ -23,7 +22,7 @@ import scala.scalajs.js.Array
 import com.anjunar.scalaee.ui.control.table.TableColumn
 import com.anjunar.scalaee.ui.control.table.TableView
 
-class ComboBoxSpec extends AnyFlatSpec with UiSuite with Matchers {
+class ComboBoxSpec extends AnyFlatSpec with FormSuite with Matchers {
 
   "ComboBox SSR" should "render its closed value without creating dropdown markup" in {
     val html = UiServer.renderToString()(new ComboRoot {
@@ -44,10 +43,10 @@ class ComboBoxSpec extends AnyFlatSpec with UiSuite with Matchers {
   }
 
   it should "mount its TableView and contextual renderers through the viewport overlay" in {
-    val cursor                    = new SsrRoot()
+    val page                      = newPage()
     var combo: ComboBox[Member]   = null
     var mountedViewport: Viewport = null
-    val root                      = Runtime.mountRoot(
+    val root                      = page.mount(
       new ComboRoot {
         override protected def content(using AbstractComponent): Unit =
           mountedViewport = viewport {
@@ -76,15 +75,13 @@ class ComboBoxSpec extends AnyFlatSpec with UiSuite with Matchers {
               }
             }
           }
-      },
-      cursor,
-      UiServer.environment()
+      }
     )
 
     try {
       combo.selectItem(members.head)
       combo.toggle()
-      val html = cursor.collectHtml()
+      val html = page.html
       html should include("scalajs-ui-viewport-overlay")
       html should include("ui-combo-box__dropdown")
       html should include("ui-combo-box__table")
@@ -104,18 +101,16 @@ class ComboBoxSpec extends AnyFlatSpec with UiSuite with Matchers {
   }
 
   "ComboBox selection" should "use stable identity and adopt replacement item instances" in {
-    val cursor                  = new SsrRoot()
+    val page                    = newPage()
     var combo: ComboBox[Member] = null
-    val root                    = Runtime.mountRoot(
+    val root                    = page.mount(
       new ComboRoot {
         override protected def content(using AbstractComponent): Unit =
           combo = comboBox[Member]("owner", standalone = true) {
             items = members
             identityBy = _.id
           }
-      },
-      cursor,
-      UiServer.environment()
+      }
     )
 
     val original = members.head
@@ -134,9 +129,9 @@ class ComboBoxSpec extends AnyFlatSpec with UiSuite with Matchers {
   }
 
   it should "toggle independent selections in multi-select mode" in {
-    val cursor                  = new SsrRoot()
+    val page                    = newPage()
     var combo: ComboBox[Member] = null
-    val root                    = Runtime.mountRoot(
+    val root                    = page.mount(
       new ComboRoot {
         override protected def content(using AbstractComponent): Unit =
           combo = comboBox[Member]("owners", standalone = true) {
@@ -145,9 +140,7 @@ class ComboBoxSpec extends AnyFlatSpec with UiSuite with Matchers {
             multiSelect = true
             selectionText = values => values.map(_.name).mkString(", ")
           }
-      },
-      cursor,
-      UiServer.environment()
+      }
     )
 
     combo.selectItem(members(0))
@@ -161,9 +154,9 @@ class ComboBoxSpec extends AnyFlatSpec with UiSuite with Matchers {
   }
 
   it should "close and reject user selection while readonly" in {
-    val cursor                  = new SsrRoot()
+    val page                    = newPage()
     var combo: ComboBox[Member] = null
-    val root                    = Runtime.mountRoot(
+    val root                    = page.mount(
       new ComboRoot {
         override protected def content(using AbstractComponent): Unit =
           viewport {
@@ -171,9 +164,7 @@ class ComboBoxSpec extends AnyFlatSpec with UiSuite with Matchers {
               items = members
             }
           }
-      },
-      cursor,
-      UiServer.environment()
+      }
     )
 
     combo.toggle()
@@ -187,18 +178,16 @@ class ComboBoxSpec extends AnyFlatSpec with UiSuite with Matchers {
   }
 
   it should "clear a validation message as soon as an item is picked" in {
-    val cursor                  = new SsrRoot()
+    val page                    = newPage()
     var combo: ComboBox[Member] = null
-    val root                    = Runtime.mountRoot(
+    val root                    = page.mount(
       new ComboRoot {
         override protected def content(using AbstractComponent): Unit =
           combo = comboBox[Member]("owner", standalone = true) {
             items = members
             identityBy = _.id
           }
-      },
-      cursor,
-      UiServer.environment()
+      }
     )
 
     combo.checks.add(Check[Member](I18n.literal("Pick an owner"))(_ == null))
@@ -216,8 +205,8 @@ class ComboBoxSpec extends AnyFlatSpec with UiSuite with Matchers {
     val second                  = members(1)
     val model                   = SelectionModel(Property(first))
     var combo: ComboBox[Member] = null
-    val cursor                  = new SsrRoot()
-    val root                    = Runtime.mountRoot(
+    val page                    = newPage()
+    val root                    = page.mount(
       new ComboRoot {
         override protected def content(using AbstractComponent): Unit =
           form(model) {
@@ -226,9 +215,7 @@ class ComboBoxSpec extends AnyFlatSpec with UiSuite with Matchers {
               identityBy = _.id
             }
           }
-      },
-      cursor,
-      UiServer.environment()
+      }
     )
 
     combo.selectionProperty.snapshot shouldBe Seq(first)
@@ -250,8 +237,8 @@ class ComboBoxSpec extends AnyFlatSpec with UiSuite with Matchers {
     val choices                                            = ListProperty(members*)
     var ownerColumn: TableColumn[Property[Member], Member] = null
     var table: TableView[Property[Member]]                 = null
-    val cursor                                             = new SsrRoot()
-    val root                                               = Runtime.mountRoot(
+    val page                                               = newPage()
+    val root                                               = page.mount(
       new ComboRoot {
         override protected def content(using AbstractComponent): Unit =
           viewport {
@@ -263,15 +250,13 @@ class ComboBoxSpec extends AnyFlatSpec with UiSuite with Matchers {
               }
             }
           }
-      },
-      cursor,
-      UiServer.environment()
+      }
     )
 
-    cursor.collectHtml() should include("ui-table-combo-box-cell__display")
+    page.html should include("ui-table-combo-box-cell__display")
     table.edit(0, ownerColumn) shouldBe true
-    cursor.collectHtml() should include("ui-table-combo-box-cell__editor")
-    cursor.collectHtml() should include("class=\"ui-combo-box\"")
+    page.html should include("ui-table-combo-box-cell__editor")
+    page.html should include("class=\"ui-combo-box\"")
     table.commitEdit(members(1)) shouldBe true
     selected.get shouldBe members(1)
     Runtime.unmount(root)

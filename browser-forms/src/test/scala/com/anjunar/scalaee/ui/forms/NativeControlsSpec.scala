@@ -1,14 +1,12 @@
 package com.anjunar.scalaee.ui.forms
 
-import com.anjunar.scalaee.ui.ssr.{SsrRoot, UiServer}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import com.anjunar.scalaee.ui.component.{AbstractComponent, Runtime}
 import com.anjunar.scalaee.property.Property
-import com.anjunar.scalaee.ui.browser.testkit.UiSuite
 import com.anjunar.scalaee.ui.i18n.I18n
 
-class NativeControlsSpec extends AnyFlatSpec with UiSuite with Matchers {
+class NativeControlsSpec extends AnyFlatSpec with FormSuite with Matchers {
 
   "Native form controls" should "register with a form and bind external properties in both directions" in {
     val name                     = Property("Ada")
@@ -16,14 +14,14 @@ class NativeControlsSpec extends AnyFlatSpec with UiSuite with Matchers {
     val kind                     = Property("CLUB")
     val published                = Property(true)
     val model                    = new ControlModel(name, notes, kind, published)
-    val cursor                   = new SsrRoot()
+    val page                     = newPage()
     var form: Form[ControlModel] = null
     var text: Input              = null
     var area: TextAreaInput      = null
     var select: SelectInput      = null
     var check: CheckboxInput     = null
 
-    val root = Runtime.mountRoot(
+    val root = page.mount(
       new ControlRoot {
         override protected def content(using AbstractComponent): Unit = {
           form = Form.form(model) {
@@ -39,9 +37,7 @@ class NativeControlsSpec extends AnyFlatSpec with UiSuite with Matchers {
             check = CheckboxInput.checkboxInput("published") {} // by name, next to the selectors
           }
         }
-      },
-      cursor,
-      UiServer.environment()
+      }
     )
 
     form.fields.keySet.toSeq shouldBe Seq("name", "notes", "kind", "published")
@@ -49,13 +45,13 @@ class NativeControlsSpec extends AnyFlatSpec with UiSuite with Matchers {
     area.value.get shouldBe "First line\nSecond line"
     select.value.get shouldBe "CLUB"
     check.value.get shouldBe true
-    cursor.collectHtml() should include(
+    page.html should include(
       "<textarea name=\"notes\">First line\nSecond line</textarea>"
     )
-    cursor.collectHtml() should include(
+    page.html should include(
       "<option value=\"CLUB\" selected=\"selected\">Club</option>"
     )
-    check.host.attribute("checked") shouldBe Some("checked")
+    page.shown(check).attribute("checked") shouldBe Some("checked")
 
     name.set("Grace")
     notes.set("Updated")
@@ -65,15 +61,15 @@ class NativeControlsSpec extends AnyFlatSpec with UiSuite with Matchers {
     area.value.get shouldBe "Updated"
     select.value.get shouldBe "FESTIVAL"
     check.value.get shouldBe false
-    cursor.collectHtml() should include(
+    page.html should include(
       "<option value=\"FESTIVAL\" selected=\"selected\">Festival</option>"
     )
-    check.host.attribute("checked") shouldBe None
+    page.shown(check).attribute("checked") shouldBe None
 
-    text.value.set("Augusta")
-    area.value.set("Another note")
-    select.value.set("CLUB")
-    check.value.set(true)
+    page.enter(text, "Augusta")
+    page.enter(area, "Another note")
+    page.enter(select, "CLUB")
+    page.check(check, true)
     name.get shouldBe "Augusta"
     notes.get shouldBe "Another note"
     kind.get shouldBe "CLUB"
@@ -88,8 +84,9 @@ class NativeControlsSpec extends AnyFlatSpec with UiSuite with Matchers {
     var area: TextAreaInput  = null
     var select: SelectInput  = null
     var check: CheckboxInput = null
+    val page                 = newPage()
 
-    val root = Runtime.mountRoot(
+    val root = page.mount(
       new ControlRoot {
         override protected def content(using AbstractComponent): Unit = {
           area = TextAreaInput.textAreaInput("notes", standalone = true) {}
@@ -103,9 +100,7 @@ class NativeControlsSpec extends AnyFlatSpec with UiSuite with Matchers {
           ) {}
           check = CheckboxInput.checkboxInput("published", standalone = true) {}
         }
-      },
-      new SsrRoot(),
-      UiServer.environment()
+      }
     )
 
     area.value.get shouldBe "Initial"
@@ -113,16 +108,16 @@ class NativeControlsSpec extends AnyFlatSpec with UiSuite with Matchers {
     area.checks.add(Check[String](I18n.literal("Required"))(_.isBlank))
     area.validate() shouldBe false
     area.messages.get shouldBe Vector("Required")
-    area.value.set("Ready")
+    page.enter(area, "Ready")
     source.get shouldBe "Ready"
     area.validate() shouldBe true
 
     area.editable = false
     select.editable = false
     check.editable = false
-    area.host.attribute("readonly") shouldBe Some("readonly")
-    select.host.attribute("disabled") shouldBe Some("disabled")
-    check.host.attribute("disabled") shouldBe Some("disabled")
+    page.shown(area).attribute("readonly") shouldBe Some("readonly")
+    page.shown(select).attribute("disabled") shouldBe Some("disabled")
+    page.shown(check).attribute("disabled") shouldBe Some("disabled")
 
     Runtime.unmount(root)
   }

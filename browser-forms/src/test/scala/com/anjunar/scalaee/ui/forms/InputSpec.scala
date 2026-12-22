@@ -1,6 +1,6 @@
 package com.anjunar.scalaee.ui.forms
 
-import com.anjunar.scalaee.ui.browser.testkit.{TestElement, TestRender, TestRoot, UiSuite}
+import com.anjunar.scalaee.ui.browser.testkit.{TestElement, TestRender, TestRoot}
 import com.anjunar.scalaee.ui.component.{AbstractComponent, Runtime}
 import com.anjunar.scalaee.ui.forms.Input.*
 import org.scalatest.flatspec.AnyFlatSpec
@@ -12,7 +12,7 @@ import scala.scalajs.js
   * and push it to the model", "take the model value for a control the user did not touch") asked a hydrating test
   * cursor for nodes it made up; they claim real server nodes in the Playwright suite now (test/forms.spec.mjs, D10).
   */
-class InputSpec extends AnyFlatSpec with UiSuite with Matchers {
+class InputSpec extends AnyFlatSpec with FormSuite with Matchers {
 
   "Input" should "treat an undefined native value as empty during input events" in {
     onJavaScriptOnly()
@@ -36,17 +36,18 @@ class InputSpec extends AnyFlatSpec with UiSuite with Matchers {
   }
 
   "Hydrating form controls" should "synchronize readonly state when editability changes" in {
-    var inputHost: TestElement = null
-    val testRoot = new TestRoot(onCreate = host => if (host.tagName == "input") inputHost = host)
-    val root     = new InputRoot {
+    var control: Input = null
+    val page           = newPage()
+    val root           = page.mount(new InputRoot {
       override protected def content(using AbstractComponent): Unit =
-        input("name", standalone = true) {
+        control = input("name", standalone = true) {
           editable = false
         }
-    }
-    TestRender.mount(root, testRoot)
+    })
 
-    inputHost.property[Boolean]("readOnly") shouldBe Some(true)
+    page.shown(control).property[Boolean]("readOnly") shouldBe Some(true)
+    control.editableProperty.set(true)
+    page.shown(control).property[Boolean]("readOnly") shouldBe Some(false)
 
     Runtime.unmount(root)
   }

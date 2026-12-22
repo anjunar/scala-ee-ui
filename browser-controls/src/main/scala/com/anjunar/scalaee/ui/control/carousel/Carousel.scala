@@ -2,7 +2,6 @@ package com.anjunar.scalaee.ui.control.carousel
 
 import com.anjunar.scalaee.ui.browser.Rendering
 import com.anjunar.scalaee.ui.html.ElementComponent
-import com.anjunar.scalaee.ui.control.KeyboardEvents
 import com.anjunar.scalaee.ui.control.carousel.Carousel.Renderer
 import com.anjunar.scalaee.ui.control.carousel.CarouselSlide.carouselSlide
 import com.anjunar.scalaee.ui.component.AbstractComponent
@@ -15,7 +14,7 @@ import com.anjunar.scalaee.ui.html.Button.*
 import com.anjunar.scalaee.ui.statement.when
 import com.anjunar.scalaee.ui.html.Div.div
 import com.anjunar.scalaee.ui.html.TextComponent.text
-import com.anjunar.scalaee.ui.browser.UiEvent
+import com.anjunar.scalaee.ui.browser.{EventRule, Keys}
 import com.anjunar.scalaee.property.{Subscription, ListProperty, Property, ReadOnlyProperty}
 import com.anjunar.scalaee.ui.statement.dynamic
 
@@ -118,7 +117,7 @@ final class Carousel[T] private[carousel] (
       setAttribute("role", "region")
       setAttribute("aria-roledescription", "carousel")
       setAttribute("tabindex", "0")
-      on("keydown")(handleKeyDown)
+      on("keydown", Carousel.NavigationKeys)(event => handleKey(event.key))
 
       div {
         classes = Seq("ui-carousel__viewport")
@@ -340,30 +339,23 @@ final class Carousel[T] private[carousel] (
   private def bumpNavigationRevision(): Unit =
     navigationRevisionProperty.set(navigationRevisionProperty.get + 1)
 
-  /** The section is the focus target, but slide content bubbles to it as well: a text field or an
-    * ARIA widget inside a slide keeps its own arrow and Home/End keys.
-    */
-  private def handleKeyDown(event: UiEvent): Unit =
-    if (KeyboardEvents.isPlain(event) && KeyboardEvents.targetAcceptsNavigation(event))
-      KeyboardEvents.key(event).foreach {
-        case "ArrowRight" =>
-          event.preventDefault()
-          next()
-        case "ArrowLeft" =>
-          event.preventDefault()
-          previous()
-        case "Home" =>
-          event.preventDefault()
-          goTo(0)
-        case "End" =>
-          event.preventDefault()
-          goTo(slideCount - 1)
-        case _ => ()
-      }
+  private def handleKey(key: String): Unit =
+    key match {
+      case "ArrowRight" => next()
+      case "ArrowLeft"  => previous()
+      case "Home"       => goTo(0)
+      case _            => goTo(slideCount - 1)
+    }
 }
 
 object Carousel {
   type Renderer[T] = (T, Int) => AbstractComponent ?=> Unit
+
+  /** The section is the focus target, but slide content bubbles to it as well: a text field or an
+    * ARIA widget inside a slide keeps its own arrow and Home/End keys.
+    */
+  private val NavigationKeys =
+    Keys("ArrowRight", "ArrowLeft", "Home", "End").plain.ignoreInside(EventRule.Widgets).prevent
 
   private def emptyRenderer[T]: Renderer[T] =
     (_: T, _: Int) => (_: AbstractComponent) ?=> ()

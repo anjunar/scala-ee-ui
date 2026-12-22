@@ -1,7 +1,6 @@
 package com.anjunar.scalaee.ui.forms
 
 import com.anjunar.scalaee.property.Property
-import com.anjunar.scalaee.ui.browser.testkit.UiSuite
 import com.anjunar.scalaee.ui.component.Runtime
 import com.anjunar.scalaee.ui.dsl.DslLayer.render
 import com.anjunar.scalaee.ui.forms.Input.input
@@ -9,13 +8,12 @@ import com.anjunar.scalaee.ui.forms.InputContainer.inputContainer
 import com.anjunar.scalaee.ui.forms.SubForm.subForm
 import com.anjunar.scalaee.ui.html.ElementComponent
 import com.anjunar.scalaee.ui.i18n.{I18n, I18nLocale, I18nResolver, I18nRuntime, MessageCatalog, i18n}
-import com.anjunar.scalaee.ui.ssr.{SsrRoot, UiServer}
 import org.scalatest.funsuite.AnyFunSuite
 
 /** Validation's messages in the tree's locale (D9): Validation renders its own templates for the locale, and the UI's
   * catalogue may still translate a custom text, as it translated 1.x's messages.
   */
-class FormValidationI18nSpec extends AnyFunSuite with UiSuite {
+class FormValidationI18nSpec extends AnyFunSuite with FormSuite {
   private val de                          = I18nLocale("de")
   private def runtime(locale: I18nLocale) = I18nRuntime(
     Property(locale),
@@ -31,8 +29,8 @@ class FormValidationI18nSpec extends AnyFunSuite with UiSuite {
     var form: Form[ValidationPerson] = null
     var name: Input                  = null
     var email: Input                 = null
-    val cursor                       = new SsrRoot()
-    val root                         = Runtime.mountRoot(
+    val page                         = newPage(language)
+    val root                         = page.mount(
       new ElementComponent {
         val tagName = "main"
         override def compose(): Unit =
@@ -44,9 +42,7 @@ class FormValidationI18nSpec extends AnyFunSuite with UiSuite {
               }
             }
           }
-      },
-      cursor,
-      UiServer.environment(language)
+      }
     )
   }
 
@@ -61,7 +57,7 @@ class FormValidationI18nSpec extends AnyFunSuite with UiSuite {
       language.setLocale(de)
       assert(page.name.messages.get == Vector("Der Name fehlt"))
       assert(page.email.messages.get == Vector("muss eine korrekt formatierte E-Mail-Adresse sein"))
-      assert(page.cursor.collectHtml().contains("Der Name fehlt"))
+      assert(page.page.html.contains("Der Name fehlt"))
 
       page.email.value.set("ada@example.org")
       assert(page.email.messages.get.isEmpty)
@@ -80,7 +76,7 @@ class FormValidationI18nSpec extends AnyFunSuite with UiSuite {
       page.form.clearErrors()
       language.setLocale(I18nLocale.En)
       assert(page.name.messages.get.isEmpty && page.email.messages.get.isEmpty)
-      assert(!page.cursor.collectHtml().contains("Already registered"))
+      assert(!page.page.html.contains("Already registered"))
     } finally Runtime.unmount(page.root)
   }
 

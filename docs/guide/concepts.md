@@ -72,6 +72,26 @@ Control flow is a component too, so that what it shows comes and goes with its l
 
 They are in `com.anjunar.scalaee.ui.statement` and the same on every platform.
 
+## Events (browser)
+
+`onClick` and `on("keydown")` take a handler. A listener that wants only some of the events, or that keeps the browser
+from doing what it does by itself, says so with a rule (since 1.3):
+
+```scala
+on("keydown", Keys("ArrowDown", "ArrowUp").plain.ignoreInside(EventRule.Fields).prevent) { event => move(event.key) }
+on("click", PrimaryClick.prevent) { _ => open() }
+declare("submit", EventRule.prevent)
+onWindow("keydown", Keys("Escape")) { _ => close() }
+```
+
+`plain` leaves shortcuts and what an input method composes alone, `ignoreInside` what happens in a text field inside the
+element, `prevent` and `stop` are `preventDefault()` and `stopPropagation()`. A property in place of the rule follows the
+page's state. The handler reads `event.key`, `event.shift`, `event.button`, `event.value`, `event.checked` and the like;
+`event.raw` is the browser's own event, for code that runs in a browser only.
+
+The same can be written with `preventDefault()` in the handler as long as the page runs in the browser. On a page that
+runs on a server the browser has gone on when the handler hears of the event, so there the rule is the only way.
+
 ## Lifetime
 
 A component is composed once, lives while it is mounted, and is disposed when its parent removes it or its root

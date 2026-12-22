@@ -7,7 +7,8 @@ import com.anjunar.scalaee.ui.context.Context
 import com.anjunar.scalaee.ui.dsl.DslLayer
 import com.anjunar.scalaee.ui.dsl.DslLayer.render
 import com.anjunar.scalaee.ui.html.ElementComponent
-import com.anjunar.scalaee.ui.html.EventDsl.on
+import com.anjunar.scalaee.ui.html.EventDsl.declare
+import com.anjunar.scalaee.ui.browser.EventRule
 import com.anjunar.scalaee.ui.forms.Form.FormContext
 import com.anjunar.scalaee.ui.i18n.I18n
 
@@ -52,7 +53,7 @@ class Form[M](
       FormContext.provide(this)
       checkModel()
       bindEditableState()
-      on("submit")(_.preventDefault())
+      declare("submit", EventRule.prevent)
     }
   }
 }

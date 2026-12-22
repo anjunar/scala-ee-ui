@@ -1,6 +1,6 @@
 package com.anjunar.scalaee.ui.browser
 
-import com.anjunar.scalaee.property.Subscription
+import com.anjunar.scalaee.property.{ReadOnlyProperty, Subscription}
 import com.anjunar.scalaee.ui.component.HostNode
 import com.anjunar.scalaee.ui.html.{BrowserHeadSink, HeadSink}
 import org.scalajs.dom
@@ -108,6 +108,15 @@ final class DomHostElement(private[ui] val node: dom.Element) extends HostElemen
     node.addEventListener(eventName, listener)
     Subscription.onClose(node.removeEventListener(eventName, listener))
   }
+
+  override def onWindow(eventName: String, rule: EventRule | ReadOnlyProperty[EventRule])(handler: UiEvent => Unit): Subscription =
+    if (!UiBrowser.hasWindow) Subscription.empty
+    else {
+      val window                                  = dom.window
+      val listener: js.Function1[dom.Event, Unit] = event => EventRule.now(rule).at(this)(new DomUiEvent(event))(handler)
+      window.addEventListener(eventName, listener)
+      Subscription.onClose(window.removeEventListener(eventName, listener))
+    }
 
   def renderHtml(): String = node.outerHTML
 

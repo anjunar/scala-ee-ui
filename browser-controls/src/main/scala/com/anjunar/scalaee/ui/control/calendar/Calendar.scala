@@ -2,7 +2,6 @@ package com.anjunar.scalaee.ui.control.calendar
 
 import com.anjunar.scalaee.ui.control.DomElements
 import com.anjunar.scalaee.ui.html.ElementComponent
-import com.anjunar.scalaee.ui.control.KeyboardEvents
 import com.anjunar.scalaee.ui.component.AbstractComponent
 import com.anjunar.scalaee.ui.html.AttributeDsl.{setAttribute as setDslAttribute}
 import com.anjunar.scalaee.ui.html.ClassDsl.{addClass, classIf, classes}
@@ -12,7 +11,7 @@ import com.anjunar.scalaee.ui.html.Button.{button, buttonType}
 import com.anjunar.scalaee.ui.html.Div.div
 import com.anjunar.scalaee.ui.html.Span.span
 import com.anjunar.scalaee.ui.html.TextComponent.text
-import com.anjunar.scalaee.ui.browser.{Engine, UiEvent}
+import com.anjunar.scalaee.ui.browser.{Engine, Keys}
 import com.anjunar.scalaee.property.{Property, ReadOnlyProperty}
 
 import java.time.{DayOfWeek, LocalDate, YearMonth}
@@ -163,7 +162,7 @@ final class Calendar(
           label =>
             setDslAttribute("aria-label", label)
         })
-        on("keydown")(handleKeyDown)
+        on("keydown", Calendar.NavigationKeys)(event => handleKey(event.key, year = event.shift))
 
         div {
           classes = Seq("ui-calendar__weekdays")
@@ -242,35 +241,28 @@ final class Calendar(
       .getOrElse(month.atDay(1))
   }
 
-  private def handleKeyDown(event: UiEvent): Unit =
-    if (KeyboardEvents.isPlain(event)) {
-      val focused = focusedDateProperty.get
-      val year    = KeyboardEvents.shift(event)
-      val target  = KeyboardEvents.key(event).collect {
-        case "ArrowLeft"        => focused.minusDays(1)
-        case "ArrowRight"       => focused.plusDays(1)
-        case "ArrowUp"          => focused.minusWeeks(1)
-        case "ArrowDown"        => focused.plusWeeks(1)
-        case "Home"             => focused.minusDays(weekPosition(focused).toLong)
-        case "End"              => focused.plusDays((6 - weekPosition(focused)).toLong)
-        case "PageUp" if year   => focused.minusYears(1)
-        case "PageUp"           => focused.minusMonths(1)
-        case "PageDown" if year => focused.plusYears(1)
-        case "PageDown"         => focused.plusMonths(1)
-        case "Enter" | " "      => focused
-      }
-      target.foreach { date =>
-        event.preventDefault()
-        KeyboardEvents.key(event) match {
-          case Some("Enter" | " ") =>
-            select(date)
-          case _ =>
-            focusedDateProperty.set(date)
-            showMonth(YearMonth.from(date))
-            focusDay(date)
-        }
-      }
+  private def handleKey(key: String, year: Boolean): Unit = {
+    val focused = focusedDateProperty.get
+    key match {
+      case "ArrowLeft"        => moveTo(focused.minusDays(1))
+      case "ArrowRight"       => moveTo(focused.plusDays(1))
+      case "ArrowUp"          => moveTo(focused.minusWeeks(1))
+      case "ArrowDown"        => moveTo(focused.plusWeeks(1))
+      case "Home"             => moveTo(focused.minusDays(weekPosition(focused).toLong))
+      case "End"              => moveTo(focused.plusDays((6 - weekPosition(focused)).toLong))
+      case "PageUp" if year   => moveTo(focused.minusYears(1))
+      case "PageUp"           => moveTo(focused.minusMonths(1))
+      case "PageDown" if year => moveTo(focused.plusYears(1))
+      case "PageDown"         => moveTo(focused.plusMonths(1))
+      case _                  => select(focused)
     }
+  }
+
+  private def moveTo(date: LocalDate): Unit = {
+    focusedDateProperty.set(date)
+    showMonth(YearMonth.from(date))
+    focusDay(date)
+  }
 
   private def weekPosition(date: LocalDate): Int =
     Math.floorMod(date.getDayOfWeek.getValue - firstDayOfWeekProperty.get.getValue, 7)
@@ -285,6 +277,9 @@ final class Calendar(
 }
 
 object Calendar {
+
+  private val NavigationKeys =
+    Keys("ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown", "Enter", " ").plain.prevent
 
   /** Today in the local time of the browser or server. java.time's own clock would need a time-zone
     * database.

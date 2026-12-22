@@ -2,7 +2,6 @@ package com.anjunar.scalaee.ui.control.tabs
 
 import com.anjunar.scalaee.ui.browser.Rendering
 import com.anjunar.scalaee.ui.html.ElementComponent
-import com.anjunar.scalaee.ui.control.KeyboardEvents
 import com.anjunar.scalaee.ui.control.tabs.Tabs
 import com.anjunar.scalaee.ui.control.tabs.Tabs.{RenderMode, TabSpec}
 import com.anjunar.scalaee.ui.component.{AbstractComponent, AbstractCustomComponent}
@@ -12,7 +11,7 @@ import com.anjunar.scalaee.ui.dsl.DslLayer
 import com.anjunar.scalaee.ui.html.EventDsl.{on, onClick}
 import com.anjunar.scalaee.ui.html.Button.{button, buttonType}
 import com.anjunar.scalaee.ui.html.Div.div
-import com.anjunar.scalaee.ui.browser.{DomNodes, HostElement, UiEvent}
+import com.anjunar.scalaee.ui.browser.{DomNodes, HostElement, Keys}
 import com.anjunar.scalaee.property.{computed, ListProperty, Property, ReadOnlyProperty}
 import com.anjunar.scalaee.ui.statement.dynamic
 import com.anjunar.scalaee.ui.statement.foreachIndexed
@@ -67,7 +66,7 @@ final class Tabs(
         // Arrow and Home/End keys act on the focused tab (WAI-ARIA tabs pattern). Listening on the
         // tablist rather than the section keeps them away from panel content: an input inside a
         // panel must keep its caret movement.
-        on("keydown")(handleKeyDown)
+        on("keydown", Tabs.NavigationKeys)(event => handleKey(event.key))
 
         foreachIndexed(tabsProperty) { (tab, index) =>
           val active = computed(selectedIndexProperty() == index())
@@ -156,21 +155,12 @@ final class Tabs(
       Some(tabsProperty(index) -> index)
     }
 
-  private def handleKeyDown(event: UiEvent): Unit =
-    if (KeyboardEvents.isPlain(event)) KeyboardEvents.key(event).foreach {
-      case "ArrowRight" | "ArrowDown" =>
-        event.preventDefault()
-        setSelectedIndex(getSelectedIndex + 1)
-      case "ArrowLeft" | "ArrowUp" =>
-        event.preventDefault()
-        setSelectedIndex(getSelectedIndex - 1)
-      case "Home" =>
-        event.preventDefault()
-        setSelectedIndex(0)
-      case "End" =>
-        event.preventDefault()
-        setSelectedIndex(tabsProperty.size - 1)
-      case _ => ()
+  private def handleKey(key: String): Unit =
+    key match {
+      case "ArrowRight" | "ArrowDown" => setSelectedIndex(getSelectedIndex + 1)
+      case "ArrowLeft" | "ArrowUp"    => setSelectedIndex(getSelectedIndex - 1)
+      case "Home"                     => setSelectedIndex(0)
+      case _                          => setSelectedIndex(tabsProperty.size - 1)
     }
 }
 
@@ -181,6 +171,9 @@ object Tabs {
     case ActiveOnly
     case KeepMountedHidden
   }
+
+  private val NavigationKeys =
+    Keys("ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp", "Home", "End").plain.prevent
 
   private val idSequence = new AtomicLong()
 

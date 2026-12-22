@@ -1,7 +1,7 @@
 package com.anjunar.scalaee.ui.control.table
 
 import com.anjunar.scalaee.ui.control.data.ListDataSource
-import com.anjunar.scalaee.ui.browser.{Css, Rendering}
+import com.anjunar.scalaee.ui.browser.{Css, EventRule, Rendering}
 import com.anjunar.scalaee.ui.control.virtualized.{CollectionDisplayMode, CrawlableCollection, FixedRowGeometry, ItemGeometry, MeasuredRowGeometry, VirtualizedCollection}
 import com.anjunar.scalaee.ui.component.AbstractComponent
 import com.anjunar.scalaee.ui.control.data.{RemoteListChange, RemoteSort}
@@ -270,6 +270,9 @@ final class TableView[S] private (
             column,
             this,
             additive => toggleSort(column, additive),
+            headerStateRevisionProperty.map(_ =>
+              if (isRemoteSortable(typedColumn)) TableColumnReorderGesture.SortKeys else EventRule.never
+            ),
             browser
           )
         )
@@ -1632,7 +1635,7 @@ final class TableView[S] private (
   def sort(): Boolean = canRequestSort && applyRemoteSorting(currentRemoteSorting)
 
   private def canRequestSort: Boolean =
-    browserRendering && scrollNavigationMounted && canMoveColumns &&
+    live && (scrollNavigationMounted || !browserRendering) && canMoveColumns &&
       Option(currentRemoteItems).exists(_.supportsSorting)
 
   private def applyRemoteSorting(next: Vector[RemoteSort]): Boolean =

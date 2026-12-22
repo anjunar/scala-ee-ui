@@ -2,9 +2,9 @@ package com.anjunar.scalaee.ui.viewport
 
 import com.anjunar.scalaee.ui.component.{AbstractComponent, AbstractCustomComponent}
 import com.anjunar.scalaee.ui.dsl.DslLayer
-import com.anjunar.scalaee.ui.html.EventDsl.onClick
+import com.anjunar.scalaee.ui.html.EventDsl.declare
 import com.anjunar.scalaee.ui.html.StyleDsl.*
-import com.anjunar.scalaee.ui.browser.{DomNodes, Rendering}
+import com.anjunar.scalaee.ui.browser.{DomNodes, EventRule, Rendering}
 import com.anjunar.scalaee.ui.html.ElementComponent
 import com.anjunar.scalaee.property.{Subscription, Property, ReadOnlyProperty}
 import org.scalajs.dom
@@ -22,7 +22,7 @@ final class Overlay private[viewport] (conf: Viewport.OverlayConf) extends Eleme
       style {
         zIndex = conf.zIndex.toString
       }
-      onClick(_.stopPropagation())
+      declare("click", EventRule.stop)
       conf.body(using this)
     }
 

@@ -1,6 +1,6 @@
 package com.anjunar.scalaee.ui.browser
 
-import com.anjunar.scalaee.property.Subscription
+import com.anjunar.scalaee.property.{ReadOnlyProperty, Subscription}
 import com.anjunar.scalaee.ui.component.HostNode
 import com.anjunar.scalaee.ui.html.HeadSink
 
@@ -56,6 +56,14 @@ trait HostElement extends HtmlNode, NodeParent {
   def on(eventName: String)(handler: UiEvent => Unit): Subscription = Subscription.empty
   def onClick(handler: UiEvent => Unit): Subscription               = on("click")(handler)
 
+  /** Listens under a rule, which the browser applies as the event happens; a property's rule is the one it holds then. */
+  def on(eventName: String, rule: EventRule | ReadOnlyProperty[EventRule])(handler: UiEvent => Unit): Subscription =
+    on(eventName)(event => EventRule.now(rule).at(this)(event)(handler))
+
+  /** Listens at the window that shows this element. */
+  def onWindow(eventName: String, rule: EventRule | ReadOnlyProperty[EventRule])(handler: UiEvent => Unit): Subscription =
+    Subscription.empty
+
   /** The single value of a `<textarea>` (1.x `TextAreaContent.attach`). */
   private[ui] def attachTextAreaContent(initial: String, hydrating: Boolean): TextAreaContent
 
@@ -89,10 +97,51 @@ trait CommentNode extends HtmlNode {
   def text: String
 }
 
+/** What a handler gets: what happened, the same on every backend. `raw` is the browser's own event, for code that runs in
+  * a browser only.
+  *
+  * On a page that runs on a server the browser has gone on when a handler hears of an event, so that `preventDefault()`
+  * comes too late there; the listener's [[EventRule]] says it beforehand.
+  */
 trait UiEvent {
   def raw: Any
   def preventDefault(): Unit
   def stopPropagation(): Unit
+
+  /** The key of a key event, as the browser names it: `"a"`, `"Enter"`, `" "`; empty for any other event. */
+  def key: String = NativeEvent.text(raw, "key")
+
+  def shift: Boolean = NativeEvent.flag(raw, "shiftKey")
+  def ctrl: Boolean  = NativeEvent.flag(raw, "ctrlKey")
+  def alt: Boolean   = NativeEvent.flag(raw, "altKey")
+  def meta: Boolean  = NativeEvent.flag(raw, "metaKey")
+
+  /** The button of a mouse or pointer event, 0 for the main one; -1 for any other event. */
+  def button: Int = NativeEvent.number(raw, "button", -1).toInt
+
+  /** Where in the window a mouse or pointer event happened, in CSS pixels. */
+  def x: Double = NativeEvent.number(raw, "clientX", 0)
+  def y: Double = NativeEvent.number(raw, "clientY", 0)
+
+  /** What the listening field holds: the text of an `<input>` or `<textarea>`, the chosen value of a `<select>`; empty
+    * for an element that is no field.
+    */
+  def value: String = NativeEvent.ofListener(raw, "value") match {
+    case text: String => text
+    case _            => ""
+  }
+
+  /** Whether the listening checkbox or radio button is checked. */
+  def checked: Boolean = NativeEvent.ofListener(raw, "checked") == true
+
+  /** Whether a listener has prevented what the browser does by default. */
+  def isPrevented: Boolean = NativeEvent.flag(raw, "defaultPrevented")
+
+  // What a rule asks besides.
+  private[ui] def isComposing: Boolean                = NativeEvent.flag(raw, "isComposing")
+  private[ui] def isRepeated: Boolean                 = NativeEvent.flag(raw, "repeat")
+  private[ui] def isOnListener: Boolean               = NativeEvent.isOnListener(raw)
+  private[ui] def isInside(selector: String): Boolean = NativeEvent.isInside(raw, selector)
 }
 
 final class HostWriteBlocked extends IllegalStateException("The host is protected from UI mutations.")

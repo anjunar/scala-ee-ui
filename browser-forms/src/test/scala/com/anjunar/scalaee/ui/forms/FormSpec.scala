@@ -1,7 +1,6 @@
 package com.anjunar.scalaee.ui.forms
 
 import com.anjunar.scalaee.property.Property
-import com.anjunar.scalaee.ui.browser.testkit.UiSuite
 import com.anjunar.scalaee.ui.component.{AbstractComponent, Runtime}
 import com.anjunar.scalaee.ui.forms.ArrayForm.*
 import com.anjunar.scalaee.ui.forms.FieldSet.fieldSet
@@ -11,13 +10,13 @@ import com.anjunar.scalaee.ui.forms.InputContainer.inputContainer
 import com.anjunar.scalaee.ui.forms.SubForm.subForm
 import com.anjunar.scalaee.ui.html.TextComponent
 import com.anjunar.scalaee.ui.i18n.{I18n, RuntimeMessage}
-import com.anjunar.scalaee.ui.ssr.{SsrRoot, UiServer}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import scala.concurrent.Promise
 
-class FormSpec extends AnyFlatSpec with UiSuite with Matchers {
+class FormSpec extends AnyFlatSpec with FormSuite with Matchers {
+  private var page: FormPage = null
 
   "Form" should "bind model properties bidirectionally and move bindings on model replacement" in {
     val first = Person()
@@ -36,12 +35,12 @@ class FormSpec extends AnyFlatSpec with UiSuite with Matchers {
     nameInput.name shouldBe "name"
     nameInput.value.get shouldBe "Ada"
 
-    nameInput.value.set("Augusta")
+    page.enter(nameInput, "Augusta")
     first.name.get shouldBe "Augusta"
 
     mountedForm.setModel(second)
     nameInput.value.get shouldBe "Grace"
-    nameInput.value.set("Hopper")
+    page.enter(nameInput, "Hopper")
     second.name.get shouldBe "Hopper"
     first.name.get shouldBe "Augusta"
 
@@ -60,7 +59,7 @@ class FormSpec extends AnyFlatSpec with UiSuite with Matchers {
     }
 
     nameInput.value.get shouldBe "Ada"
-    nameInput.value.set("Augusta")
+    page.enter(nameInput, "Augusta")
     person.name.get shouldBe "Augusta"
 
     Runtime.unmount(root)
@@ -106,10 +105,10 @@ class FormSpec extends AnyFlatSpec with UiSuite with Matchers {
     }
 
     streetInput.value.get shouldBe "Analytical Engine Way"
-    streetInput.value.set("Compiler Street")
+    page.enter(streetInput, "Compiler Street")
     person.address.get.street.get shouldBe "Compiler Street"
 
-    streetInput.value.set("")
+    page.enter(streetInput, "")
     mountedForm.validate() shouldBe false
     streetInput.messages.get shouldBe Vector("Street is required")
 
@@ -140,7 +139,7 @@ class FormSpec extends AnyFlatSpec with UiSuite with Matchers {
     next.street.set("Second")
     person.address.set(next)
     streetInput.value.get shouldBe "Second"
-    streetInput.value.set("Third")
+    page.enter(streetInput, "Third")
     next.street.get shouldBe "Third"
 
     Runtime.unmount(root)
@@ -168,7 +167,7 @@ class FormSpec extends AnyFlatSpec with UiSuite with Matchers {
     member.address.set(Some(first))
     nested.value.get shouldBe first
     streetInput.value.get shouldBe "First"
-    streetInput.value.set("Edited")
+    page.enter(streetInput, "Edited")
     first.street.get shouldBe "Edited"
 
     nested.clearForm()
@@ -177,7 +176,7 @@ class FormSpec extends AnyFlatSpec with UiSuite with Matchers {
 
     nested.newInstance()
     member.address.get.map(_.street.get) shouldBe Some("")
-    streetInput.value.set("New")
+    page.enter(streetInput, "New")
     member.address.get.map(_.street.get) shouldBe Some("New")
 
     Runtime.unmount(root)
@@ -196,9 +195,9 @@ class FormSpec extends AnyFlatSpec with UiSuite with Matchers {
     nicknameInput.value.get shouldBe ""
     resident.nickname.set(Some("Ada"))
     nicknameInput.value.get shouldBe "Ada"
-    nicknameInput.value.set("Grace")
+    page.enter(nicknameInput, "Grace")
     resident.nickname.get shouldBe Some("Grace")
-    nicknameInput.value.set("  ")
+    page.enter(nicknameInput, "  ")
     resident.nickname.get shouldBe None
     resident.nickname.set(Some("Lin"))
     nicknameInput.value.get shouldBe "Lin"
@@ -229,7 +228,7 @@ class FormSpec extends AnyFlatSpec with UiSuite with Matchers {
     person.tags.insert(1, "logic")
     tagsForm.itemControls.map(_.value.get) shouldBe Seq("math", "logic", "compilers")
 
-    tagsForm.itemControls.head.asInstanceOf[Input].value.set("algebra")
+    page.enter(tagsForm.itemControls.head.asInstanceOf[Input], "algebra")
     person.tags.snapshot shouldBe Seq("algebra", "logic", "compilers")
 
     Runtime.unmount(root)
@@ -254,7 +253,7 @@ class FormSpec extends AnyFlatSpec with UiSuite with Matchers {
     links.itemControls.map(_.value.get) shouldBe Seq(first)
     val firstUrl = urlInput(links, 0)
     firstUrl.value.get shouldBe "https://a.example"
-    firstUrl.value.set("https://b.example")
+    page.enter(firstUrl, "https://b.example")
     first.url.get shouldBe "https://b.example"
 
     customer.links.add(CustomerLink())
@@ -288,14 +287,14 @@ class FormSpec extends AnyFlatSpec with UiSuite with Matchers {
     mountedForm.fields.keySet.toSeq shouldBe Seq("identity", "name")
     group.fields.keySet.toSeq shouldBe Seq("name")
     nameInput.value.get shouldBe "Ada"
-    nameInput.value.set("Augusta")
+    page.enter(nameInput, "Augusta")
     person.name.get shouldBe "Augusta"
 
-    nameInput.value.set("")
+    page.enter(nameInput, "")
     mountedForm.validate() shouldBe false
     nameInput.messages.get shouldBe Vector("Name is required")
 
-    nameInput.value.set("Ada")
+    page.enter(nameInput, "Ada")
     mountedForm.setServerViolations(Seq(ServerViolation.of("Taken", "name")))
     nameInput.messages.get shouldBe Vector("Taken")
     mountedForm.setServerViolations(Seq(ServerViolation.of("Taken in group", "identity", "name")))
@@ -368,7 +367,7 @@ class FormSpec extends AnyFlatSpec with UiSuite with Matchers {
     nameInput.dirtyProperty.set(true)
     nameInput.messages.get shouldBe Vector("Already registered")
 
-    nameInput.value.set("")
+    page.enter(nameInput, "")
     nameInput.messages.get shouldBe Vector("Name is required")
 
     Runtime.unmount(root)
@@ -388,7 +387,7 @@ class FormSpec extends AnyFlatSpec with UiSuite with Matchers {
     nameInput.validate() shouldBe false
     nameInput.messages.get shouldBe Vector("Too short")
 
-    nameInput.value.set("Ada")
+    page.enter(nameInput, "Ada")
     nameInput.messages.get shouldBe empty
 
     Runtime.unmount(root)
@@ -407,17 +406,17 @@ class FormSpec extends AnyFlatSpec with UiSuite with Matchers {
       }
     }
 
-    nameInput.host.attribute("placeholder") shouldBe Some("Name")
-    container.host.attribute("class").getOrElse("") should include("empty")
+    page.shown(nameInput).attribute("placeholder") shouldBe Some("Name")
+    page.shown(container).attribute("class").getOrElse("") should include("empty")
 
     nameInput.validate()
     descendantText(container) should contain("Required")
 
-    nameInput.value.set("Ada")
-    container.host.attribute("class").getOrElse("") should not include "empty"
+    page.enter(nameInput, "Ada")
+    page.shown(container).attribute("class").getOrElse("") should not include "empty"
 
     label.set("Display name")
-    nameInput.host.attribute("placeholder") shouldBe Some("Display name")
+    page.shown(nameInput).attribute("placeholder") shouldBe Some("Display name")
     descendantText(container) should contain("Display name")
 
     Runtime.unmount(root)
@@ -427,8 +426,8 @@ class FormSpec extends AnyFlatSpec with UiSuite with Matchers {
     links.itemControlAt(index).get.asInstanceOf[SubForm[CustomerLink]].fields("url").asInstanceOf[Input]
 
   private def mount(body: AbstractComponent ?=> Unit): FormRoot = {
-    val root = new FormRoot(body)
-    Runtime.mountRoot(root, new SsrRoot(), UiServer.environment())
+    page = newPage()
+    page.mount(new FormRoot(body))
   }
 
   private def descendantText(component: AbstractComponent): Seq[String] =

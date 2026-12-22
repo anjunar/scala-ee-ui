@@ -2,18 +2,17 @@ package com.anjunar.scalaee.ui.control.virtualized
 
 import com.anjunar.scalaee.ui.control.data.ListDataSource
 import com.anjunar.scalaee.ui.browser.{Engine, Rendering}
-import com.anjunar.scalaee.ui.control.KeyboardEvents
 import com.anjunar.scalaee.ui.component.AbstractComponent
 import com.anjunar.scalaee.ui.browser.UrlScope
 import com.anjunar.scalaee.ui.html.ClassDsl.classes
-import com.anjunar.scalaee.ui.html.EventDsl.{on, onClick}
+import com.anjunar.scalaee.ui.html.EventDsl.on
 import com.anjunar.scalaee.ui.html.Anchor.{anchor, href}
 import com.anjunar.scalaee.ui.statement.when
 import com.anjunar.scalaee.ui.html.Div
 import com.anjunar.scalaee.ui.html.Div.div
 import com.anjunar.scalaee.ui.html.TextComponent.text
 import com.anjunar.scalaee.ui.control.data.RemoteListDataSource
-import com.anjunar.scalaee.ui.browser.UiEvent
+import com.anjunar.scalaee.ui.browser.{EventRule, Keys}
 import com.anjunar.scalaee.ui.control.DomElements
 import com.anjunar.scalaee.ui.html.ElementComponent
 import com.anjunar.scalaee.property.{Subscriptions, Subscription, ListProperty, Property}
@@ -286,17 +285,11 @@ abstract class VirtualizedCollection[T](protected val dataSource: ListDataSource
       link.own(itemStateRevisionProperty.observe(_ => updateState()))
 
       if (live) {
-        def activate(event: UiEvent): Unit = {
-          event.preventDefault()
-          if (enabled) setPageOffset(offset)
-        }
+        def activate(): Unit = if (enabled) setPageOffset(offset)
 
-        onClick(activate)
+        on("click", EventRule.prevent)(_ => activate())
         // role="button" promises Space activation; by itself a link only activates on Enter.
-        on("keydown") { event =>
-          if (KeyboardEvents.isPlain(event) && KeyboardEvents.key(event).contains(" "))
-            activate(event)
-        }
+        on("keydown", Keys(" ").plain.prevent)(_ => activate())
       }
     }
 
