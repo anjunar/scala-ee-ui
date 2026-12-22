@@ -214,7 +214,7 @@ class UiEndpoint extends RemoteEndpoint(ui)
 ```
 
 The first answer of each page, rendered as in section 3 with the same `Document`. And the program that shows the pages,
-ready made and 6 KB, which the server sends at the address that the document names:
+ready made and 7 KB, which the server sends at the address that the document names:
 
 ```scala
 head.bind(RemoteClient.script(src = s"/${RemoteClient.fileName}", socket = "/ui"))
@@ -236,8 +236,25 @@ What to know:
 * **Handlers are the server's interface.** Check in them what the user may do. `RemoteEndpoint.caller` says who is asking.
 * **Give controls a `name` that is unique in the page.** After a restart of the server a page is made again, and what was
   typed is put back by name. Other state that has to survive belongs into the address or the database.
-* The browser's own objects are not there: no `dom.window`, nothing that measures. What does not work for that reason is
-  listed in ARCHITECTURE 16.4, virtual lists and dragged windows among it.
+* **Long lists belong into `tableView`, `virtualList` or `dataGrid`.** The server makes the rows that are seen and a screen
+  of them on either side, whether there are fifty or a hundred thousand. With a `RemoteListProperty` it also reads no more
+  than these. Its loader is a `Future`: let it read the database on a pool of your own, as a route's loader does, and give
+  the list the page's `ExecutionContext`:
+
+  ```scala
+  val tasks = new RemoteListProperty[Task, Rows](
+    RemoteLoader(rows => Future(database.readOnlySession(read(rows)))(using reading)),
+    Rows(from = 0, count = 50),
+    executionContext = page,
+    sortUpdater = Some((rows, sorting) => rows.copy(sorting = sorting)),
+    rangeQueryUpdater = Some((rows, from, count) => rows.copy(from = from, count = count))
+  )
+  ```
+
+  Give the list a height, of its own or of what is around it; without one it grows with its rows. `crawlable = true` keeps
+  position and order over a reload and a restart of the server.
+* The browser's own objects are not there: no `dom.window`, nothing to drag. What does not work for that reason is listed
+  in ARCHITECTURE 16.4.
 
 ## 5. Where to go next
 

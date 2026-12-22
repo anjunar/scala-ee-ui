@@ -1,6 +1,6 @@
 package com.anjunar.scalaee.ui.router
 
-import com.anjunar.scalaee.ui.browser.{AdoptsHydratedContent, Engine, RemoteHistory, RenderTree, Rendering, UrlScope}
+import com.anjunar.scalaee.ui.browser.{AdoptsHydratedContent, Engine, RemoteWindow, RenderTree, Rendering, UrlScope}
 import com.anjunar.scalaee.ui.component.{AbstractComponent, AbstractCustomComponent, Runtime}
 import com.anjunar.scalaee.ui.context.Context
 import com.anjunar.scalaee.ui.dsl.DslLayer
@@ -112,8 +112,8 @@ class Router private[router] (
     asyncCursorContext = Rendering.asyncContext(using this)
     // A page that lives on a server has a browser as well, if not in this process (16.5).
     browserEnabled = Rendering.isLive(using this)
-    RenderTree.remoteHistory(this) match {
-      case remote: RemoteHistory => history = new RouterHistory.Remote(remote)
+    RenderTree.remoteWindow(this) match {
+      case remote: RemoteWindow => history = new RouterHistory.Remote(remote)
       case null                  => ()
     }
     currentBrowserUrl = () => Rendering.browserUrl(using this).getOrElse(initialUrl)

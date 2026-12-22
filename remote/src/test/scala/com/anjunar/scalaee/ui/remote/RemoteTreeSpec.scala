@@ -11,7 +11,7 @@ class RemoteTreeSpec extends AnyFunSuite {
 
   private final class Pair {
     var wakes  = 0
-    val tree   = new RemoteTree(() => wakes += 1)
+    val tree   = new RemoteTree(() => wakes += 1, _())
     val mirror = new Mirror
 
     def element(tag: String, children: RemoteNode*): RemoteElement = {

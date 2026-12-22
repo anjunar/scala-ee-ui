@@ -60,11 +60,11 @@ final class RemoteUi(page: RemoteVisit => AbstractComponent, val settings: Remot
     }
   }
 
-  private[remote] def open(url: String, session: Session, caller: Any, connection: RemoteConnection): Option[RemotePage] =
+  private[remote] def open(url: String, cookies: String, session: Session, caller: Any, connection: RemoteConnection): Option[RemotePage] =
     if (closed || pages.size >= settings.maxPages) None
     else {
       val visit = new RemoteVisit(url, session, settings.environment(url))
-      val opened = new RemotePage(this, Tokens.next(), caller, visit, page)
+      val opened = new RemotePage(this, Tokens.next(), caller, visit, cookies, page)
       pages.put(opened.token, opened)
       sweepLater()
       opened.begin(connection)

@@ -1,6 +1,7 @@
 package com.anjunar.scalaee.ui.browser
 
 import com.anjunar.scalaee.ui.component.AbstractComponent
+import org.scalajs.dom
 
 /** What components asked a cursor in its third role (7.6), asked of the component in scope. S1 found the cursor in
   * effect for the component; here the answer comes from its hosts and its root (12.1).
@@ -22,9 +23,9 @@ object Rendering {
   def isLive(using component: AbstractComponent): Boolean =
     isBrowser || isRemote
 
-  /** Whether the tree lives on a server for a browser that shows it (16): nothing there can be measured. */
+  /** Whether the tree lives on a server for a browser that shows it (16): it knows of an element what that browser tells. */
   private[ui] def isRemote(using component: AbstractComponent): Boolean =
-    RenderTree.remoteHistory(component) != null
+    RenderTree.remoteWindow(component) != null
 
   /** The URL the browser shows, path, query and fragment, as the render's root reports it; none for what a server
     * renders once.
@@ -35,6 +36,25 @@ object Rendering {
     else if (isBrowser) RenderRoot.windowUrl()
     else None
   }
+
+  /** `document.cookie` of the browser that shows a living tree. A page on a server knows those alone whose name begins with
+    * `CookiePrefix`: what a component of ours keeps for the next visit.
+    */
+  private[ui] def cookies(using component: AbstractComponent): String = {
+    val window = RenderTree.remoteWindow(component)
+    if (window != null) window.cookies
+    else if (isBrowser) dom.document.cookie
+    else ""
+  }
+
+  /** Sets a cookie in the browser that shows a living tree, `text` as for `document.cookie`. */
+  private[ui] def setCookie(text: String)(using component: AbstractComponent): Unit = {
+    val window = RenderTree.remoteWindow(component)
+    if (window != null) window.setCookie(text)
+    else if (isBrowser) dom.document.cookie = text
+  }
+
+  private[ui] final val CookiePrefix = "ui-crawl-"
 
   def asyncContext(using component: AbstractComponent): Option[AsyncRenderContext] = {
     val root = RenderTree.root(component)

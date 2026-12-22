@@ -64,7 +64,7 @@ abstract class RemoteEndpoint(ui: RemoteUi) {
       connection = Some(here)
       page = Option(message.text("token")).filter(_.nonEmpty)
         .flatMap(ui.resume(_, message.int("last"), who, here))
-        .orElse(if (url.startsWith("/")) ui.open(url, session, who, here) else None)
+        .orElse(if (url.startsWith("/")) ui.open(url, message.text("cookies"), session, who, here) else None)
       if (page.isEmpty) session.close(CloseReason(CloseCodes.TryAgainLater, "no page now"))
     }
 }
@@ -91,11 +91,7 @@ private object RemoteEndpoint {
 
     def int(name: String): Int = all.get(name).fold(0)(whole)
 
-    private def number(name: String): Double = all.get(name) match {
-      case Some(value: Double) => value
-      case Some(value: Int)    => value.toDouble
-      case _                   => 0
-    }
+    private def number(name: String): Double = all.get(name).fold(0.0)(real)
 
     private def flag(name: String): Boolean = all.contains(name)
 
@@ -105,6 +101,11 @@ private object RemoteEndpoint {
         values = all.get("values") match {
           case Some(pairs: Vector[?]) => pairs.collect { case Vector(number, value) => whole(number) -> value }
           case _                      => Vector.empty
+        },
+        sizes = all.get("sizes") match {
+          case Some(sizes: Vector[?]) =>
+            sizes.collect { case Vector(number, width, height, outer) => whole(number) -> BrowserSize.of(real(width), real(height), real(outer)) }
+          case _ => Vector.empty
         },
         url = Some(text("url")).filter(_.startsWith("/")),
         target = int("on"),
@@ -123,7 +124,10 @@ private object RemoteEndpoint {
           repeat = flag("repeat"),
           composing = flag("composing"),
           handled = false,
-          data = text("data")
+          data = text("data"),
+          focusVisible = flag("visible"),
+          scrollTop = number("top"),
+          scrollLeft = number("left")
         )
       )
   }
@@ -133,6 +137,12 @@ private object RemoteEndpoint {
       case members: Map[?, ?] => Some(new Message(members))
       case _                  => None
     }
+  }
+
+  private def real(value: Any): Double = value match {
+    case number: Double => number
+    case number: Int    => number.toDouble
+    case _              => 0
   }
 
   private def whole(value: Any): Int = value match {

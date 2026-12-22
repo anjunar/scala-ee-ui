@@ -1,7 +1,7 @@
 package com.anjunar.scalaee.ui.remote
 
 import com.anjunar.scalaee.property.Subscription
-import com.anjunar.scalaee.ui.browser.{Engine, EventDetails, HostElement, HostMutationGuard, TextAreaContent, TextNode, UiEvent}
+import com.anjunar.scalaee.ui.browser.{Engine, EventDetails, HostElement, HostMutationGuard, HostView, TextAreaContent, TextNode, UiEvent}
 import com.anjunar.scalaee.ui.component.HostNode
 import com.anjunar.scalaee.ui.html.{HeadEntry, HeadSink}
 import com.anjunar.scalaee.ui.ssr.{FewEntries, SsrCommentNode, SsrHostElement, SsrNode, SsrTextNode}
@@ -264,7 +264,47 @@ private[remote] final class RemoteElement(name: String, tree: RemoteTree) extend
   private[remote] def fire(eventName: String, event: UiEvent): Unit =
     listeners.get(eventName).foreach(_.toArray.foreach(_.handler(event)))
 
-  override def focus(): Unit = tree.focus(this)
+  override private[ui] def onKeydown(keys: Seq[String], onlyHere: Boolean)(handler: UiEvent => Unit): Subscription =
+    listen(
+      "keydown",
+      event => if (EventDetails.isOneOf(keys, event.details) && (!onlyHere || event.pathTo(this).exists(_.isEmpty))) handler(event),
+      Instead,
+      if (onlyHere) keys.map(key => s"$OnlyHere$key") else keys
+    )
+
+  override def focus(): Unit                                = tree.focus(this, isInPlace = false, isChosen = false)
+  override private[ui] def focusInPlace(isChosen: Boolean): Unit = tree.focus(this, isInPlace = true, isChosen)
+
+  // ---------------------------------------------------------------------------------------------- sizes and positions
+
+  private var measures: Measures | Null = null
+
+  private def measured: Measures = {
+    if (measures == null) measures = new Measures(this, tree)
+    measures.nn
+  }
+
+  override private[ui] def view: Option[HostView] = Some(measured)
+
+  override private[ui] def onResize(changed: () => Unit): Subscription = listen(Size, _ => changed(), OnlyTold)
+
+  override private[ui] def onFrame(task: () => Unit): Subscription = {
+    var isOff = false
+    tree.afterTurn(() => if (!isOff) task())
+    Subscription.onClose { isOff = true }
+  }
+
+  override private[ui] def tellScrollLeft(): Unit = { val _ = listen(ScrolledLeft, _ => (), OnlyTold) }
+
+  /** The size the browser found, if it was asked for it. */
+  private[remote] def resized(size: BrowserSize): Boolean = {
+    val isAsked = listensTo(Size)
+    if (isAsked) measured.resized(size)
+    isAsked
+  }
+
+  private[remote] def scrolled(details: EventDetails): Unit =
+    if (listensTo("scroll")) measured.scrolled(details.scrollTop, details.scrollLeft)
 
   // -------------------------------------------------------------------------------------------------------- writing
 
@@ -319,6 +359,13 @@ private[remote] object RemoteElement {
   final val Follow    = '/'
   final val OnlyKeys  = '?'
   final val KeyBefore = '\t'
+  // Before a key that counts only where the element itself has the focus.
+  final val OnlyHere  = '.'
+
+  // What the browser is to do that is no event of its own: to tell the element's size, and to keep in a CSS variable how
+  // far the scroller in it is scrolled.
+  final val Size         = "#size"
+  final val ScrolledLeft = "#left"
 
   private val Controls      = Array("input", "textarea", "select")
   private val CanBeDisabled = Array("button", "input", "textarea", "select", "option", "optgroup", "fieldset")
@@ -335,6 +382,89 @@ private[remote] object RemoteElement {
         s"The property '$name' of an element that a browser shows takes text, a number or a boolean, not a ${other.getClass.getName}."
       )
   }
+}
+
+/** What the browser of `element` told of its size and its scroll position, and where it is to be scrolled. */
+private[remote] final class Measures(element: RemoteElement, tree: RemoteTree) extends HostView {
+  private var size     = BrowserSize.none
+  private var top      = 0.0
+  private var left     = 0.0
+
+  // What the browser is to do about it at the end of the turn: to scroll there, or down by that much.
+  private var isQueued              = false
+  private var nextTop: Option[Any]  = None
+  private var nextLeft: Option[Any] = None
+  private var further               = 0.0
+
+  def clientWidth: Double  = size.clientWidth
+  def clientHeight: Double = size.clientHeight
+  def offsetHeight: Double = math.rint(size.height)
+  def exactHeight: Double  = size.height
+  def scrollTop: Double    = top
+  def scrollLeft: Double   = left
+
+  def resized(size: BrowserSize): Unit = this.size = size
+
+  def scrolled(top: Double, left: Double): Unit = {
+    this.top = position(top)
+    this.left = position(left)
+  }
+
+  def scrollTop_=(value: Double): Unit = {
+    val next = position(value)
+    if (next != top || further != 0) {
+      top = next
+      nextTop = Some(next)
+      further = 0
+      queue()
+    }
+  }
+
+  def scrollLeft_=(value: Double): Unit = {
+    val next = position(value)
+    if (next != left) {
+      left = next
+      nextLeft = Some(next)
+      queue()
+    }
+  }
+
+  def keepPlace(position: Double, change: Double): Unit = {
+    top = this.position(position)
+    if (nextTop.nonEmpty) nextTop = Some(top) else further += change
+    queue()
+  }
+
+  private def position(value: Double): Double = if (value > 0) math.min(value, 1e9) else 0
+
+  private def queue(): Unit =
+    if (!isQueued) {
+      isQueued = true
+      tree.scroll(element) { () =>
+        val out = new JsonText().value(nextTop.orNull).raw(',').value(nextLeft.orNull)
+        if (further != 0) out.raw(',').value(further)
+        isQueued = false
+        nextTop = None
+        nextLeft = None
+        further = 0
+        out.toString
+      }
+    }
+}
+
+/** An element's room for its content and its height with borders, as a browser tells them, in pixels. */
+private[remote] final class BrowserSize private (val clientWidth: Double, val clientHeight: Double, val height: Double)
+
+private[remote] object BrowserSize {
+  val none: BrowserSize = new BrowserSize(0, 0, 0)
+
+  /** A page makes as many rows as fit into what it is told: no more than a wall of screens has. */
+  private val MostPixels = 10_000.0
+
+  def of(clientWidth: Double, clientHeight: Double, height: Double): BrowserSize =
+    new BrowserSize(within(clientWidth), within(clientHeight), within(height))
+
+  private def within(value: Double): Double = if (value > 0) math.min(value, MostPixels) else 0
 }
 
 /** The document head of a living tree, by the entries' keys as the browser's (`BrowserHeadSink`): an element whose entry

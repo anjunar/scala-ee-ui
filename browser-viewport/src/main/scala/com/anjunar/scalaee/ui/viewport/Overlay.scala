@@ -42,7 +42,16 @@ final class Overlay private[viewport] (conf: Viewport.OverlayConf) extends Eleme
     anchor.setStyle("anchor-name", name)
     setStyle("position", "fixed")
     setStyle("position-anchor", name)
-    setStyle("left", s"calc(anchor(left) + ${conf.offsetXPx}px)")
+    // Within the window's edges, as far as the width is known.
+    val margin = s"${conf.marginViewportPx}px"
+    val left   = s"calc(anchor(left) + ${conf.offsetXPx}px)"
+    setStyle(
+      "left",
+      conf.widthPx match {
+        case Some(width) => s"max($margin, min($left, calc(100vw - ${width + conf.marginViewportPx}px)))"
+        case None        => s"max($margin, $left)"
+      }
+    )
     setStyle("top", s"calc(anchor(bottom) + ${conf.offsetYPx}px)")
     setStyle("right", "auto")
     setStyle("bottom", "auto")

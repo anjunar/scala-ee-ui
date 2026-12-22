@@ -1,5 +1,7 @@
 package com.anjunar.scalaee.ui.control.table
 
+import com.anjunar.scalaee.ui.browser.{HostElement, Rendering, UiEvent}
+import com.anjunar.scalaee.ui.component.AbstractComponent
 import org.scalajs.dom
 
 import java.util.concurrent.atomic.AtomicLong
@@ -8,34 +10,45 @@ import java.util.concurrent.atomic.AtomicLong
   * theirs.
   */
 private[table] object TableRowKeyboard {
-  private val sequence        = new AtomicLong()
-  def nextRowPrefix(): String = {
+  private val sequence                                      = new AtomicLong()
+  def nextRowPrefix()(using AbstractComponent): String = {
     val prefix = s"ui-focused-row-${sequence.incrementAndGet()}-"
-    if (dom.document.querySelector(s"[id^='$prefix']") != null) nextRowPrefix() else prefix
+    // A page may show what another program has rendered; a page on a server is all of this one.
+    if (Rendering.isBrowser && dom.document.querySelector(s"[id^='$prefix']") != null) nextRowPrefix() else prefix
   }
-  def handle[S](table: TableView[S], key: dom.KeyboardEvent, pageRows: Int): Unit = {
-    if (key.defaultPrevented || key.isComposing || key.altKey || !table.canMoveColumns) return
+
+  /** The presses that [[handle]] knows. */
+  val keys: Seq[String] = {
+    val moves = Seq("ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight", "Home", "End", "PageDown", "PageUp")
+    Seq("F2", "Enter", "Space", "Ctrl+Space", "Meta+Space", "Ctrl+a", "Meta+a") ++
+      Seq("", "Shift+", "Ctrl+", "Ctrl+Shift+", "Meta+", "Meta+Shift+").flatMap(held => moves.map(held + _))
+  }
+
+  def handle[S](table: TableView[S], event: UiEvent, pageRows: Int): Unit = {
+    val key = event.details
+    if (key.handled || key.composing || key.alt || !table.canMoveColumns) return
     val count = math.max(0, table.items.totalLength)
     if (count == 0 || table.visibleLeafColumns.get.isEmpty) return
+    def take(): Unit = { event.preventDefault(); event.stopPropagation() }
     val focus          = table.focusModel
     val previous       = focus.focusedIndex
     val previousColumn = Option(focus.focusedColumn)
-    val shortcut       = key.ctrlKey || key.metaKey
+    val shortcut       = key.ctrl || key.meta
     if ((key.key == "F2" || key.key == "Enter") && table.startFocusedIntegratedEdit()) {
-      key.preventDefault(); key.stopPropagation()
+      take()
       return
     }
     if (key.key == "ArrowLeft" || key.key == "ArrowRight") {
-      key.preventDefault(); key.stopPropagation()
+      take()
       if (key.key == "ArrowLeft") focus.focusLeftCell() else focus.focusRightCell()
       Option(focus.focusedColumn).foreach { column =>
         table.scrollToColumn(column)
-        if (table.selectionModel.cellSelectionEnabled && (!shortcut || key.shiftKey))
+        if (table.selectionModel.cellSelectionEnabled && (!shortcut || key.shift))
           table.selectionModel.clickCell(
             focus.focusedIndex,
             column,
             shortcut,
-            key.shiftKey,
+            key.shift,
             previous,
             previousColumn.orNull
           )
@@ -54,65 +67,58 @@ private[table] object TableRowKeyboard {
     }
     next match {
       case Some(index) =>
-        key.preventDefault(); key.stopPropagation()
+        take()
         Option(focus.focusedColumn) match {
           case Some(column) => focus.focus(index, column)
           case None         => focus.focus(index)
         }
-        if (!shortcut || key.shiftKey) {
+        if (!shortcut || key.shift) {
           if (table.selectionModel.cellSelectionEnabled)
             Option(focus.focusedColumn).foreach(column =>
               table.selectionModel.clickCell(
                 index,
                 column,
                 shortcut,
-                key.shiftKey,
+                key.shift,
                 previous,
                 previousColumn.orNull
               )
             )
-          else table.selectionModel.click(index, shortcut, key.shiftKey, previous)
+          else table.selectionModel.click(index, shortcut, key.shift, previous)
         }
         table.scrollTo(index)
       case None if key.key == " " && previous >= 0 =>
-        key.preventDefault(); key.stopPropagation()
+        take()
         if (table.selectionModel.cellSelectionEnabled)
           Option(focus.focusedColumn).foreach(column =>
             table.selectionModel.clickCell(
               previous,
               column,
               shortcut,
-              key.shiftKey,
+              key.shift,
               previous,
               column
             )
           )
-        else table.selectionModel.click(previous, shortcut, key.shiftKey, previous)
+        else table.selectionModel.click(previous, shortcut, key.shift, previous)
       case None if shortcut && key.key.toLowerCase == "a" =>
-        key.preventDefault(); key.stopPropagation()
+        take()
         table.selectionModel.selectAll()
       case _ => ()
     }
   }
 
-  def isRowBackground(event: dom.MouseEvent, row: dom.Element): Boolean = {
-    if (event.defaultPrevented) return false
-    var target = event.target match {
-      case element: dom.Element => element
-      case _                    => return false
-    }
-    while (target != null && target != row) {
-      if (
-        target.matches(
-          "input,textarea,select,button,a[href],[contenteditable]:not([contenteditable=false]),[tabindex],[role=button],[role=checkbox],[role=combobox],[role=textbox],[role=slider],[role=spinbutton]"
-        )
-      )
-        return false
-      target = target.parentNode match {
-        case element: dom.Element => element
-        case _                    => null
-      }
-    }
-    target == row
-  }
+  /** Whether a click in `row` means the row, and not a control in it. */
+  def isRowBackground(event: UiEvent, row: HostElement): Boolean =
+    !event.details.handled && event.pathTo(row).exists(!_.exists(isControl))
+
+  private val controls = Set("input", "textarea", "select", "button")
+  private val roles    = Set("button", "checkbox", "combobox", "textbox", "slider", "spinbutton")
+
+  private def isControl(element: HostElement): Boolean =
+    controls.contains(element.tagName) ||
+      element.tagName == "a" && element.attribute("href").nonEmpty ||
+      element.attribute("contenteditable").exists(_ != "false") ||
+      element.attribute("tabindex").nonEmpty ||
+      element.attribute("role").exists(roles.contains)
 }

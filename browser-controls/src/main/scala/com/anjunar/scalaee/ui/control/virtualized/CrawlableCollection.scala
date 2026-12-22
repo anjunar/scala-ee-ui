@@ -3,7 +3,6 @@ package com.anjunar.scalaee.ui.control.virtualized
 import com.anjunar.scalaee.ui.control.CrawlCookieState
 import com.anjunar.scalaee.ui.control.data.{RemoteListDataSource, RemoteSort}
 import com.anjunar.scalaee.property.{Subscription, Property}
-import org.scalajs.dom
 
 /** Crawlability of a virtualized collection.
   *
@@ -81,7 +80,7 @@ trait CrawlableCollection[T] { self: VirtualizedCollection[T] =>
     }
 
   protected def persistCrawlState(state: CrawlCookieState.State): Unit =
-    resolvedCrawlId.foreach(id => CrawlCookieState.write(id, state, browserRendering))
+    resolvedCrawlId.foreach(id => CrawlCookieState.write(id, state, browserRendering)(using this))
 
   /** Applies cookie sorting state only in the next frame. During composition, reloading would pull
     * away the visible list currently being built.
@@ -91,12 +90,12 @@ trait CrawlableCollection[T] { self: VirtualizedCollection[T] =>
       sorting: Vector[RemoteSort]
   ): Unit = {
     var active = true
-    val frame  = dom.window.requestAnimationFrame { _ =>
+    val frame  = host.onFrame { () =>
       if (active) discardResult(remote.applySorting(sorting))
     }
     own(Subscription.onClose {
       active = false
-      dom.window.cancelAnimationFrame(frame)
+      frame.close()
     })
   }
 
@@ -110,12 +109,14 @@ trait CrawlableCollection[T] { self: VirtualizedCollection[T] =>
     *
     * Releasing hydrating is essential: while it remains pending, the control keeps rendering the
     * crawl slice and loads nothing more.
+    *
+    * A position beyond the items that are known so far waits for the load that tells of them.
     */
   override protected def onViewportMeasured(): Unit =
-    if (initialScrollIndex > 0) {
+    if (initialScrollIndex > 0 && !(remoteLoading && initialScrollIndex >= renderableCount)) {
       val nextScrollTop = topForIndex(initialScrollIndex)
       hydrating = false
-      domElement(viewportComponent).foreach(_.scrollTop = nextScrollTop)
+      viewOf(viewportComponent).foreach(_.scrollTop = nextScrollTop)
       scrollTopProperty.set(nextScrollTop)
       initialScrollIndex = -1
       recomputeVisible()

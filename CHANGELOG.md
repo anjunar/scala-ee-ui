@@ -7,9 +7,17 @@ Scala EE UI follows semantic versioning from 1.0.0 ([docs/compatibility.md](docs
 - **Scala EE UI Remote** (`scala-ee-ui-remote`, new): a page lives on the server, and the browser shows it and tells
   what its user does. The components, the router and the forms are the browser's own; a handler runs on the server, next
   to the database. The application is one JVM project, compiles nothing to JavaScript and needs no REST interface for its
-  own pages: the browser gets one ready-made program of 6 KB. A page is kept for a browser that loses its connection, and
+  own pages: the browser gets one ready-made program of 7 KB. A page is kept for a browser that loses its connection, and
   after a restart of the server what the user typed is put into the new one
   ([getting started](docs/guide/getting-started.md), ARCHITECTURE 16).
+- **Virtual lists, tables and grids in Remote**: `virtualList`, `tableView` and `dataGrid` show the rows that are seen and
+  a screen on either side, however long the list is. Scrolling, loading, sorting, selecting, editing, the menu of the
+  columns and `scrollTo` work as in a local page; dragging a column and fitting it to its content stay the browser's
+  (ARCHITECTURE 16.8).
+- **The first click into a scrolled table selects the row that was clicked.** The focus that the click brings scrolled the
+  table to its focused row, the first one, before the click was over, and nothing was selected. Now only a focus that a key
+  brings does that. The menu of the columns has the keyboard's focus when it opens, as it was meant to have.
+- **A virtual list with `crawlable` that is mounted without a server render** goes to where the last visit ended.
 - **Defaults and keys are declared where the handler is**: `on(event, preventDefault = true)` and
   `onKey("ArrowDown", "Ctrl+s")`. `event.details` says which key, where the pointer was and which modifiers were held,
   without the browser's own type. Remote needs both; in a local page they save the lines in the handler.

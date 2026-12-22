@@ -12,8 +12,10 @@ import scala.collection.mutable.ArrayBuffer
   *
   * @param wake
   *   something has changed that the browser has: called at every change, until the changes are written
+  * @param afterTurn
+  *   runs a task in a turn of its own, after the current one
   */
-private[remote] final class RemoteTree(wake: () => Unit) {
+private[remote] final class RemoteTree(wake: () => Unit, private[remote] val afterTurn: (() => Unit) => Unit) {
 
   /** The nameless element that the tree's root is in; the browser's document, or the element the tree is shown in. */
   val root: RemoteElement = new RemoteElement("", this)
@@ -34,12 +36,24 @@ private[remote] final class RemoteTree(wake: () => Unit) {
     if (last != 0) wake()
   }
 
-  def focus(element: RemoteElement): Unit =
+  def focus(element: RemoteElement, isInPlace: Boolean, isChosen: Boolean): Unit =
     command { out =>
       val shown = element.number != 0
-      if (shown) out.raw("[\"f\",").number(element.number).raw(']')
+      if (shown) out.raw("[\"f\",").number(element.number).raw(if (!isInPlace) "]" else if (isChosen) ",2]" else ",1]")
       shown
     }
+
+  /** Scrolls in `element`, `position` answering where to when it is written: `top,left` or `top,left,further`. */
+  def scroll(element: RemoteElement)(position: () => String): Unit =
+    command { out =>
+      // Asked for in any case: it is not wanted any more then.
+      val to    = position()
+      val shown = element.number != 0
+      if (shown) out.raw("[\"m\",").number(element.number).raw(',').raw(to).raw(']')
+      shown
+    }
+
+  def setCookie(text: String): Unit = command { out => out.raw("[\"c\",").string(text).raw(']'); true }
 
   def pushUrl(url: String): Unit    = command { out => out.raw("[\"u\",").string(url).raw(']'); true }
   def replaceUrl(url: String): Unit = command { out => out.raw("[\"r\",").string(url).raw(']'); true }

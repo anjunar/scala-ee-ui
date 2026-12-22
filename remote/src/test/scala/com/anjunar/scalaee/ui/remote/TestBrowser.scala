@@ -41,7 +41,7 @@ final class TestSession extends Session {
 object TestSession { private val numbers = new AtomicInteger }
 
 /** The browser's program as far as the protocol goes, over a [[Mirror]] instead of a document. */
-final class TestBrowser(ui: RemoteUi, val url: String = "/", who: Any = None) {
+final class TestBrowser(ui: RemoteUi, val url: String = "/", who: Any = None, cookies: String = "") {
   val mirror                                     = new Mirror
   var session                                    = new TestSession
   var endpoint                                   = new TestEndpoint(ui, who)
@@ -54,7 +54,7 @@ final class TestBrowser(ui: RemoteUi, val url: String = "/", who: Any = None) {
   val undone: mutable.ArrayBuffer[(Int, String)] = mutable.ArrayBuffer.empty
   val texts: mutable.ArrayBuffer[String]         = mutable.ArrayBuffer.empty
 
-  tell(s"""{"open":"$url"}""")
+  tell(s"""{"open":"$url"${if (cookies.isEmpty) "" else s""","cookies":"$cookies""""}}""")
 
   def tell(text: String): Unit = endpoint.message(text, session)
 

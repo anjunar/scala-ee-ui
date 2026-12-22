@@ -16,7 +16,7 @@ class RemoteTier1Spec extends AnyFunSuite {
   private object Probe extends BrowserProbe {
     val name: String = "remote"
 
-    private var tree   = new RemoteTree(() => ())
+    private var tree   = new RemoteTree(() => (), _())
     private var mirror = new Mirror
 
     val reader: NodeReader = new NodeReader {
@@ -34,9 +34,9 @@ class RemoteTier1Spec extends AnyFunSuite {
     }
 
     protected def renderRoot(): AbstractComponent & RenderRoot = {
-      tree = new RemoteTree(() => ())
+      tree = new RemoteTree(() => (), _())
       mirror = new Mirror
-      new RemoteRoot(tree, "/")
+      new RemoteRoot(tree, "/", "")
     }
 
     override protected def mounted(root: Box): Unit = {
@@ -82,7 +82,7 @@ class RemoteTier1Spec extends AnyFunSuite {
       val element = component.host.asInstanceOf[RemoteElement]
       if (!mirror.node(element.number).asInstanceOf[Mirror.Element].listeners.split(' ').contains(kind))
         throw new IllegalStateException(s"the browser does not tell of a $kind")
-      component.environment.run(kind)(element.fire(kind, new RemoteUiEvent(EventDetails.empty)))
+      component.environment.run(kind)(element.fire(kind, new RemoteUiEvent(EventDetails.empty, element)))
     }
   }
 

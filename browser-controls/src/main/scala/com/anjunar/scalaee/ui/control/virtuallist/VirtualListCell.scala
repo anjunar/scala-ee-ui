@@ -7,9 +7,6 @@ import com.anjunar.scalaee.ui.component.AbstractComponent
 import com.anjunar.scalaee.ui.html.ClassDsl.addClass
 import com.anjunar.scalaee.ui.dsl.DslLayer
 import com.anjunar.scalaee.ui.html.StyleDsl.*
-import com.anjunar.scalaee.ui.control.DomElements
-import com.anjunar.scalaee.property.Subscription
-import org.scalajs.dom
 
 /** One mounted slot of a [[VirtualListView]].
   *
@@ -43,38 +40,17 @@ private final class VirtualListCell[T](
     }
 
   override def afterCompose(): Unit =
-    if (Rendering.isBrowser(using this)) {
+    if (Rendering.isLive(using this)) {
       owner.registerCell(this)
-      domElement.foreach { element =>
-        var active  = true
-        val measure = () => {
-          if (active) {
-            val height = heightOf(element)
-            if (height > 0) owner.handleMeasuredHeight(slot.index, height)
-          }
-        }
-
-        val frame    = dom.window.requestAnimationFrame(_ => measure())
-        val observer = new dom.ResizeObserver((_, _) => measure())
-        observer.observe(element)
-        own(Subscription.onClose {
-          active = false
-          dom.window.cancelAnimationFrame(frame)
-          observer.disconnect()
-        })
-      }
+      val measure = () => measuredHeight.foreach(owner.handleMeasuredHeight(slot.index, _))
+      own(host.onFrame(measure))
+      own(host.onResize(measure))
     }
 
   /** The current rendered height, for the list to read back after it discarded its measurements. */
   private[virtuallist] def measuredHeight: Option[Double] =
-    domElement.map(heightOf).filter(_ > 0)
-
-  private def heightOf(element: dom.html.Element): Double = element.offsetHeight.toDouble
-
-  private def domElement: Option[dom.html.Element] =
     if (!isBound || isDisposed) None
-    else
-      DomElements.htmlElement(this)
+    else host.view.map(_.offsetHeight).filter(_ > 0)
 }
 
 object VirtualListCell {

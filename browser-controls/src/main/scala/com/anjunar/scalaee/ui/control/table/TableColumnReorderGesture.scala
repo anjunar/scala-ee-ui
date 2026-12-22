@@ -1,5 +1,6 @@
 package com.anjunar.scalaee.ui.control.table
 
+import com.anjunar.scalaee.ui.browser.Rendering
 import com.anjunar.scalaee.ui.html.Div
 import com.anjunar.scalaee.ui.control.DomElements
 import com.anjunar.scalaee.property.{Subscriptions, Subscription}
@@ -12,8 +13,7 @@ private[table] final class TableColumnReorderGesture[S](
     table: TableView[S],
     column: TableColumn[S, ?],
     header: Div,
-    sort: Boolean => Boolean,
-    browser: Boolean
+    sort: Boolean => Boolean
 ) extends Subscription {
   private var closed             = false
   private val subscriptions      = new Subscriptions()
@@ -32,40 +32,39 @@ private[table] final class TableColumnReorderGesture[S](
   )
   subscriptions += (header.onDisposable("click") { event =>
     if (suppressClick) { event.preventDefault(); event.stopPropagation(); suppressClick = false }
-    else
-      event.raw match {
-        case click: dom.MouseEvent if !click.defaultPrevented && click.button == 0 =>
-          sort(click.shiftKey)
-        case _ => ()
-      }
+    else {
+      val click = event.details
+      if (!click.handled && click.button == 0) sort(click.shift)
+    }
   })
   subscriptions += (column.reorderableProperty.onChange((_, _) => finish()))
   subscriptions += (table.visibleLeafColumns.onChange((_, _) => finish()))
-  if (browser) {
-    subscriptions += (header.onDisposable("keydown") { event =>
-      event.raw match {
-        case key: dom.KeyboardEvent
-            if !key.defaultPrevented && !key.isComposing && !key.repeat &&
-              !key.altKey && !key.ctrlKey && !key.metaKey &&
-              (key.key == "Enter" || key.key == " ") &&
-              key.target == DomElements.element(header).orNull =>
-          if (sort(key.shiftKey)) { event.preventDefault(); event.stopPropagation() }
-        case key: dom.KeyboardEvent
-            if key.altKey && key.shiftKey &&
-              (key.key == "ArrowLeft" || key.key == "ArrowRight") =>
-          event.preventDefault()
-          event.stopPropagation()
-          if (column.reorderable) {
-            finish()
-            table.moveColumn(
-              column,
-              table.getVisibleLeafIndex(column) +
-                table.horizontalColumnDelta(if (key.key == "ArrowLeft") -1 else 1)
-            )
-          }
-        case _ => ()
+  if (Rendering.isLive(using header)) {
+    subscriptions += (header.onKeydown(Seq("Enter", "Space", "Shift+Enter", "Shift+Space"), onlyHere = true) { event =>
+      val key = event.details
+      if (
+        !key.handled && !key.composing && !key.repeat && !key.alt && !key.ctrl && !key.meta &&
+        (key.key == "Enter" || key.key == " ") && event.pathTo(header.host).exists(_.isEmpty)
+      )
+        if (sort(key.shift)) { event.preventDefault(); event.stopPropagation() }
+    })
+    subscriptions += (header.onKeydown(Seq("Alt+Shift+ArrowLeft", "Alt+Shift+ArrowRight")) { event =>
+      val key = event.details
+      if (key.alt && key.shift && (key.key == "ArrowLeft" || key.key == "ArrowRight")) {
+        event.preventDefault()
+        event.stopPropagation()
+        if (column.reorderable) {
+          finish()
+          table.moveColumn(
+            column,
+            table.getVisibleLeafIndex(column) +
+              table.horizontalColumnDelta(if (key.key == "ArrowLeft") -1 else 1)
+          )
+        }
       }
     })
+  }
+  if (Rendering.isBrowser(using header)) {
     subscriptions += (header.onDisposable("lostpointercapture")(_ => finish()))
     subscriptions += (header.onDisposable("pointerdown") { event =>
       event.raw match {

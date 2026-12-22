@@ -81,8 +81,36 @@ trait HostElement extends HtmlNode, NodeParent {
     */
   private[ui] def onFollow(handler: UiEvent => Unit): Subscription = on("click")(handler)
 
+  /** `on("keydown")` for a handler that itself keeps the browser from what it does with a press of `keys`
+    * (`EventDetails.chord`). It may hear of any other key as well and leaves those alone. A remote browser prevents by
+    * itself what it has to, and tells of `keys` alone.
+    *
+    * @param onlyHere
+    *   whether the keys are the handler's only where this element itself has the focus, and not one in it
+    */
+  private[ui] def onKeydown(keys: Seq[String], onlyHere: Boolean)(handler: UiEvent => Unit): Subscription = on("keydown")(handler)
+
   /** Moves the keyboard focus here, in a document that is shown. */
   def focus(): Unit = ()
+
+  /** `focus` without scrolling anything into view, and with the text of a field chosen where `isChosen`. */
+  private[ui] def focusInPlace(isChosen: Boolean): Unit = focus()
+
+  /** What this element measures where it is shown (16.8); none in what a server renders once. */
+  private[ui] def view: Option[HostView] = None
+
+  /** Runs `changed` once this element has a size, and whenever it has another one; never where `view` is none. */
+  private[ui] def onResize(changed: () => Unit): Subscription = Subscription.empty
+
+  /** Runs `task` with the next picture of the browser, or once the current turn is over where the tree is on a server;
+    * never where `view` is none.
+    */
+  private[ui] def onFrame(task: () => Unit): Subscription = Subscription.empty
+
+  /** Lets the elements in this one know how far its scroller that is listened to is scrolled sideways, as the CSS variable
+    * `HostView.ScrollLeft`: where the tree is on a server, a component comes too late for what has to go along with it.
+    */
+  private[ui] def tellScrollLeft(): Unit = ()
 
   /** The single value of a `<textarea>` (1.x `TextAreaContent.attach`). */
   private[ui] def attachTextAreaContent(initial: String, hydrating: Boolean): TextAreaContent
@@ -130,6 +158,11 @@ trait UiEvent {
 
   /** What was pressed and where, the same wherever the handler runs. */
   def details: EventDetails = EventDetails.of(raw)
+
+  /** The elements from where the event happened up to `element`, without it: empty where it happened at `element` itself,
+    * none where it happened somewhere else or nobody knows.
+    */
+  private[ui] def pathTo(element: HostElement): Option[Vector[HostElement]] = None
 }
 
 /** What an event says about keys and pointer, without the browser's own type (16.4): what a handler reads that has to run
@@ -141,6 +174,11 @@ trait UiEvent {
   *   the `detail` of a custom event as JSON, empty for other events: what a custom element tells
   * @param handled
   *   whether somebody has already prevented the default
+  * @param focusVisible
+  *   for `focus` and `focusin`, whether the focus is one to show, as the CSS of that name has it: it came by a key and not
+  *   by a click
+  * @param scrollTop
+  *   for `scroll`, how far the element is scrolled down, in pixels
   */
 final class EventDetails private[ui] (
     val key: String = "",
@@ -155,8 +193,34 @@ final class EventDetails private[ui] (
     val repeat: Boolean = false,
     val composing: Boolean = false,
     val handled: Boolean = false,
-    val data: String = ""
+    val data: String = "",
+    val focusVisible: Boolean = false,
+    val scrollTop: Double = 0,
+    val scrollLeft: Double = 0
 ) {
+
+  /** The same, with the default prevented. */
+  private[ui] def asHandled: EventDetails =
+    if (handled) this
+    else
+      new EventDetails(
+        key,
+        code,
+        button,
+        x,
+        y,
+        alt,
+        ctrl,
+        meta,
+        shift,
+        repeat,
+        composing,
+        handled = true,
+        data,
+        focusVisible,
+        scrollTop,
+        scrollLeft
+      )
 
   /** Without a modifier that gives a key or a click another meaning. */
   def isPlain: Boolean = !alt && !ctrl && !meta && !shift
@@ -203,6 +267,14 @@ object EventDetails {
           if (js.typeOf(value) == "object" && value != null) js.JSON.stringify(value) else ""
         }
 
+        val kind   = text("type")
+        val target = source.selectDynamic("target")
+        // A document that scrolls has its position elsewhere.
+        def scrolled(name: String): Double = {
+          val value = if (kind == "scroll" && target != null) target.selectDynamic(name) else ()
+          if (js.typeOf(value) == "number") value.asInstanceOf[Double] else 0
+        }
+
         new EventDetails(
           key = text("key"),
           code = text("code"),
@@ -216,7 +288,11 @@ object EventDetails {
           repeat = flag("repeat"),
           composing = flag("isComposing"),
           handled = flag("defaultPrevented"),
-          data = data
+          data = data,
+          focusVisible = (kind == "focusin" || kind == "focus") && js.typeOf(target.selectDynamic("matches")) == "function" &&
+            target.applyDynamic("matches")(":focus-visible").asInstanceOf[Boolean],
+          scrollTop = scrolled("scrollTop"),
+          scrollLeft = scrolled("scrollLeft")
         )
       case _ => empty
     }

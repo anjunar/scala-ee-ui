@@ -5,9 +5,10 @@ import com.anjunar.scalaee.ui.browser.{
   AsyncRenderContext,
   Engine,
   EventDetails,
+  HostElement,
   HydrationSession,
   NodeParent,
-  RemoteHistory,
+  RemoteWindow,
   RenderRoot,
   UiEvent
 }
@@ -38,14 +39,15 @@ private[remote] final class RemotePage(
     val token: String,
     val caller: Any,
     visit: RemoteVisit,
+    cookies: String,
     make: RemoteVisit => AbstractComponent
 ) {
   import RemotePage.*
 
   private val environment = visit.environment
   private val dispatcher  = environment.dispatcher
-  private val tree        = new RemoteTree(() => wake())
-  private val root        = new RemoteRoot(tree, visit.url)
+  private val tree        = new RemoteTree(() => wake(), task => dispatcher.execute { () => if (!isEnded) environment.run("frame")(task()) })
+  private val root        = new RemoteRoot(tree, visit.url, cookies)
 
   private var component: AbstractComponent | Null  = null
   private var connection: RemoteConnection | Null = null
@@ -240,9 +242,14 @@ private[remote] final class RemotePage(
       if (isShown && !isEnded && message.number == done + 1) {
         isInEvent = true
         message.values.foreach { (number, value) => tree.element(number).foreach(_.typed(value)) }
+        measure(message.sizes)
         message.url match {
           case Some(url) => environment.run("popstate")(root.moveTo(url))
-          case None      => tree.element(message.target).foreach(fire(message, _))
+          case None      =>
+            tree.element(message.target).foreach { target =>
+              if (message.kind == "scroll") target.scrolled(message.details)
+              fire(message, target)
+            }
         }
         isInEvent = false
         done = message.number
@@ -250,9 +257,17 @@ private[remote] final class RemotePage(
       }
     }
 
+  /** What the elements measure by now: all of them know it before anybody hears of it, and what comes of it is one batch. */
+  private def measure(sizes: Vector[(Int, BrowserSize)]): Unit = {
+    val changed = sizes.flatMap((number, size) => tree.element(number).filter(_.resized(size)))
+    if (changed.nonEmpty) environment.run("size") {
+      changed.foreach(element => environment.run("size")(element.fire(RemoteElement.Size, new RemoteUiEvent(EventDetails.empty, element))))
+    }
+  }
+
   /** The handlers of the element and of those around it, from the inside out, as in the browser's document. */
   private def fire(message: BrowserEvent, target: RemoteElement): Unit = {
-    val event = new RemoteUiEvent(message.details)
+    val event = new RemoteUiEvent(message.details, target)
     var current: Option[RemoteElement] = Some(target)
     while (current.nonEmpty && !event.isStopped) {
       val element = current.get
@@ -273,11 +288,12 @@ private object RemotePage {
 }
 
 /** What a browser tells: an event at an element, or the address that Back or Forward led to; before it the values that its
-  * user changed since the last event.
+  * user changed since the last event, and the sizes that elements have by now.
   */
 private[remote] final class BrowserEvent(
     val number: Int,
     val values: Vector[(Int, Any)],
+    val sizes: Vector[(Int, BrowserSize)],
     val url: Option[String],
     val target: Int,
     val kind: String,
@@ -285,19 +301,34 @@ private[remote] final class BrowserEvent(
     val details: EventDetails
 )
 
-private[remote] final class RemoteUiEvent(override val details: EventDetails) extends UiEvent {
+private[remote] final class RemoteUiEvent(told: EventDetails, target: RemoteElement) extends UiEvent {
+  private var current = told
   private var stopped = false
 
-  def raw: Any = details
+  def raw: Any                       = current
+  override def details: EventDetails = current
 
-  /** Nothing: the browser acted long ago. A default that is to be prevented is declared (`EventDsl.on`). */
-  def preventDefault(): Unit  = ()
+  /** The browser acted long ago, and only the handlers after this one see it. A default that is to be prevented is
+    * declared (`EventDsl.on`).
+    */
+  def preventDefault(): Unit  = current = current.asHandled
   def stopPropagation(): Unit = stopped = true
   def isStopped: Boolean      = stopped
+
+  override private[ui] def pathTo(element: HostElement): Option[Vector[HostElement]] = {
+    def up(current: HostElement, passed: Vector[HostElement]): Option[Vector[HostElement]] =
+      if (current eq element) Some(passed)
+      else
+        current match {
+          case inner: RemoteElement if inner.parentElement.nonEmpty => up(inner.parentElement.get, passed :+ inner)
+          case _                                                     => None
+        }
+    up(target, Vector.empty)
+  }
 }
 
 /** The place of a living page's root (16.2), and what the router asks of its browser (16.5). */
-private[remote] final class RemoteRoot(tree: RemoteTree, initialUrl: String) extends AbstractComponent with RenderRoot {
+private[remote] final class RemoteRoot(tree: RemoteTree, initialUrl: String, initialCookies: String) extends AbstractComponent with RenderRoot {
   var asyncContext: Option[AsyncRenderContext] = None
 
   private var url       = initialUrl
@@ -310,7 +341,7 @@ private[remote] final class RemoteRoot(tree: RemoteTree, initialUrl: String) ext
 
   override def browserUrl: Option[String] = Some(url)
 
-  override private[ui] val remoteHistory: RemoteHistory = new RemoteHistory {
+  override private[ui] val remoteWindow: RemoteWindow = new RemoteWindow {
     def push(next: String): Unit                     = { url = next; tree.pushUrl(next) }
     def replace(next: String): Unit                  = { url = next; tree.replaceUrl(next) }
     def scrollTo(fragment: Option[String]): Unit     = tree.scrollTo(fragment)
@@ -318,6 +349,8 @@ private[remote] final class RemoteRoot(tree: RemoteTree, initialUrl: String) ext
       listeners += listener
       Subscription.onClose { listeners -= listener }
     }
+    def cookies: String               = initialCookies
+    def setCookie(text: String): Unit = tree.setCookie(text)
   }
 
   /** Back or Forward in the browser, which is there already. */

@@ -32,14 +32,16 @@ trait RenderRoot extends HtmlHost with PendingWork {
     */
   def browserUrl: Option[String] = if (isBrowser) RenderRoot.windowUrl() else None
 
-  /** The history of a browser that this process is not: that of a page that lives on a server (16.5). `null` where the
-    * tree is in its browser, or where it is rendered once and is gone.
+  /** What a page that lives on a server asks of its browser (16.5). `null` where the tree is in its browser, or where it is
+    * rendered once and is gone.
     */
-  private[ui] def remoteHistory: RemoteHistory | Null = null
+  private[ui] def remoteWindow: RemoteWindow | Null = null
 }
 
-/** The history of the browser that shows a tree of this server (16.5), as the router drives its own. */
-private[ui] trait RemoteHistory {
+/** The browser that shows a tree of this server, beside its document (16.5): its history, as the router drives its own, and
+  * its cookies.
+  */
+private[ui] trait RemoteWindow {
   def push(url: String): Unit
   def replace(url: String): Unit
 
@@ -48,6 +50,10 @@ private[ui] trait RemoteHistory {
 
   /** To the element of that id, or to the top without one, once the browser shows what the tree is by then. */
   def scrollTo(fragment: Option[String]): Unit
+
+  /** The cookies that say where the browser's lists were (`Rendering.cookies`), as they were when the page was made. */
+  def cookies: String
+  def setCookie(text: String): Unit
 }
 
 object RenderRoot {
@@ -133,10 +139,10 @@ private[ui] object RenderTree {
     null
   }
 
-  /** The history of the browser that shows `component`'s tree, where that is another process. */
-  def remoteHistory(component: AbstractComponent): RemoteHistory | Null = {
+  /** The browser that shows `component`'s tree, where that is another process. */
+  def remoteWindow(component: AbstractComponent): RemoteWindow | Null = {
     val root = RenderTree.root(component)
-    if (root == null) null else root.remoteHistory
+    if (root == null) null else root.remoteWindow
   }
 
   /** Whether `component` is in a browser render: the nearest node says so, the root where there is none. */

@@ -55,9 +55,22 @@ final class RemoteClient(
   private val typed    = new Native.Set[dom.Element]
   private val listened = new Native.Set[String]
 
-  // Events that come faster than a page can answer: of each type the newest, until the server is done with the one before.
+  // Events that come faster than a page can answer, by what they are and where: the newest of each, until the server is
+  // done with the one before.
   private val pending = new Native.Map[String, Event]
   private val waiting = new Native.Map[String, Int]
+
+  // The elements that have another size than the server knows, with their new height. The server asks for them by name
+  // (`#size`), and hears of all that changed at a time as one event.
+  private val resized  = new Native.Map[dom.Element, Double]
+  private val observer = new dom.ResizeObserver((entries, _) => {
+    each(entries) { entry =>
+      resized.set(entry.target, entry.asInstanceOf[js.Dynamic].borderBoxSize.asInstanceOf[js.Array[js.Dynamic]](0).blockSize.asInstanceOf[Double])
+    }
+    // What was not shown until now had no place to tell.
+    each(entries)(entry => tellPlace(entry.target))
+    if (resized.size > 0) tellNewest("#size", js.Dynamic.literal("type" -> "#size").asInstanceOf[Event])
+  })
 
   // Where Back or Forward led to: the scroll position to restore once event `backAt` is done.
   private var backAt = 0
@@ -108,7 +121,10 @@ final class RemoteClient(
           isUp = true
           isMet = false
           silence = 0
+          // Of the cookies those alone that lists of the page keep for the next visit.
+          val cookies = document.cookie.asInstanceOf[js.Dynamic].`match`(new js.RegExp("ui-crawl-[^;]+", "g"))
           val message = js.Dynamic.literal(open = here)
+          if (cookies != null) message.cookies = cookies.join("; ")
           if (token != "") {
             message.token = token
             message.last = got
@@ -181,6 +197,8 @@ final class RemoteClient(
       if (isDefined(message.token)) {
         welcome()
         repeatEdits()
+        // Where the lists of an earlier page are, or those of the server's first answer.
+        nodes.forEach((node, _) => tellPlace(node))
       }
       restoreScroll()
     }
@@ -208,18 +226,24 @@ final class RemoteClient(
   private def finish(number: Int): Unit = {
     done = number
     while (undone.length > 0 && undone(0).n <= number) undone.shift()
-    each(Fast) { kind =>
-      if (waiting.has(kind) && known(waiting.get(kind)) <= number) {
-        waiting.delete(kind)
-        if (pending.has(kind)) {
-          val event = known(pending.get(kind))
-          pending.delete(kind)
-          tell(event)
-          waiting.set(kind, said)
+    waiting.forEach { (event, key) =>
+      if (event <= number) {
+        waiting.delete(key)
+        if (pending.has(key)) {
+          val next = known(pending.get(key))
+          pending.delete(key)
+          tellNewest(key, next)
         }
       }
     }
   }
+
+  private def tellNewest(key: String, event: Event): Unit =
+    if (waiting.has(key)) pending.set(key, event)
+    else {
+      tell(event)
+      waiting.set(key, said)
+    }
 
   // ------------------------------------------------------------------------------------------------ the first tree
 
@@ -236,12 +260,18 @@ final class RemoteClient(
       val name = nameOf(control)
       edits.set(name, if (!edits.has(name) && isTrue(of(control).edited)) new Edit(valueOf(control), selection(control)) else null)
     }
+    nodes.forEach { (node, _) =>
+      of(node).kinds = js.undefined
+      of(node).place = js.undefined
+    }
     nodes = new Native.Map[Int, dom.Node]
     last = 0
     said = 0
     done = 0
     undone.length = 0
     typed.clear()
+    observer.disconnect()
+    resized.clear()
     waiting.clear()
     pending.clear()
     backAt = 0
@@ -392,7 +422,8 @@ final class RemoteClient(
       val target = if (id == "") null else document.getElementById(id)
       if (target != null) target.scrollIntoView()
       else if (id == "") window.scrollTo(0, 0)
-    } else if (kind == "-") {
+    } else if (kind == "c") document.cookie = operation(1).asInstanceOf[String]
+    else if (kind == "-") {
       var i = 1
       while (i < operation.length) {
         val node = known(nodes.get(operation(i).asInstanceOf[Int]))
@@ -412,14 +443,60 @@ final class RemoteClient(
         else if (kind == "s") setStyles(element, dictionary[String](operation, 2))
         else if (kind == "p") setProperties(element, dictionary[js.Any](operation, 2), isNew = false)
         else if (kind == "l") listen(element, operation(2).asInstanceOf[String])
-        else if (kind == "f") element.asInstanceOf[dom.HTMLElement].focus()
+        else if (kind == "m") scroll(element, operation)
+        else if (kind == "f") {
+          val how = operation(2)
+          element.asInstanceOf[js.Dynamic].focus(js.Dynamic.literal(preventScroll = isDefined(how)))
+          if (strictEquals(how, 2)) element.asInstanceOf[js.Dynamic].select()
+        }
       }
     }
   }
 
+  /** Scrolls where the server wants: to a place, or further by what has grown above it. It hears of the place if the
+    * element is not where it thinks.
+    */
+  private def scroll(element: dom.Element, operation: js.Array[js.Any]): Unit = {
+    def wanted(i: Int, now: Double): Double = if (operation(i) == null) now else operation(i).asInstanceOf[Double]
+    val before = placeOf(element)
+    val top    = if (operation.length > 4) before(0) + operation(4).asInstanceOf[Double] else wanted(2, before(0))
+    val left   = wanted(3, before(1))
+    element.scrollTop = top
+    element.scrollLeft = left
+    // An event that is on its way tells of an earlier place.
+    if (waiting.has("scroll" + numberOf(element))) scrolledTo(element)
+    else {
+      of(element).place = js.Array(top, left)
+      tellPlace(element)
+    }
+  }
+
+  /** Tells the server where `node` is, if it is listened to and somewhere else than the server knows. */
+  private def tellPlace(node: dom.Node): Unit =
+    if (hears(node, "scroll") && isMoved(node.asInstanceOf[dom.Element])) scrolledTo(node.asInstanceOf[dom.Element])
+
+  private def isMoved(element: dom.Element): Boolean = {
+    val known = of(element).place
+    !isSame(if (isDefined(known)) known.asInstanceOf[js.Array[Double]] else js.Array(0, 0), placeOf(element))
+  }
+
+  private def placeOf(element: dom.Element): js.Array[Double] = js.Array(element.scrollTop, element.scrollLeft)
+
+  private def isSame(one: js.Array[Double], other: js.Array[Double]): Boolean =
+    Math.abs(one(0) - other(0)) < 1 && Math.abs(one(1) - other(1)) < 1
+
+  /** Tells the server where `element` is, as an event of the browser's would. */
+  private def scrolledTo(element: dom.Element): Unit = {
+    val message = details(js.Dynamic.literal(`type` = "scroll", target = element).asInstanceOf[dom.Event])
+    message.on = numberOf(element)
+    tellNewest("scroll" + numberOf(element), message)
+  }
+
   private def forget(node: dom.Node): Unit = {
     if (isNumbered(node)) nodes.delete(numberOf(node))
+    if (hears(node, "#size")) observer.unobserve(node.asInstanceOf[dom.Element])
     typed.delete(node.asInstanceOf[dom.Element])
+    resized.delete(node.asInstanceOf[dom.Element])
     var child = node.firstChild
     while (child != null) {
       forget(child)
@@ -555,18 +632,22 @@ final class RemoteClient(
         val what = name.jsSplit("\t")
         val kind = if (markOf(what) == "") what(0) else what(0).substring(0, what(0).length - 1)
         kinds.set(kind, what)
-        if (!listened.has(kind)) {
+        if (kind == "#size" && !hears(element, kind)) observer.observe(element)
+        if (!kind.startsWith("#") && !listened.has(kind)) {
           listened.add(kind)
           // Not passive, as a wheel's or a touch's would be at the document by default: it may prevent.
           document.asInstanceOf[js.Dynamic].addEventListener(kind, hear, js.Dynamic.literal(capture = true, passive = false))
         }
       }
     }
+    if (hears(element, "#size") && !kinds.has("#size")) observer.unobserve(element)
     of(element).kinds = kinds
   }
 
+  private def hears(node: dom.Node, kind: String): Boolean = isDefined(of(node).kinds) && known(of(node).kinds).has(kind)
+
   /** What to do about an event beside telling it: `!` its default is prevented, `/` it may be a link to follow, `?` it is
-    * told for the listed keys only.
+    * told for the listed keys only. A key with a dot before it counts only at the element itself.
     */
   private def markOf(what: js.Array[String]): String = {
     val last = what(0).substring(what(0).length - 1)
@@ -588,32 +669,41 @@ final class RemoteClient(
       if (isDefined(kinds) && known(kinds).has(event.`type`)) {
         val what  = known(known(kinds).get(event.`type`))
         val mark  = markOf(what)
-        val isKey = what.length > 1 && what.asInstanceOf[js.Dynamic].includes(chord(event)).asInstanceOf[Boolean]
+        val keys  = what.asInstanceOf[js.Dynamic]
+        val isKey = what.length > 1 && (isTrue(keys.includes(chord(event))) || (node eq target) && isTrue(keys.includes("." + chord(event))))
         if (mark != "?" || isKey) isWanted = true
         if (event.`type` == "submit" || isKey || mark == "!" || mark == "/" && isFollowed(node.asInstanceOf[dom.Element], event)) event.preventDefault()
       }
       isStopped = !event.bubbles
       node = node.parentNode
     }
+    if (event.`type` == "scroll") {
+      tellInside(target.asInstanceOf[dom.HTMLElement])
+      // The echo of what the server did itself.
+      isWanted = isWanted && isMoved(target.asInstanceOf[dom.Element])
+    }
     if (isWanted) {
       val message = details(event)
       message.on = numberOf(target)
-      if (Fast.asInstanceOf[js.Dynamic].includes(event.`type`).asInstanceOf[Boolean]) {
-        if (waiting.has(event.`type`)) pending.set(event.`type`, message)
-        else {
-          tell(message)
-          waiting.set(event.`type`, said)
-        }
-      } else {
+      if (Fast.asInstanceOf[js.Dynamic].includes(event.`type`).asInstanceOf[Boolean])
+        tellNewest(if (event.`type` == "scroll") event.`type` + numberOf(target) else event.`type`, message)
+      else {
         // What waits happened before.
-        pending.forEach { (earlier, kind) =>
+        pending.forEach { (earlier, key) =>
           tell(earlier)
-          waiting.set(kind, said)
+          waiting.set(key, said)
         }
         pending.clear()
         tell(message)
       }
     }
+  }
+
+  /** What is around `scrolled` and goes along with it sideways has it in a CSS variable. */
+  private def tellInside(scrolled: dom.HTMLElement): Unit = {
+    var above: dom.Node = scrolled
+    while (above != null && !hears(above, "#left")) above = above.parentNode
+    if (above != null) above.asInstanceOf[dom.HTMLElement].style.setProperty("--ui-scroll-left", scrolled.scrollLeft.toString + "px")
   }
 
   /** The pressed key as the server names it, `EventDetails.chord`. */
@@ -642,7 +732,7 @@ final class RemoteClient(
     // A member that says nothing is left out.
     def add(name: String, value: js.Any): Unit =
       if (value.asInstanceOf[js.Dynamic].unary_!.asInstanceOf[Boolean]) () else message.updateDynamic(name)(value)
-    if (!event.bubbles) message.alone = 1
+    if (!isTrue(source.bubbles)) message.alone = 1
     if (js.typeOf(source.key) == "string") add("key", source.key)
     if (js.typeOf(source.code) == "string") add("code", source.code)
     add("button", source.button)
@@ -654,6 +744,13 @@ final class RemoteClient(
     add("shift", source.shiftKey)
     add("repeat", source.repeat)
     add("composing", source.isComposing)
+    val target = source.target
+    if (event.`type` == "scroll") {
+      add("top", target.scrollTop)
+      add("left", target.scrollLeft)
+      of(target.asInstanceOf[dom.Node]).place = placeOf(target.asInstanceOf[dom.Element])
+    }
+    if (event.`type`.startsWith("focus") && isTrue(target.matches(":focus-visible"))) message.visible = 1
     if (js.typeOf(source.detail) == "object" && source.detail != null) message.data = js.JSON.stringify(source.detail)
     message.asInstanceOf[Event]
   }
@@ -672,6 +769,10 @@ final class RemoteClient(
       }
       typed.clear()
       if (values.length > 0) event.values = values
+      val sizes = js.Array[js.Any]()
+      resized.forEach((height, element) => sizes.push(js.Array[js.Any](numberOf(element), element.clientWidth, element.clientHeight, Math.round(height * 100) / 100)))
+      resized.clear()
+      if (sizes.length > 0) event.sizes = sizes
       undone.push(event)
       if (isMet) write(event)
     }
@@ -683,6 +784,7 @@ private object Native {
   @js.native
   @JSGlobal("Map")
   final class Map[K, V] extends js.Object {
+    def size: Int                                       = js.native
     def get(key: K): js.UndefOr[V]                      = js.native
     def set(key: K, value: V): this.type                = js.native
     def has(key: K): Boolean                            = js.native
@@ -709,6 +811,7 @@ object RemoteClient {
     var n: Int
     var on: Int
     var values: js.Array[js.Any]
+    var sizes: js.Array[js.Any]
   }
 
   /** A message of the server (16.3). */
@@ -729,6 +832,8 @@ object RemoteClient {
     // The last event that told the value, and whether the user has changed it since the server set it.
     var told: js.UndefOr[Int]
     var edited: js.UndefOr[Boolean]
+    // Where the server knows it to be scrolled to; at the start where it is not.
+    var place: js.UndefOr[js.Array[Double]]
   }
 
   private final class Edit(val value: js.Any, val chosen: js.Array[Int])

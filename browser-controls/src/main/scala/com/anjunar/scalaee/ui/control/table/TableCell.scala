@@ -9,9 +9,6 @@ import com.anjunar.scalaee.ui.html.StyleDsl.*
 import com.anjunar.scalaee.ui.html.TextComponent.text
 import com.anjunar.scalaee.property.{Equality, Property, ReadOnlyProperty, Subscription}
 import com.anjunar.scalaee.ui.browser.{Css, Engine}
-import org.scalajs.dom.Element
-import org.scalajs.dom.MouseEvent
-import com.anjunar.scalaee.ui.control.DomElements
 
 class TableCell[S, T] extends ElementComponent {
   override val tagName: String = "div"
@@ -119,39 +116,26 @@ class TableCell[S, T] extends ElementComponent {
           disabledProperty.observe(value => setAttribute("aria-disabled", value.toString))
         )
         onClick { event =>
-          event.raw match {
-            case mouse: MouseEvent if !emptyProperty.get && !disabledProperty.get =>
-              val element = DomElements.element(this).get
-              if (TableRowKeyboard.isRowBackground(mouse, element) && table.canMoveColumns) {
-                mouse.stopPropagation()
-                if (table.selectionModel.cellSelectionEnabled)
-                  table.selectionModel.clickCell(
-                    indexProperty.get,
-                    column,
-                    mouse.ctrlKey || mouse.metaKey,
-                    mouse.shiftKey
-                  )
-                else
-                  table.selectionModel.click(
-                    indexProperty.get,
-                    mouse.ctrlKey || mouse.metaKey,
-                    mouse.shiftKey
-                  )
-                table.focusCellFromPointer(indexProperty.get, column)
-              }
-            case _ => ()
+          if (
+            !emptyProperty.get && !disabledProperty.get && TableRowKeyboard.isRowBackground(event, host) &&
+            table.canMoveColumns
+          ) {
+            event.stopPropagation()
+            val click = event.details
+            if (table.selectionModel.cellSelectionEnabled)
+              table.selectionModel.clickCell(indexProperty.get, column, click.ctrl || click.meta, click.shift)
+            else table.selectionModel.click(indexProperty.get, click.ctrl || click.meta, click.shift)
+            table.focusCellFromPointer(indexProperty.get, column)
           }
         }
         if (supportsIntegratedEditor)
           onDoubleClick { event =>
-            event.raw match {
-              case mouse: MouseEvent if !emptyProperty.get && !disabledProperty.get =>
-                val element = DomElements.element(this).get
-                if (TableRowKeyboard.isRowBackground(mouse, element) && startIntegratedEdit()) {
-                  mouse.preventDefault()
-                  mouse.stopPropagation()
-                }
-              case _ => ()
+            if (
+              !emptyProperty.get && !disabledProperty.get && TableRowKeyboard.isRowBackground(event, host) &&
+              startIntegratedEdit()
+            ) {
+              event.preventDefault()
+              event.stopPropagation()
             }
           }
         own(

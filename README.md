@@ -84,7 +84,7 @@ from 1.2 on, on the JVM and in its native image. For JavaFX the imports, the wid
 | `scala-ee-ui-ssr` | Scala.js; JVM from 1.2 on | the browser's tree rendered to HTML on Node.js, the JVM or in a native image |
 | `scala-ee-ui-forms`, `-browser-forms` | JVM, Scala.js (`-browser-forms` on the JVM from 1.2 on) | forms over a model with typed fields and live validation |
 | `scala-ee-ui-browser-router`, `-viewport`, `-controls`, `-webauthn` | Scala.js; JVM from 1.2 on, for rendering | routes, windows and notifications, tables, grids, lists, calendar, combo box, WebAuthn |
-| `scala-ee-ui-remote` | JVM, Node.js, from 1.2 on | pages that live on the server: the browser shows them with one program of 6 KB, and the application compiles nothing for it |
+| `scala-ee-ui-remote` | JVM, Node.js, from 1.2 on | pages that live on the server: the browser shows them with one program of 7 KB, and the application compiles nothing for it |
 | `scala-ee-ui-rest`, `scala-ee-ui-cdi` | JVM, Scala.js | calls through the JAX-RS client that a component owns; CDI beans in the tree |
 | `scala-ee-ui-javafx`, `-javafx-controls`, `-javafx-richtext`, `-javafx-terminal` | JVM, native image | the JavaFX backend and scala-jfx's modules |
 | `scala-ee-ui-testkit`, `-browser-testkit` | JVM, Scala.js (`-browser-testkit` on the JVM from 1.2 on) | headless trees and nodes without a DOM, for tests |

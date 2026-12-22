@@ -2,18 +2,15 @@ package com.anjunar.scalaee.ui.control.table
 
 import com.anjunar.scalaee.ui.browser.Rendering
 import com.anjunar.scalaee.ui.html.ElementComponent
-import org.scalajs.dom
 import com.anjunar.scalaee.ui.component.AbstractComponent
 import com.anjunar.scalaee.ui.html.ClassDsl.addClass
 import com.anjunar.scalaee.ui.dsl.DslLayer
 import com.anjunar.scalaee.ui.html.EventDsl.on
 import com.anjunar.scalaee.ui.html.TextComponent.text
-import com.anjunar.scalaee.ui.control.DomElements
 import com.anjunar.scalaee.property.ListProperty
 import com.anjunar.scalaee.ui.statement.dynamic
 import com.anjunar.scalaee.ui.statement.foreachIndexed
 
-import scala.scalajs.js
 private final class TableChoiceBoxEditor[S, T](cell: TableChoiceBoxCell[S, T])
     extends ElementComponent {
   override val tagName: String = "select"
@@ -36,49 +33,42 @@ private final class TableChoiceBoxEditor[S, T](cell: TableChoiceBoxCell[S, T])
         }
       }
     }
-    on("keydown") { event =>
-      event.raw match {
-        case key: dom.KeyboardEvent if !key.defaultPrevented && !key.isComposing =>
-          key.key match {
-            case "Enter" =>
-              selectedItem.foreach { value =>
-                key.preventDefault(); key.stopPropagation()
-                Option(cell.tableView).foreach { table =>
-                  if (table.commitEdit(value)) table.focusGridAfterEditor()
-                }
-              }
-            case "Escape" =>
-              key.preventDefault(); key.stopPropagation()
+    own(onKeydown(Seq("Enter", "Escape", "Tab", "Shift+Tab")) { event =>
+      val key = event.details
+      if (!key.handled && !key.composing)
+        key.key match {
+          case "Enter" =>
+            selectedItem.foreach { value =>
+              event.preventDefault(); event.stopPropagation()
               Option(cell.tableView).foreach { table =>
-                if (table.cancelEdit()) table.focusGridAfterEditor()
+                if (table.commitEdit(value)) table.focusGridAfterEditor()
               }
-            case "Tab" =>
-              selectedItem.foreach { value =>
-                key.preventDefault(); key.stopPropagation()
-                val row    = cell.indexProperty.get
-                val column = cell.tableColumn
-                Option(cell.tableView).foreach { table =>
-                  if (table.commitEdit(value))
-                    Option(column).fold(table.focusGridAfterEditor())(
-                      table.moveFocusAfterEdit(row, _, key.shiftKey)
-                    )
-                }
+            }
+          case "Escape" =>
+            event.preventDefault(); event.stopPropagation()
+            Option(cell.tableView).foreach { table =>
+              if (table.cancelEdit()) table.focusGridAfterEditor()
+            }
+          case "Tab" =>
+            selectedItem.foreach { value =>
+              event.preventDefault(); event.stopPropagation()
+              val row    = cell.indexProperty.get
+              val column = cell.tableColumn
+              Option(cell.tableView).foreach { table =>
+                if (table.commitEdit(value))
+                  Option(column).fold(table.focusGridAfterEditor())(
+                    table.moveFocusAfterEdit(row, _, key.shift)
+                  )
               }
-            case _ => ()
-          }
-        case _ => ()
-      }
-    }
+            }
+          case _ => ()
+        }
+    })
   }
 
   override def afterCompose(): Unit = {
     syncSelection()
-    if (Rendering.isBrowser(using this))
-      DomElements.element(this).orNull match {
-        case select: dom.HTMLSelectElement =>
-          select.focus(js.Dynamic.literal(preventScroll = true).asInstanceOf[dom.FocusOptions])
-        case _ => ()
-      }
+    if (Rendering.isLive(using this)) host.focusInPlace(isChosen = false)
   }
 
   private def draft: T | Null =
@@ -97,12 +87,15 @@ private final class TableChoiceBoxEditor[S, T](cell: TableChoiceBoxCell[S, T])
   private def selectedItem: Option[T] =
     cell.items.asSeq.lift(nativeSelectedIndex)
 
+  // A browser elsewhere tells the value of a control. An option's value is its index (`TableChoiceBoxOption`).
   private def nativeSelectedIndex: Int =
-    host.property[Double]("selectedIndex").fold(-1)(_.toInt)
+    if (Rendering.isRemote(using this)) host.property[Any]("value").flatMap(_.toString.toIntOption).getOrElse(-1)
+    else host.property[Double]("selectedIndex").fold(-1)(_.toInt)
 
   private def syncSelection(): Unit = {
     val index = selectedIndex
-    setProperty("selectedIndex", index)
+    if (Rendering.isRemote(using this)) setProperty("value", if (index < 0) "" else index.toString)
+    else setProperty("selectedIndex", index)
     setAttribute("aria-invalid", (index < 0).toString)
   }
 }

@@ -1,7 +1,7 @@
 package com.anjunar.scalaee.ui.forms
 
 import com.anjunar.scalaee.ui.html.ElementComponent
-import com.anjunar.scalaee.ui.control.table.{TableColumn, TableView}
+import com.anjunar.scalaee.ui.control.table.{ColumnResizePolicy, TableColumn, TableView}
 import com.anjunar.scalaee.ui.control.table.TableColumn.*
 import com.anjunar.scalaee.ui.control.table.TableView.*
 import com.anjunar.scalaee.ui.component.AbstractComponent
@@ -126,8 +126,7 @@ final class ComboBox[T] private (
               flexDirection = "column"
             }
 
-            // Which rows a table shows depends on its size, which a page that lives on a server does not know.
-            if (Rendering.isRemote) allItems() else itemTable()
+            itemTable(Overlay.effectiveWidth)
 
             footerRendererProperty.get.foreach { renderer =>
               div {
@@ -144,7 +143,8 @@ final class ComboBox[T] private (
     }
   }
 
-  private def itemTable()(using Overlay): Unit = {
+  // The overlay's width comes as a value: a given `Overlay` would be the table's parent in place of the `div`.
+  private def itemTable(available: ReadOnlyProperty[Double])(using AbstractComponent): Unit = {
     val _ = tableView[T](itemsProperty) {
       classes = Seq("ui-combo-box__table")
 
@@ -153,8 +153,10 @@ final class ComboBox[T] private (
       TableView.scrolling = true
 
       TableView.rowHeight = math.max(1.0, rowHeightProperty.get)
-      TableView.tablePrefWidth =
-        Overlay.effectiveWidth.map(width => math.max(0.0, width - 2.0))
+      // The width of the overlay is the browser's alone where the page is on a server (16.4): the column takes what the
+      // table has.
+      if (Rendering.isRemote) TableView.columnResizePolicy = ColumnResizePolicy.AllColumns
+      else TableView.tablePrefWidth = available.map(width => math.max(0.0, width - 2.0))
       style {
         height = "auto"
         minHeight = "0"
@@ -162,30 +164,8 @@ final class ComboBox[T] private (
       }
 
       column[T, Any]("") {
-        TableColumn.prefWidth =
-          Overlay.effectiveWidth.map(width => math.max(0.0, width - 4.0))
+        if (!Rendering.isRemote) TableColumn.prefWidth = available.map(width => math.max(0.0, width - 4.0))
         TableColumn.cell(itemCell)
-      }
-    }
-  }
-
-  /** The items as plain elements, all of them. */
-  private def allItems()(using AbstractComponent): Unit = {
-    val _ = div {
-      classes = Seq("ui-combo-box__table")
-      style {
-        minHeight = "0"
-        flex = "1 1 auto"
-        overflow = "auto"
-      }
-      foreach(itemsProperty) { item =>
-        div {
-          style {
-            display = "flex"
-            minHeight = Css.px(math.max(1.0, rowHeightProperty.get))
-          }
-          itemCell(item)
-        }
       }
     }
   }

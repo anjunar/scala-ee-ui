@@ -113,6 +113,28 @@ final class DomHostElement(private[ui] val node: dom.Element) extends HostElemen
     val _ = node.asInstanceOf[js.Dynamic].applyDynamic("focus")()
   }
 
+  override private[ui] def focusInPlace(isChosen: Boolean): Unit = {
+    val element = node.asInstanceOf[js.Dynamic]
+    element.applyDynamic("focus")(js.Dynamic.literal(preventScroll = true))
+    if (isChosen) element.applyDynamic("select")()
+  }
+
+  override private[ui] def view: Option[HostView] = node match {
+    case html: dom.HTMLElement => Some(new DomView(html))
+    case _                     => None
+  }
+
+  override private[ui] def onResize(changed: () => Unit): Subscription = {
+    val observer = new dom.ResizeObserver((_, _) => changed())
+    observer.observe(node)
+    Subscription.onClose(observer.disconnect())
+  }
+
+  override private[ui] def onFrame(task: () => Unit): Subscription = {
+    val frame = dom.window.requestAnimationFrame(_ => task())
+    Subscription.onClose(dom.window.cancelAnimationFrame(frame))
+  }
+
   def renderHtml(): String = node.outerHTML
 
   private[ui] def newElement(tagName: String): HostElement =
@@ -134,6 +156,19 @@ final class DomHostElement(private[ui] val node: dom.Element) extends HostElemen
 
   private[ui] def headSink(html: Option[HostElement]): HeadSink =
     new BrowserHeadSink(node, html.collect { case element: DomHostElement => element.node })
+}
+
+private final class DomView(node: dom.HTMLElement) extends HostView {
+  def clientWidth: Double              = node.clientWidth.toDouble
+  def clientHeight: Double             = node.clientHeight.toDouble
+  def offsetHeight: Double             = node.offsetHeight.toDouble
+  def exactHeight: Double              = node.getBoundingClientRect().height
+  def scrollTop: Double                = node.scrollTop
+  def scrollTop_=(value: Double): Unit  = node.scrollTop = value
+  def scrollLeft: Double               = node.scrollLeft
+  def scrollLeft_=(value: Double): Unit = node.scrollLeft = value
+
+  def keepPlace(position: Double, change: Double): Unit = node.scrollTop = position
 }
 
 final class DomTextNode(private[ui] val node: dom.Text) extends TextNode, DomNode {
@@ -163,6 +198,21 @@ final class DomUiEvent(private val event: dom.Event) extends UiEvent {
   def raw: Any                = event
   def preventDefault(): Unit  = event.preventDefault()
   def stopPropagation(): Unit = event.stopPropagation()
+
+  override private[ui] def pathTo(element: HostElement): Option[Vector[HostElement]] = element match {
+    case within: DomHostElement =>
+      def up(node: dom.Node | Null, passed: Vector[HostElement]): Option[Vector[HostElement]] = node match {
+        case null                                    => None
+        case found if found.nn eq within.node        => Some(passed)
+        case other: dom.Element                      => up(other.parentNode, passed :+ new DomHostElement(other))
+        case _                                       => None
+      }
+      event.target match {
+        case node: dom.Node => up(node, Vector.empty)
+        case _              => None
+      }
+    case _ => None
+  }
 }
 
 /** The document as a parent, for the hydration of a whole document: its element is `<html>`, which the root claims. */

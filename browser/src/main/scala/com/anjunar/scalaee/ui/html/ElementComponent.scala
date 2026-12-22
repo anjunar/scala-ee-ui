@@ -151,6 +151,10 @@ abstract class ElementComponent
   override def onKeys(keys: Seq[String])(handler: UiEvent => Unit): Unit =
     own(host.onKeys(keys)(event => dispatchEvent(handler(event))))
 
+  /** Presses of keys that this element takes from the browser where it wants to, see `HostElement.onKeydown`. */
+  private[ui] def onKeydown(keys: Seq[String], onlyHere: Boolean = false)(handler: UiEvent => Unit): Subscription =
+    host.onKeydown(keys, onlyHere)(event => dispatchEvent(handler(event)))
+
   /** A click on a link that the application follows itself, see `HostElement.onFollow`. */
   private[ui] def onFollow(handler: UiEvent => Unit): Unit =
     own(host.onFollow(event => dispatchEvent(handler(event))))

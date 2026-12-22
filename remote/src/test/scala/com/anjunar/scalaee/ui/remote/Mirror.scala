@@ -98,7 +98,7 @@ final class Mirror {
       case "s"                   => merge(element.styles)
       case "p"                   => element.properties ++= members
       case "l"                   => element.listeners = operation(2).toString
-      case "u" | "r" | "y" | "f" => commands += operation
+      case "u" | "r" | "y" | "f" | "m" | "c" => commands += operation
       case other                 => throw new IllegalArgumentException(s"no operation: $other")
     }
   }
