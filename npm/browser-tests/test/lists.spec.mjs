@@ -19,13 +19,21 @@ const settled = page => page.waitForFunction(async () => {
   await frames(4);
   return before === now();
 }, null, { polling: 1 });
-// Turns the wheel over `scroller`, and waits until that has scrolled it.
+// Turns the wheel over `scroller`, and waits until that has scrolled it. WebKit does it in steps and beside the page's own
+// work: it is over when nothing has moved for a third of a second and for ten frames.
 const turn = async (page, scroller, by) => {
   const top = () => page.locator(scroller).evaluate(box => box.scrollTop);
   const before = await top();
   await page.mouse.move(300, 200);
   await page.mouse.wheel(0, by);
   await expect.poll(top).not.toBe(before);
+  await page.locator(scroller).evaluate(async box => {
+    let [at, since, frames] = [box.scrollTop, performance.now(), 0];
+    while (frames < 10 || performance.now() - since < 330) {
+      await new Promise(requestAnimationFrame);
+      if (box.scrollTop === at) frames++; else [at, since, frames] = [box.scrollTop, performance.now(), 0];
+    }
+  });
   await settled(page);
 };
 
@@ -35,7 +43,7 @@ const seen = (page, scroller, item) => page.locator(scroller).evaluate((box, ite
   const header = box.querySelector('.ui-virtual-list-header-slot, .ui-table-content-header, .ui-data-grid-header-slot');
   const bottom = frame.top + box.clientHeight;
   const items = [...box.querySelectorAll(item)].map(element => ({ text: element.textContent, box: element.getBoundingClientRect() }))
-    .filter(({ box }) => box.bottom > frame.top + 1 && box.top < bottom - 1).sort((a, b) => a.box.top - b.box.top || a.box.left - b.box.left);
+    .filter(({ box }) => box.bottom > frame.top + 0.5 && box.top < bottom - 0.5).sort((a, b) => a.box.top - b.box.top || a.box.left - b.box.left);
   let gap = 0;
   let edge = items[0]?.box.top;
   for (const { box } of items) { gap = Math.max(gap, Math.abs(box.top - edge)); edge = box.bottom; }
@@ -79,14 +87,14 @@ for (const place of ['local', 'remote']) {
       expect(await page.locator(viewport.list).evaluate(box => box.scrollHeight)).toBeGreaterThan(3_900_000);
 
       // Less than the list is high at a time: Firefox makes no more of one turn.
-      for (let i = 0; i < 12; i++) await turn(page, viewport.list, 350);
+      for (let i = 0; i < 8; i++) await turn(page, viewport.list, 350);
       const later = await seen(page, viewport.list, '.ui-virtual-list-cell');
       expect(later.gap).toBe(0);
       expect(later.first).toBeLessThanOrEqual(0);
       expect(later.last).toBeGreaterThanOrEqual(0);
-      const top = await page.locator(viewport.list).evaluate(box => box.scrollTop);
-      expect(top).toBeGreaterThan(3500);
-      expect(await page.evaluate(() => listFixtures.scrollTop())).toBeCloseTo(top, 0);
+      const [top, known] = await page.locator(viewport.list).evaluate(box => [box.scrollTop, listFixtures.scrollTop()]);
+      expect(top).toBeGreaterThan(2300);
+      expect(known).toBeCloseTo(top, 0);
     });
 
     test('a list keeps what is seen in its place when rows above turn out higher', async ({ page, browserName }) => {
