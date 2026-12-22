@@ -1,6 +1,5 @@
 package com.anjunar.scalaee.ui.control.calendar
 
-import com.anjunar.scalaee.ui.control.DomElements
 import com.anjunar.scalaee.ui.html.ElementComponent
 import com.anjunar.scalaee.ui.component.AbstractComponent
 import com.anjunar.scalaee.ui.html.AttributeDsl.{setAttribute as setDslAttribute}
@@ -49,6 +48,11 @@ final class Calendar(
     * state.
     */
   private val revision    = Property(0)
+
+  /** The day a key has gone to. It gets the browser's focus once an element shows it: the elements stay and take the days
+    * of another month, but only after the handler of the key.
+    */
+  private var focusing: Option[LocalDate] = None
   private var monthChosen = false
 
   def showMonth(month: YearMonth): Unit = {
@@ -219,6 +223,11 @@ final class Calendar(
                     if (shown == todayProperty.get) "date" else "false"
                   )
                   setDslAttribute("tabindex", if (shown == focusedDateProperty.get) "0" else "-1")
+                  if (focusing.contains(shown)) {
+                    focusing = None
+                    day.host.focus()
+                    day.host.reveal()
+                  }
                 })
                 onClick(_ => {
                   focusedDateProperty.set(date)
@@ -258,22 +267,14 @@ final class Calendar(
     }
   }
 
-  private def moveTo(date: LocalDate): Unit = {
+  private def moveTo(date: LocalDate): Unit = if (date != focusedDateProperty.get) {
+    focusing = Some(date)
     focusedDateProperty.set(date)
     showMonth(YearMonth.from(date))
-    focusDay(date)
   }
 
   private def weekPosition(date: LocalDate): Int =
     Math.floorMod(date.getDayOfWeek.getValue - firstDayOfWeekProperty.get.getValue, 7)
-
-  /** Moves the browser's focus to the day, which the roving tabindex has just made focusable. */
-  private def focusDay(date: LocalDate): Unit =
-    DomElements.element(this).foreach { node =>
-      Option(node.querySelector(s"[data-date='$date']")).foreach(
-          _.asInstanceOf[scala.scalajs.js.Dynamic].focus()
-        )
-    }
 }
 
 object Calendar {

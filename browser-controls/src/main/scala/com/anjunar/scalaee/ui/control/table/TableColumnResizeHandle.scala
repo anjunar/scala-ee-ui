@@ -1,11 +1,11 @@
 package com.anjunar.scalaee.ui.control.table
 
-import com.anjunar.scalaee.ui.browser.{Engine, Rendering}
+import com.anjunar.scalaee.ui.browser.{Engine, EventRule, Keys, Rendering}
 import com.anjunar.scalaee.ui.html.ElementComponent
 import com.anjunar.scalaee.ui.component.AbstractComponent
 import com.anjunar.scalaee.ui.dsl.DslLayer
 import com.anjunar.scalaee.ui.html.ClassDsl.addClass
-import com.anjunar.scalaee.ui.html.EventDsl.on
+import com.anjunar.scalaee.ui.html.EventDsl.{declare, on}
 import com.anjunar.scalaee.ui.control.DomElements
 import com.anjunar.scalaee.property.Subscription
 import org.scalajs.dom
@@ -64,30 +64,22 @@ private[table] final class TableColumnResizeHandle[S](
     })
     own(table.columnResizePolicyProperty.onChange((_, _) => finishDrag()))
     own(Subscription.onClose(finishDrag()))
-    on("click") { event => event.preventDefault(); event.stopPropagation() }
-    on("dblclick") { event =>
-      event.preventDefault()
-      event.stopPropagation()
+    declare("click", EventRule.prevent.stop)
+    on("dblclick", EventRule.prevent.stop) { _ =>
       finishDrag()
       table.autoFitColumn(column)
     }
-    on("keydown") { event =>
-      event.raw match {
-        case key: dom.KeyboardEvent if key.key == "Enter" =>
-          event.preventDefault()
-          event.stopPropagation()
-          finishDrag()
-          table.autoFitColumn(column)
-        case key: dom.KeyboardEvent if key.key == "ArrowLeft" || key.key == "ArrowRight" =>
-          event.preventDefault()
-          event.stopPropagation()
-          val step = if (key.shiftKey) 1.0 else 10.0
-          table.resizeColumn(
-            column,
-            table.horizontalResizeDelta(if (key.key == "ArrowLeft") -step else step)
-          )
-        case _ => ()
-      }
+    on("keydown", Keys("Enter").prevent.stop) { _ =>
+      finishDrag()
+      table.autoFitColumn(column)
+    }
+    on("keydown", Keys("ArrowLeft", "ArrowRight").prevent.stop) { event =>
+      val step = if (event.shift) 1.0 else 10.0
+      table.resizeColumn(column, table.horizontalResizeDelta(if (event.key == "ArrowLeft") -step else step))
+    }
+    // What the browser of a page on a server needs to do it by itself ([[Watch.Columns]]).
+    if (table.isServed) {
+      setAttribute("data-ui-column", table.numberOf(column).toString)
     }
     if (Rendering.isBrowser(using this)) {
       on("lostpointercapture")(_ => finishDrag())

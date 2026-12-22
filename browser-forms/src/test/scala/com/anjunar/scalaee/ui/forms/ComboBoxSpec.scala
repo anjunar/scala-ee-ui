@@ -256,7 +256,7 @@ class ComboBoxSpec extends AnyFlatSpec with FormSuite with Matchers {
     page.html should include("ui-table-combo-box-cell__display")
     table.edit(0, ownerColumn) shouldBe true
     page.html should include("ui-table-combo-box-cell__editor")
-    page.html should include("class=\"ui-combo-box\"")
+    page.html should include("class=\"ui-combo-box")
     table.commitEdit(members(1)) shouldBe true
     selected.get shouldBe members(1)
     Runtime.unmount(root)

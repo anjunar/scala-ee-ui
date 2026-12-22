@@ -115,7 +115,7 @@ trait CrawlableCollection[T] { self: VirtualizedCollection[T] =>
     if (initialScrollIndex > 0) {
       val nextScrollTop = topForIndex(initialScrollIndex)
       hydrating = false
-      domElement(viewportComponent).foreach(_.scrollTop = nextScrollTop)
+      scrollViewportTo(nextScrollTop)
       scrollTopProperty.set(nextScrollTop)
       initialScrollIndex = -1
       recomputeVisible()

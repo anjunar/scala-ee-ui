@@ -41,6 +41,19 @@ private[table] final class TableColumnReorderGesture[S](
   subscriptions += (header.onDisposable("keydown", sortKeys) { event => val _ = sort(event.shift) })
   subscriptions += (column.reorderableProperty.onChange((_, _) => finish()))
   subscriptions += (table.visibleLeafColumns.onChange((_, _) => finish()))
+  if (table.isServed) {
+    // The browser of a page on a server does it by itself ([[Watch.Columns]]), but for what the keyboard says.
+    header.setAttribute("data-ui-column", table.numberOf(column).toString)
+    subscriptions += (column.reorderableProperty.observe { isReorderable =>
+      if (isReorderable) header.setAttribute("data-ui-moves", "") else header.removeAttribute("data-ui-moves")
+    })
+    subscriptions += (header.onDisposable("keydown", TableColumnReorderGesture.MoveKeys) { event =>
+      if (event.alt && event.shift && column.reorderable) moveBy(if (event.key == "ArrowLeft") -1 else 1)
+    })
+  }
+  private def moveBy(distance: Int): Unit = {
+    val _ = table.moveColumn(column, table.getVisibleLeafIndex(column) + table.horizontalColumnDelta(distance))
+  }
   if (browser) {
     subscriptions += (header.onDisposable("keydown") { event =>
       event.raw match {
@@ -51,11 +64,7 @@ private[table] final class TableColumnReorderGesture[S](
           event.stopPropagation()
           if (column.reorderable) {
             finish()
-            table.moveColumn(
-              column,
-              table.getVisibleLeafIndex(column) +
-                table.horizontalColumnDelta(if (key.key == "ArrowLeft") -1 else 1)
-            )
+            moveBy(if (key.key == "ArrowLeft") -1 else 1)
           }
         case _ => ()
       }
@@ -145,4 +154,7 @@ private[table] final class TableColumnReorderGesture[S](
 
 private[table] object TableColumnReorderGesture {
   val SortKeys: EventRule = Keys("Enter", " ").plain.noRepeat.onlySelf.prevent.stop
+
+  /** With Alt and Shift. */
+  val MoveKeys: EventRule = Keys("ArrowLeft", "ArrowRight").onlySelf
 }

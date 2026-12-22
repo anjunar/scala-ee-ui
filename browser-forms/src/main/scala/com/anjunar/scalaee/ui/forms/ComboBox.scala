@@ -19,7 +19,7 @@ import com.anjunar.scalaee.property.path.PropertyPath
 import com.anjunar.scalaee.reflection.TypeToken
 import com.anjunar.scalaee.ui.viewport.Overlay
 import com.anjunar.scalaee.ui.viewport.Overlay.*
-import com.anjunar.scalaee.ui.browser.{Css, Engine, EventRule, Keys}
+import com.anjunar.scalaee.ui.browser.{Css, Engine, EventRule, Keys, Rendering}
 
 final class ComboBox[T] private (
     val name: String,
@@ -134,13 +134,16 @@ final class ComboBox[T] private (
 
             tableView[T](ComboBox.this.itemsProperty) {
               classes = Seq("ui-combo-box__table")
+              // How wide the list is, a page on a server hears after it is shown.
+              val isServed = !Rendering.isBrowser(using ComboBox.this) && Rendering.isLive(using ComboBox.this)
+              summon[TableView[T]].fillsWidth = isServed
 
               TableView.showHeader = false
               TableView.showFooter = false
               TableView.scrolling = true
 
               TableView.rowHeight = math.max(1.0, rowHeightProperty.get)
-              TableView.tablePrefWidth =
+              if (!isServed) TableView.tablePrefWidth =
                 Overlay.effectiveWidth.map(width => math.max(0.0, width - 2.0))
               style {
                 height = "auto"

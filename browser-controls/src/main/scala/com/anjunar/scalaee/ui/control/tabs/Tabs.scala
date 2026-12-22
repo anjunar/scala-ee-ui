@@ -108,6 +108,7 @@ final class Tabs(
     if (Rendering.isBrowser(using this)) Rendering.afterHydration {
       if (!isDisposed) idPrefixProperty.set(Some(Tabs.nextIdPrefix(host)))
     }(using this)
+    else if (Rendering.isLive(using this)) idPrefixProperty.set(Some(Tabs.nextIdPrefix(host)))
 
   private def installObservers(): Unit = {
     own(tabsProperty.onChange(_ => handleTabsChanged()))

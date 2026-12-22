@@ -2,10 +2,8 @@ package com.anjunar.scalaee.ui.control.table
 
 import com.anjunar.scalaee.ui.html.ElementComponent
 import com.anjunar.scalaee.ui.component.AbstractComponent
-import com.anjunar.scalaee.ui.html.ClassDsl.{addClass, classIf}
 import com.anjunar.scalaee.ui.dsl.DslLayer
 import com.anjunar.scalaee.ui.html.EventDsl.{onClick, onDoubleClick}
-import com.anjunar.scalaee.ui.html.StyleDsl.*
 import com.anjunar.scalaee.ui.html.TextComponent.text
 import com.anjunar.scalaee.property.{Equality, Property, ReadOnlyProperty, Subscription}
 import com.anjunar.scalaee.ui.browser.{Css, Engine}
@@ -13,30 +11,45 @@ import org.scalajs.dom.Element
 import org.scalajs.dom.MouseEvent
 import com.anjunar.scalaee.ui.control.DomElements
 
-class TableCell[S, T] extends ElementComponent {
+class TableCell[S, T] extends ElementComponent with TableState {
   override val tagName: String = "div"
 
-  // Every value the column reports is a change, also an equal one (1.x wrote it with setAlways).
-  val itemProperty: Property[T | Null] = Property[T | Null](null, Equality.never)
-  val emptyProperty: Property[Boolean]              = Property(true)
-  val editableProperty: Property[Boolean]           = Property(true)
-  private val editingState: Property[Boolean]       = Property(false)
-  val editingProperty: ReadOnlyProperty[Boolean]    = editingState
-  private val focusedState: Property[Boolean]       = Property(false)
-  val focusedProperty: ReadOnlyProperty[Boolean]    = focusedState
-  private val selectedState: Property[Boolean]      = Property(false)
-  val selectedProperty: ReadOnlyProperty[Boolean]   = selectedState
-  private val disabledState: Property[Boolean]      = Property(false)
-  val disabledProperty: ReadOnlyProperty[Boolean]   = disabledState
-  private val indexState: Property[Int]             = Property(-1)
-  val indexProperty: ReadOnlyProperty[Int]          = indexState
-  private var boundRow: TableRow[S] | Null          = null
-  private var boundColumn: TableColumn[S, T] | Null = null
-  private var valueSubscription: Subscription         = Subscription.empty
+  private var boundRow: TableRow[S] | Null             = null
+  private var boundColumn: TableColumn[S, T] | Null    = null
+  private var valueSubscription: Subscription          = Subscription.empty
+  private var valueFactory: AnyRef | Null              = null
 
-  def editable: Boolean                     = editableProperty.get
-  def editable_=(value: Boolean): Unit      = editableProperty.set(value)
-  def editing: Boolean                      = editingProperty.get
+  // Every value the column reports is a change, also an equal one (1.x wrote it with setAlways).
+  val itemProperty: Property[T | Null]            = Property[T | Null](null, Equality.never)
+  val emptyProperty: Property[Boolean]            = Property(true)
+  val editableProperty: Property[Boolean]         = Property(true)
+  private val editingState                        = Property(false)
+  val editingProperty: ReadOnlyProperty[Boolean]  = editingState
+  private val focusedState                        = Property(false)
+  val focusedProperty: ReadOnlyProperty[Boolean]  = focusedState
+  private val selectedState                       = Property(false)
+  val selectedProperty: ReadOnlyProperty[Boolean] = selectedState
+  private val disabledState                       = Property(false)
+  val disabledProperty: ReadOnlyProperty[Boolean] = disabledState
+  private val indexState                          = Property(-1)
+  val indexProperty: ReadOnlyProperty[Int]        = indexState
+
+  override private[table] def tableStateProperty(state: Int): Property[Boolean] = state match {
+    case TableState.Empty    => emptyProperty
+    case TableState.Editable => editableProperty
+    case TableState.Focused  => focusedState
+    case TableState.Selected => selectedState
+    case TableState.Disabled => disabledState
+    case TableState.Editing  => editingState
+  }
+
+  private[table] def shownIndex: Int       = Option(boundRow).fold(-1)(_.shownIndex)
+  private[table] def isEditableNow: Boolean = tableState(TableState.Editable)
+  private[table] def isEmptyNow: Boolean    = tableState(TableState.Empty)
+
+  def editable: Boolean                     = tableState(TableState.Editable)
+  def editable_=(value: Boolean): Unit      = tableStateBecomes(TableState.Editable, value)
+  def editing: Boolean                      = tableState(TableState.Editing)
   def tableRow: TableRow[S] | Null          = boundRow
   def tableColumn: TableColumn[S, T] | Null = boundColumn
   def tableView: TableView[S] | Null        =
@@ -49,103 +62,122 @@ class TableCell[S, T] extends ElementComponent {
     )
     boundRow = row
     boundColumn = column
-    indexState.set(row.indexProperty.get)
-    emptyProperty.set(row.isPlaceholder)
+    indexState.set(row.shownIndex)
+    tableStateBecomes(TableState.Empty, row.isPlaceholder)
   }
+
+  override private[table] def tableStateChanged(state: Int): Unit = {
+    val isOn = tableState(state)
+    state match {
+      case TableState.Focused  => showClass("ui-table-cell-focused", isOn)
+      case TableState.Editing  => showClass("ui-table-cell-editing", isOn)
+      case TableState.Selected =>
+        showClass("ui-table-cell-selected", isOn)
+        setAttribute("aria-selected", isOn.toString)
+      case TableState.Disabled =>
+        showClass("ui-table-cell-disabled", isOn)
+        setAttribute("aria-disabled", isOn.toString)
+      case _ => () // the application sets these too: compose listens to them
+    }
+  }
+
+  // --- what the table tells its cells ---------------------------------------------------------------------------------
+
+  private def isAt(position: TablePosition[S] | Null): Boolean =
+    position != null && position.nn.row == shownIndex && (position.nn.tableColumn eq boundColumn)
+
+  private[table] def onTableFocus(position: TablePosition[S] | Null): Unit =
+    tableStateBecomes(TableState.Focused, isAt(position))
+
+  private[table] def onTableEditing(position: TablePosition[S] | Null): Unit =
+    tableStateBecomes(TableState.Editing, isAt(position))
+
+  private[table] def onTableSelection(model: TableSelectionModel[S]): Unit =
+    tableStateBecomes(
+      TableState.Selected,
+      model.cellSelectionEnabled && model.isSelected(shownIndex, boundColumn.nn)
+    )
+
+  private[table] def onTableEditability(): Unit =
+    for (column <- Option(boundColumn); table <- Option(tableView))
+      setAttribute(
+        "aria-readonly",
+        (!table.editableProperty.get || !table.isColumnEditable(column) || !isEditableNow).toString
+      )
+
+  private[table] def onTableColumns(columns: Vector[TableColumn[S, ?]]): Unit = {
+    setAttribute("aria-colindex", TableCell.numeral(columns.indexOf(boundColumn) + 1))
+    showClass("ui-table-cell-last", columns.lastOption.exists(_ eq boundColumn))
+  }
+
+  /** Where the page runs on a server, the style names the width of the column instead. */
+  private[table] def onTableWidths(widths: Vector[Double]): Unit =
+    for (column <- Option(boundColumn); table <- Option(tableView)) {
+      val width = Css.px(widths.lift(table.getVisibleLeafIndex(column)).getOrElse(column.prefWidth))
+      setStyle("width", width)
+      setStyle("min-width", width)
+    }
+
+  private[table] def onColumnClasses(before: Seq[String], now: Seq[String]): Unit = {
+    before.diff(now).foreach(removeClass)
+    now.diff(before).foreach(addClass)
+  }
+
+  private[table] def onDisposed(): Unit = valueSubscription.close()
 
   override final def compose(): Unit =
     DslLayer.render(this) {
       addClass("ui-table-cell")
       setAttribute("role", "gridcell")
-      classIf("ui-table-cell-empty", emptyProperty)
+      if (isEmptyNow) addClass("ui-table-cell-empty")
+      own(emptyProperty.onChange((_, isEmpty) => showClass("ui-table-cell-empty", isEmpty)))
       for (column <- Option(boundColumn); table <- Option(tableView)) {
         table.registerCell(this)
-        own(TableColumn.applyClasses(this, column.cellClassesProperty))
-        own(
-          table.focusedCellProperty.observe(position =>
-            focusedState.set(
-              Option(position).exists(current =>
-                current.row == indexProperty.get && (current.tableColumn eq column)
-              )
-            )
-          )
-        )
-        classIf("ui-table-cell-focused", focusedProperty)
-        own(
-          table.editingCellProperty.observe(position =>
-            editingState.set(
-              Option(position).exists(current =>
-                current.row == indexProperty.get && (current.tableColumn eq column)
-              )
-            )
-          )
-        )
-        classIf("ui-table-cell-editing", editingProperty)
-        def updateEditableState(): Unit =
-          setAttribute(
-            "aria-readonly",
-            (!table.editableProperty.get || !table.isColumnEditable(column) ||
-              !editableProperty.get).toString
-          )
-        updateEditableState()
-        own(table.editableProperty.onChange((_, _) => updateEditableState()))
-        own(
-          table.columnEditabilityRevisionProperty.onChange((_, _) => updateEditableState())
-        )
+        onColumnClasses(Nil, column.cellClassesProperty.get)
+        // Each says what it finds, and is not the change of a state for one that is as it began.
+        onTableFocus(table.focusedCellProperty.get)
+        onTableEditing(table.editingCellProperty.get)
+        onTableEditability()
         own(editableProperty.onChange { (_, _) =>
-          updateEditableState()
+          onTableEditability()
           table.editModel.cellEditableChanged(this)
         })
-        own(
-          table.selectedCellsProperty.observe(_ =>
-            selectedState.set(
-              table.selectionModel.cellSelectionEnabled &&
-                table.selectionModel.isSelected(indexProperty.get, column)
-            )
-          )
-        )
-        classIf("ui-table-cell-selected", selectedProperty)
-        own(
-          selectedProperty.observe(selected => setAttribute("aria-selected", selected.toString))
-        )
+        onTableSelection(table.selectionModel)
+        setAttribute("aria-selected", tableState(TableState.Selected).toString)
         // V05: a cell inherits its row's disabled state -- there is no independent per-cell
         // predicate, matching how JavaFX's own Node.disable cascades from a disabled row to its
         // cells. Stays visible and reachable by keyboard focus; cannot be selected or edited.
-        Option(boundRow).foreach { row =>
-          own(row.disabledProperty.observe(disabledState.set))
-        }
-        classIf("ui-table-cell-disabled", disabledProperty)
-        own(
-          disabledProperty.observe(value => setAttribute("aria-disabled", value.toString))
-        )
-        onClick { event =>
+        Option(boundRow).foreach(row => tableStateBecomes(TableState.Disabled, row.tableState(TableState.Disabled)))
+        setAttribute("aria-disabled", tableState(TableState.Disabled).toString)
+        if (table.isServed) serve(table, column)
+        else onClick { event =>
           event.raw match {
-            case mouse: MouseEvent if !emptyProperty.get && !disabledProperty.get =>
+            case mouse: MouseEvent if !isEmptyNow && !tableState(TableState.Disabled) =>
               val element = DomElements.element(this).get
               if (TableRowKeyboard.isRowBackground(mouse, element) && table.canMoveColumns) {
                 mouse.stopPropagation()
                 if (table.selectionModel.cellSelectionEnabled)
                   table.selectionModel.clickCell(
-                    indexProperty.get,
+                    shownIndex,
                     column,
                     mouse.ctrlKey || mouse.metaKey,
                     mouse.shiftKey
                   )
                 else
                   table.selectionModel.click(
-                    indexProperty.get,
+                    shownIndex,
                     mouse.ctrlKey || mouse.metaKey,
                     mouse.shiftKey
                   )
-                table.focusCellFromPointer(indexProperty.get, column)
+                table.focusCellFromPointer(shownIndex, column)
               }
             case _ => ()
           }
         }
-        if (supportsIntegratedEditor)
+        if (supportsIntegratedEditor && !table.isServed)
           onDoubleClick { event =>
             event.raw match {
-              case mouse: MouseEvent if !emptyProperty.get && !disabledProperty.get =>
+              case mouse: MouseEvent if !isEmptyNow && !tableState(TableState.Disabled) =>
                 val element = DomElements.element(this).get
                 if (TableRowKeyboard.isRowBackground(mouse, element) && startIntegratedEdit()) {
                   mouse.preventDefault()
@@ -154,34 +186,44 @@ class TableCell[S, T] extends ElementComponent {
               case _ => ()
             }
           }
-        own(
-          table.visibleLeafColumns.observe(_ =>
-            if (!isDisposed)
-              setAttribute("aria-colindex", (table.getVisibleLeafIndex(column) + 1).toString)
-          )
-        )
-        classIf("ui-table-cell-last", table.visibleLeafColumns.map(_.lastOption.contains(column)))
-        if (emptyProperty.get) addClass("ui-table-cell-loading-placeholder")
-        val widthProperty = table.renderedWidthsProperty.map { widths =>
-          Css.px(widths.lift(table.getVisibleLeafIndex(column)).getOrElse(column.prefWidth))
-        }
-        style {
-          width = widthProperty
-          minWidth = widthProperty
-          flex = "0 0 auto"
-        }
-        own(Subscription.onClose(valueSubscription.close()))
-        own(column.cellValueFactoryProperty.observe(_ => bindValue()))
+        onTableColumns(table.visibleLeafColumns.get)
+        if (isEmptyNow) addClass("ui-table-cell-loading-placeholder")
+        if (table.isServed) {
+          setStyle("width", table.widthOf(column))
+          setStyle("min-width", table.widthOf(column))
+        } else onTableWidths(table.renderedWidthsProperty.get)
+        setStyle("flex", "0 0 auto")
+        bindValue()
       }
-      if (!emptyProperty.get || boundRow == null) renderContent(using this)
+      if (!isEmptyNow || boundRow == null) renderContent(using this)
     }
+
+  /** What a click does in a page that runs on a server; the browser knows what it hit. */
+  private def serve(table: TableView[S], column: TableColumn[S, T]): Unit = if (!isEmptyNow) {
+    onHandler("click", TableRowKeyboard.OnBackground) { event =>
+      if (!tableState(TableState.Disabled) && !event.isPrevented && table.canMoveColumns) {
+        event.stopPropagation()
+        val toggle = event.ctrl || event.meta
+        if (table.selectionModel.cellSelectionEnabled)
+          table.selectionModel.clickCell(shownIndex, column, toggle, event.shift)
+        else table.selectionModel.click(shownIndex, toggle, event.shift)
+        table.focusCellFromPointer(shownIndex, column)
+      }
+    }
+    if (supportsIntegratedEditor)
+      onHandler("dblclick", TableRowKeyboard.OnBackground.prevent) { event =>
+        if (!tableState(TableState.Disabled) && startIntegratedEdit()) event.stopPropagation()
+      }
+  }
 
   /** Override content, not composition, so table binding and disposal remain owned by the cell. */
   protected def renderContent(using AbstractComponent): Unit =
     Option(boundColumn).flatMap(_.cellRenderer.get) match {
       case Some(renderer) =>
-        Option(boundRow).foreach(row => renderer(row.itemProperty.get.asInstanceOf[S]))
-      case None => text(itemProperty.map(item => Option(item).fold("")(Engine.text))) {}
+        Option(boundRow).foreach(row => renderer(row.shownItem.asInstanceOf[S]))
+      case None =>
+        val shown = text(TableCell.textOf(itemProperty.get)) {}
+        own(itemProperty.onChange((_, value) => if (!isDisposed) shown.setText(TableCell.textOf(value))))
     }
 
   /** Marks cells whose editor can be entered from the table keyboard or a double click. */
@@ -191,21 +233,28 @@ class TableCell[S, T] extends ElementComponent {
     (for {
       table  <- Option(tableView)
       column <- Option(boundColumn)
-      if supportsIntegratedEditor && !emptyProperty.get
+      if supportsIntegratedEditor && !isEmptyNow
     } yield {
-      val started = table.edit(indexProperty.get, column)
-      if (started) table.focusModel.focus(indexProperty.get, column)
+      val started = table.edit(shownIndex, column)
+      if (started) table.focusModel.focus(shownIndex, column)
       started
     }).getOrElse(false)
 
+  /** The column makes its values another way, or says how while the page is being built, which is heard after the cell
+    * was there.
+    */
+  private[table] def onValueFactory(): Unit =
+    if (Option(boundColumn).exists(_.cellValueFactoryProperty.get ne valueFactory)) bindValue()
+
   private def bindValue(): Unit = {
+    valueFactory = Option(boundColumn).map(_.cellValueFactoryProperty.get).orNull
     valueSubscription.close()
     valueSubscription = Subscription.empty
     val value = for {
       row      <- Option(boundRow) if !row.isPlaceholder
       column   <- Option(boundColumn)
       property <- Option(
-        column.observableValue(row.itemProperty.get.asInstanceOf[S], row.indexProperty.get)
+        column.observableValue(row.shownItem.asInstanceOf[S], row.shownIndex)
       )
     } yield property
     value match {
@@ -216,13 +265,19 @@ class TableCell[S, T] extends ElementComponent {
 }
 
 object TableCell {
-  def cellEditable[S, T](using cell: TableCell[S, T]): Boolean = cell.editableProperty.get
+  private def textOf(value: Any): String = if (value == null) "" else Engine.text(value)
+
+  // Every cell of a page on a server is held, and says its column: the same text for the cells of one column.
+  private val numerals: Array[String]         = Array.tabulate(32)(_.toString)
+  private def numeral(number: Int): String    = if (number < numerals.length) numerals(number) else number.toString
+
+  def cellEditable[S, T](using cell: TableCell[S, T]): Boolean = cell.editable
   def cellEditable_=[S, T](value: Boolean)(using cell: TableCell[S, T]): Unit =
-    cell.editableProperty.set(value)
+    cell.editable = value
   def cellEditable_=[S, T](value: ReadOnlyProperty[Boolean])(using cell: TableCell[S, T]): Unit =
     cell.own(value.observe(cell.editableProperty.set))
 
-  def editing[S, T](using cell: TableCell[S, T]): Boolean = cell.editingProperty.get
+  def editing[S, T](using cell: TableCell[S, T]): Boolean = cell.editing
 
   /** The enclosing cell, for a lightweight `cell { item => ... }` renderer body (D05). That body
     * only receives the item, but the ambient `AbstractComponent` given during it IS the `TableCell`

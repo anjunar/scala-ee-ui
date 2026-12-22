@@ -1,7 +1,7 @@
 package com.anjunar.scalaee.ui.control.table
 
 import com.anjunar.scalaee.ui.control.data.ListDataSource
-import com.anjunar.scalaee.ui.browser.{Css, EventRule, Rendering}
+import com.anjunar.scalaee.ui.browser.{Css, EventRule, Rendering, UiEvent, Watch}
 import com.anjunar.scalaee.ui.control.virtualized.{CollectionDisplayMode, CrawlableCollection, FixedRowGeometry, ItemGeometry, MeasuredRowGeometry, VirtualizedCollection}
 import com.anjunar.scalaee.ui.component.AbstractComponent
 import com.anjunar.scalaee.ui.control.data.{RemoteListChange, RemoteSort}
@@ -9,6 +9,7 @@ import com.anjunar.scalaee.ui.html.ClassDsl.{addClass, classIf, classes}
 import com.anjunar.scalaee.ui.dsl.DslLayer
 import com.anjunar.scalaee.ui.html.EventDsl.{on, onClick}
 import com.anjunar.scalaee.ui.html.StyleDsl.*
+import com.anjunar.scalaee.ui.html.StyleProxy
 import com.anjunar.scalaee.ui.statement.when
 import com.anjunar.scalaee.ui.html.Div
 import com.anjunar.scalaee.ui.html.Div.div
@@ -16,7 +17,7 @@ import com.anjunar.scalaee.ui.html.TextComponent.text
 import com.anjunar.scalaee.ui.browser.{HostMutationGuard, HostWriteBlocked}
 import com.anjunar.scalaee.property.{computed, computedWith, Equality, ListProperty, Property, ReadOnlyListProperty, ReadOnlyProperty, Subscription, Subscriptions}
 import com.anjunar.scalaee.ui.statement.foreach
-import com.anjunar.scalaee.ui.statement.dynamic
+import com.anjunar.scalaee.ui.statement.mountedAnew
 import org.scalajs.dom
 
 import scala.collection.mutable
@@ -245,14 +246,18 @@ final class TableView[S] private (
 
       if (initial.leaf) {
         addClass("ui-table-header-cell-leaf")
-        own(renderedWidthsProperty.observe { widths =>
-          if (isBound) {
-            val width =
-              Css.px(widths.lift(getVisibleLeafIndex(column)).getOrElse(typedColumn.prefWidth))
-            setStyle("width", width)
-            setStyle("min-width", width)
-          }
-        })
+        if (isServed) {
+          setStyle("width", widthOf(column))
+          setStyle("min-width", widthOf(column))
+        } else
+          own(renderedWidthsProperty.observe { widths =>
+            if (isBound) {
+              val width =
+                Css.px(widths.lift(getVisibleLeafIndex(column)).getOrElse(typedColumn.prefWidth))
+              setStyle("width", width)
+              setStyle("min-width", width)
+            }
+          })
         classIf(
           "ui-table-header-cell-last",
           visibleLeafColumns.map(_.lastOption.contains(column))
@@ -397,6 +402,7 @@ final class TableView[S] private (
   private var nextCellFocusId                   = 0L
   private var composingTarget: Option[dom.Node] = None
   private var headerViewport: Div | Null        = null
+  private var rowsSurface: Div | Null           = null
   private val physicalScrollLeftProperty        = Property(0.0)
   private[table] val columnHeaders              = mutable.Map.empty[TableColumn[S, ?], Div]
   private[table] val columnDropMarker = Property[Option[(TableColumn[S, ?], Boolean)]](None)
@@ -425,14 +431,29 @@ final class TableView[S] private (
 
   private[table] def registerCell(cell: TableCell[S, ?]): Unit = {
     mountedCells.add(cell)
-    ensureCellFocusId(cell)
+    // A page on a server gives an id to the cell and the row that need one.
+    if (!isServed) ensureCellFocusId(cell)
     updateActiveRow()
-    cell.own(Subscription.onClose {
+    val row = cell.tableRow
+    if (row != null) row.nn.cells ::= cell
+    cell.own(new Registration(cell))
+  }
+
+  /** One object for each cell: a page on a server is held with all of them. */
+  private final class Registration(cell: TableCell[S, ?]) extends Subscription {
+    private var isOver      = false
+    def isClosed: Boolean   = isOver
+    def skipPending(): Unit = ()
+    def close(): Unit       = if (!isOver) {
+      isOver = true
+      cell.onDisposed()
       editModel.cellDisposed(cell)
       mountedCells.remove(cell)
+      val row = cell.tableRow
+      if (row != null) row.nn.cells = row.nn.cells.filterNot(_ eq cell)
       mountedCellIds.remove(cell)
       updateActiveRow()
-    })
+    }
   }
 
   private def ensureCellFocusId(cell: TableCell[S, ?]): Option[String] =
@@ -447,24 +468,60 @@ final class TableView[S] private (
       )
     }
 
+  override private[control] def isRowMounted(index: Int): Boolean = mountedRows.contains(index)
+
   private[table] def registerRow(row: TableRow[S]): Unit = {
-    val index = row.indexProperty.get
+    val index = row.shownIndex
     mountedRows.update(index, row)
-    rowFocusPrefix.foreach(prefix => row.setAttribute("id", s"$prefix$index"))
+    rowMounted(index, row)
+    if (!isServed) rowFocusPrefix.foreach(prefix => row.setAttribute("id", s"$prefix$index"))
     updateActiveRow()
     row.own(Subscription.onClose {
+      row.onDisposed()
       if (mountedRows.get(index).contains(row)) mountedRows.remove(index)
       updateActiveRow()
     })
   }
 
-  private def updateActiveRow(): Unit = if (browserRendering && !isDisposed) {
+  // What a row or a cell shows of the table is told to all of them: one that followed it by itself would need a holder
+  // and a listener for each, and a page on a server is held with all its cells.
+  private def tellRows(tell: TableRow[S] => Unit): Unit =
+    mountedRows.values.toVector.foreach(row => if (!row.isDisposed) tell(row))
+
+  private def tellCells(tell: TableCell[S, ?] => Unit): Unit =
+    mountedCells.toVector.foreach(cell => if (!cell.isDisposed) tell(cell))
+
+  private def tellCellsOf(column: TableColumn[S, ?])(tell: TableCell[S, ?] => Unit): Unit =
+    tellCells(cell => if (cell.tableColumn eq column) tell(cell))
+
+  private def installRowObservers(): Unit = {
+    own(headerRowCountProperty.onChange((_, _) => tellRows(_.onTableHeader())))
+    own(showHeaderProperty.onChange((_, _) => tellRows(_.onTableHeader())))
+    own(focusedIndexProperty.onChange((_, index) => tellRows(_.onTableFocus(index))))
+    own(focusedCellProperty.onChange { (_, position) =>
+      tellRows(_.onTableCellFocus(position))
+      tellCells(_.onTableFocus(position))
+    })
+    own(selectedIndicesProperty.onChange((_, _) => tellRows(_.onTableSelection(selectionModel))))
+    own(selectedCellsProperty.onChange((_, _) => tellCells(_.onTableSelection(selectionModel))))
+    own(rowDisabledProperty.onChange((_, predicate) => tellRows(_.onTableDisabling(predicate))))
+    own(editingCellProperty.onChange((_, position) => tellCells(_.onTableEditing(position))))
+    own(editableProperty.onChange((_, _) => tellCells(_.onTableEditability())))
+    own(columnEditabilityRevisionProperty.onChange((_, _) => tellCells(_.onTableEditability())))
+    own(visibleLeafColumns.onChange { (_, columns) =>
+      if (isServed) tellRows(_.onTableColumns())
+      tellCells(_.onTableColumns(columns))
+    })
+    if (!isServed) own(renderedWidthsProperty.onChange((_, widths) => tellCells(_.onTableWidths(widths))))
+  }
+
+  private def updateActiveRow(): Unit = if ((browserRendering || isServed) && !isDisposed) {
     val focusedColumn = Option(focusModel.focusedColumn)
     val id            = focusedColumn match {
       case Some(column) =>
         mountedCells.iterator
           .find(cell =>
-            !cell.isDisposed && cell.indexProperty.get == focusModel.focusedIndex &&
+            !cell.isDisposed && cell.shownIndex == focusModel.focusedIndex &&
               (cell.tableColumn eq column)
           )
           .flatMap(ensureCellFocusId)
@@ -472,7 +529,11 @@ final class TableView[S] private (
         for {
           prefix <- rowFocusPrefix
           row    <- mountedRows.get(focusModel.focusedIndex) if !row.isDisposed
-        } yield s"$prefix${row.indexProperty.get}"
+        } yield {
+          val id = s"$prefix${row.shownIndex}"
+          if (isServed) row.setAttribute("id", id)
+          id
+        }
     }
     id match {
       case Some(value) => setAttribute("aria-activedescendant", value)
@@ -482,9 +543,7 @@ final class TableView[S] private (
 
   private[table] def focusRowFromPointer(index: Int): Unit = if (canMoveColumns) {
     focusModel.focus(index)
-    domElement(this).foreach(
-      _.asInstanceOf[js.Dynamic].focus(js.Dynamic.literal(preventScroll = true))
-    )
+    takeFocusFromPointer()
   }
 
   private[table] def focusCellFromPointer(
@@ -492,16 +551,14 @@ final class TableView[S] private (
       column: TableColumn[S, ?]
   ): Unit = if (canMoveColumns) {
     focusModel.focus(index, column)
-    domElement(this).foreach(
-      _.asInstanceOf[js.Dynamic].focus(js.Dynamic.literal(preventScroll = true))
-    )
+    takeFocusFromPointer()
   }
 
+  /** A browser that shows a page of a server's has given the focus to the table by itself, when the pointer went down. */
+  private def takeFocusFromPointer(): Unit = if (browserRendering) host.focus()
+
   private[table] def focusGridAfterEditor(): Unit =
-    if (browserRendering && !isDisposed)
-      domElement(this).foreach(
-        _.asInstanceOf[js.Dynamic].focus(js.Dynamic.literal(preventScroll = true))
-      )
+    if (live && !isDisposed) host.focus()
 
   /** Starts the integrated editor in the focused cell. Row-only focus chooses the first mounted
     * integrated cell in visible-column order.
@@ -513,7 +570,7 @@ final class TableView[S] private (
       val focusedColumn = Option(focusModel.focusedColumn)
       val candidates    = mountedCells.iterator
         .filter(cell =>
-          !cell.isDisposed && !cell.emptyProperty.get && cell.indexProperty.get == row &&
+          !cell.isDisposed && !cell.isEmptyNow && cell.shownIndex == row &&
             cell.supportsIntegratedEditor
         )
         .toVector
@@ -554,27 +611,68 @@ final class TableView[S] private (
 
   /** Browser-only intrinsic sizing of the header and at most 100 mounted, loaded cells. No remote
     * fetch or renderer calls. Bounds and the current resize policy still apply. True means a width
-    * changed, or a valid hydration-time request was queued.
+    * changed, or a valid hydration-time request was queued, or in a page that runs on a server that the browser was asked.
     */
   def autoFitColumn(column: TableColumn[S, ?]): Boolean =
     if (
-      !browserRendering || column == null || !column.resizable ||
+      !live || column == null || !column.resizable ||
       getVisibleLeafIndex(column) < 0 || !canMoveColumns
     ) false
+    else if (isServed) {
+      host.ask(Watch.NaturalWidth, List(getVisibleLeafIndex(column) + 1.0)) { told =>
+        environment.dispatch {
+          if (told(0) > 0 && getVisibleLeafIndex(column) >= 0) { val _ = resizeColumn(column, told(0) - column.width) }
+        }
+      }
+      true
+    }
     else if (!scrollNavigationMounted) {
       pendingAutoFit = Some(column)
       true
     } else {
       cancelColumnDrag()
       val cells = mountedCells.iterator
-        .filter(cell => (cell.tableColumn eq column) && !cell.emptyProperty.get)
+        .filter(cell => (cell.tableColumn eq column) && !cell.isEmptyNow)
         .toVector
-        .sortBy(_.indexProperty.get)
+        .sortBy(_.shownIndex)
         .take(TableColumnAutoFit.sampleLimit)
       val samples = columnHeaders.get(column).toVector ++ cells
       val widths  = samples.flatMap(TableColumnAutoFit.measure)
       widths.maxOption.exists(width => resizeColumn(column, width - column.width))
     }
+
+  /** The user has gone to the table itself: some row has the focus from now on. */
+  private def focusSomeRow(otherwise: => Int): Unit =
+    if (focusModel.focusedIndex < 0)
+      focusModel.focus(if (selectedIndexProperty.get >= 0) selectedIndexProperty.get else otherwise)
+
+  private def firstVisibleRow: Int =
+    if (isPaging) pageStart
+    else {
+      val index = geometry.indexForOffset(math.max(0.0, scrollTopProperty.get - geometry.headerOffset))
+      math.max(0, math.min(index, renderableCount - 1))
+    }
+
+  /** The user has pressed a key at the table itself; whether it had a meaning. */
+  private def navigate(event: UiEvent): Boolean = {
+    val pageRows =
+      if (variableRowHeightProperty.get) {
+        measuredRowGeometry.rebuildPrefixIfDirty()
+        val start = math.max(0.0, scrollTopProperty.get - geometry.headerOffset)
+        math.max(
+          1,
+          measuredRowGeometry.indexForOffset(start + viewportHeightProperty.get) -
+            measuredRowGeometry.indexForOffset(start) - 1
+        )
+      } else
+        math.max(
+          1,
+          (viewportHeightProperty.get / math.max(1.0, rowHeightProperty.get)).toInt - 1
+        )
+    val isHandled = TableRowKeyboard.handle(this, event, pageRows)
+    if (isHandled) event.stopPropagation()
+    isHandled
+  }
 
   private[table] def canMoveColumns: Boolean =
     if (isDisposed || composingTarget.exists(_.isConnected)) false
@@ -592,7 +690,7 @@ final class TableView[S] private (
     val target  = visible.lift(toVisibleIndex)
     val parent  = Option(column).flatMap(value => Option(value.parentColumn)).orNull
     if (
-      !browserRendering || from < 0 || toVisibleIndex < 0 || toVisibleIndex >= visible.size ||
+      !live || from < 0 || toVisibleIndex < 0 || toVisibleIndex >= visible.size ||
       from == toVisibleIndex || target.isEmpty ||
       !(Option(target.get.parentColumn).orNull eq parent) || !canMoveColumns
     ) false
@@ -639,14 +737,14 @@ final class TableView[S] private (
     * positions are ignored; unloaded positions inside the known remote extent are supported.
     */
   def scrollTo(index: Int): Unit =
-    if (!isDisposed && browserRendering && index >= 0 && index < renderableCount) {
+    if (!isDisposed && live && index >= 0 && index < renderableCount) {
       pendingScrollIndex = Some(index)
       flushScrollRequest()
     }
 
   /** Finds the first loaded matching item. Searching does not fetch missing remote items. */
   def scrollTo(item: S): Unit =
-    if (!isDisposed && browserRendering)
+    if (!isDisposed && live)
       (0 until renderableCount).find(index => itemAt(index).contains(item)).foreach(scrollTo)
 
   /** Reveals a visible column with minimal horizontal movement, without selecting or focusing it.
@@ -654,7 +752,7 @@ final class TableView[S] private (
     * column instance across reordering; hidden, removed and foreign columns are ignored.
     */
   def scrollToColumn(column: TableColumn[S, ?]): Unit =
-    if (!isDisposed && browserRendering && column != null && getVisibleLeafIndex(column) >= 0) {
+    if (!isDisposed && live && column != null && getVisibleLeafIndex(column) >= 0) {
       pendingScrollColumn = Some(column)
       flushColumnScrollRequest()
     }
@@ -663,14 +761,32 @@ final class TableView[S] private (
   def scrollToColumnIndex(index: Int): Unit = scrollToColumn(getVisibleLeafColumn(index))
 
   private def horizontalMaximum(viewport: dom.html.Element): Double =
-    math.max(0.0, renderedWidthsProperty.get.sum - viewport.clientWidth.toDouble)
+    horizontalMaximum(viewport.clientWidth.toDouble)
 
-  private def logicalHorizontalOffset(viewport: dom.html.Element, physical: Double): Double = {
-    val maximum = horizontalMaximum(viewport)
+  private def horizontalMaximum(viewportWidth: Double): Double =
+    math.max(0.0, renderedWidthsProperty.get.sum - viewportWidth)
+
+  private def logicalHorizontalOffset(viewport: dom.html.Element, physical: Double): Double =
+    logicalHorizontalOffset(horizontalMaximum(viewport), physical)
+
+  private def logicalHorizontalOffset(maximum: Double, physical: Double): Double = {
     val raw     =
       if (directionProperty.get == TableDirection.RightToLeft) maximum - physical else physical
     math.max(0.0, math.min(raw, maximum))
   }
+
+  private def applyLogicalHorizontalOffset(): Unit =
+    if (isServed) {
+      val maximum  = horizontalMaximum(viewportWidthProperty.get)
+      val logical  = math.max(0.0, math.min(scrollLeftProperty.get, maximum))
+      val physical = if (directionProperty.get == TableDirection.RightToLeft) maximum - logical else logical
+      // The browser tells how far it is scrolled when it is, and the header follows it there.
+      if (hasServedSize && math.abs(physical - physicalScrollLeftProperty.get) > 0.5) {
+        physicalScrollLeftProperty.set(physical)
+        viewportHost.foreach(_.scrollLeftTo(physical))
+      }
+      scrollLeftProperty.set(logical)
+    } else domElement(viewportComponent).foreach(applyLogicalHorizontalOffset)
 
   private def applyLogicalHorizontalOffset(viewport: dom.html.Element): Unit = {
     val maximum  = horizontalMaximum(viewport)
@@ -688,24 +804,52 @@ final class TableView[S] private (
         val index = getVisibleLeafIndex(column)
         if (index < 0) pendingScrollColumn = None
         else
-          domElement(viewportComponent).filter(_.clientWidth > 0).foreach { viewport =>
+          measuredViewportWidth.foreach { viewportWidth =>
             pendingScrollColumn = None
             val widths = renderedWidthsProperty.get
             val next   = TableScrollPosition.reveal(
               widths.take(index).sum,
               widths(index),
               scrollLeftProperty.get,
-              viewport.clientWidth.toDouble,
+              viewportWidth,
               widths.sum
             )
             scrollLeftProperty.set(next)
-            applyLogicalHorizontalOffset(viewport) // Includes native clamping; sync header now.
+            applyLogicalHorizontalOffset() // Includes native clamping; sync header now.
             onScrollToColumnProperty.get.foreach(_(column))
           }
       }
 
+  private def measuredViewportWidth: Option[Double] =
+    if (isServed) Option.when(hasServedSize)(viewportWidthProperty.get)
+    else domElement(viewportComponent).map(_.clientWidth.toDouble).filter(_ > 0)
+
+  private def flushServedScrollRequest(): Unit =
+    if (hasServedSize) pendingScrollIndex.foreach { index =>
+      pendingScrollIndex = None
+      if (index < renderableCount) {
+        initialScrollIndex = -1
+        if (isPaging) pageIndexProperty.set(pageIndexForOffset(index))
+        val next = TableScrollPosition.reveal(
+          geometry.headerOffset + rowTopInSurface(index),
+          rowHeightFor(index),
+          scrollTopProperty.get,
+          viewportHeightProperty.get,
+          geometry.headerOffset + rowsSurfaceHeight
+        )
+        if (next != scrollTopProperty.get) {
+          scrollTopProperty.set(next)
+          scrollViewportTo(next)
+        } else recomputeVisible()
+        if (variableRowHeightProperty.get) seekRow(index, mountedRows.get(index))
+        onScrollToProperty.get.foreach(_(index))
+      }
+    }
+
   private def flushScrollRequest(): Unit =
-    if (!isDisposed && scrollNavigationMounted && !visibleColumns.isEmpty)
+    if (isDisposed || !scrollNavigationMounted || visibleColumns.isEmpty) ()
+    else if (isServed) flushServedScrollRequest()
+    else
       domElement(viewportComponent).filter(_.clientHeight > 0).foreach { viewport =>
         pendingScrollIndex.foreach { index =>
           pendingScrollIndex = None
@@ -734,6 +878,7 @@ final class TableView[S] private (
       }
 
   override protected def onViewportMeasured(): Unit = {
+    hasServedSize = isServed
     // Releasing hydration may move the surface from the server's absolute crawl slice to a layout
     // relative to the page. Rows that stay mounted follow the geometry revision for their `top`,
     // so the release publishes one -- as VirtualListView and DataGrid do.
@@ -794,7 +939,12 @@ final class TableView[S] private (
   private var mountedRowMeasureFrame = 0
 
   private def scheduleMountedRowMeasure(): Unit =
-    if (browserRendering && variableRowHeightProperty.get && mountedRowMeasureFrame == 0) {
+    if (isServed) {
+      if (variableRowHeightProperty.get)
+        remeasureServed(applyRowMeasurements(mountedRows.toVector.flatMap { (index, row) =>
+          row.measuredHeight.map(height => (index, row, height))
+        }))
+    } else if (browserRendering && variableRowHeightProperty.get && mountedRowMeasureFrame == 0) {
       mountedRowMeasureFrame = dom.window.requestAnimationFrame { _ =>
         mountedRowMeasureFrame = 0
         if (!isDisposed && !hydrating)
@@ -805,7 +955,7 @@ final class TableView[S] private (
     }
 
   private[table] def handleMeasuredRowHeight(row: TableRow[S], height: Double): Unit =
-    applyRowMeasurements(Vector((row.indexProperty.get, row, height)))
+    applyRowMeasurements(Vector((row.shownIndex, row, height)))
 
   private def applyRowMeasurements(measurements: Seq[(Int, TableRow[S], Double)]): Unit =
     if (!isDisposed && !hydrating && variableRowHeightProperty.get) {
@@ -819,7 +969,8 @@ final class TableView[S] private (
         if (height > 0 && mountedRows.get(index).contains(row))
           measuredRowGeometry.updateHeight(index, height).foreach { delta =>
             changed = true
-            if (!isPaging && index < anchor) anchorDelta += delta
+            // The browser of a page on a server has kept in place what is seen, and has told it if it scrolled for that.
+            if (!isPaging && !isServed && index < anchor) anchorDelta += delta
           }
       }
       if (changed) {
@@ -828,7 +979,7 @@ final class TableView[S] private (
         if (anchorDelta != 0.0) {
           val adjusted = math.max(0.0, scrollTopProperty.get + anchorDelta)
           scrollTopProperty.set(adjusted)
-          domElement(viewportComponent).foreach(_.scrollTop = adjusted)
+          scrollViewportTo(adjusted)
         } else recomputeVisible()
       }
     }
@@ -865,7 +1016,10 @@ final class TableView[S] private (
 
   /** Only TableView scrolls horizontally. Keep a browser-independent inline-start offset. */
   override protected def onScrollLeftChanged(scrollLeft: Double): Unit =
-    domElement(viewportComponent).foreach { viewport =>
+    if (isServed) {
+      physicalScrollLeftProperty.set(scrollLeft)
+      scrollLeftProperty.set(logicalHorizontalOffset(horizontalMaximum(viewportWidthProperty.get), scrollLeft))
+    } else domElement(viewportComponent).foreach { viewport =>
       physicalScrollLeftProperty.set(scrollLeft)
       scrollLeftProperty.set(logicalHorizontalOffset(viewport, scrollLeft))
     }
@@ -875,7 +1029,7 @@ final class TableView[S] private (
     val logical = scrollLeftProperty.get
     viewportWidthProperty.set(width)
     scrollLeftProperty.set(logical)
-    domElement(viewportComponent).foreach(applyLogicalHorizontalOffset)
+    applyLogicalHorizontalOffset()
 
   val renderedWidthsProperty: ReadOnlyProperty[Vector[Double]] =
     computed {
@@ -948,6 +1102,65 @@ final class TableView[S] private (
   private val totalColumnWidthProperty: ReadOnlyProperty[Double] =
     renderedWidthsProperty.map(_.sum)
 
+  // --- a page that runs on a server -----------------------------------------------------------
+
+  /** Whether the browser of a page on a server has told how large the viewport is. */
+  private var hasServedSize = false
+
+  // There the widths and the height of the rows are the table's own CSS variables, and a cell names its column's: a
+  // column that is made wider changes one style of the table, which the browser does by itself while the pointer moves,
+  // and a row is made without asking the table for anything.
+  private val columnNumbers = mutable.Map.empty[TableColumn[S, ?], Int]
+
+  private[table] def numberOf(column: TableColumn[S, ?]): Int = columnNumbers.getOrElseUpdate(column, columnNumbers.size + 1)
+  private[table] def widthName(column: TableColumn[S, ?]): String    = s"--ui-w${numberOf(column)}"
+
+  private val columnWidths = mutable.Map.empty[TableColumn[S, ?], String]
+
+  /** The style of a page on a server for the width of `column`, one text for all its cells. */
+  private[table] def widthOf(column: TableColumn[S, ?]): String = columnWidths.getOrElseUpdate(column, s"var(${widthName(column)})")
+
+  private def spanColumns()(using StyleProxy, AbstractComponent): Unit =
+    if (isServed) {
+      width = "var(--ui-wt)"
+      minWidth = "var(--ui-wt)"
+    } else {
+      width = totalColumnWidthProperty.map(value => Css.px(value))
+      minWidth = totalColumnWidthProperty.map(value => Css.px(value))
+    }
+
+  /** Whether the only column is as wide as the table, which the browser knows before the page on a server does. */
+  private[ui] var fillsWidth: Boolean = false
+
+  private def shareSizes(): Unit = {
+    own(renderedWidthsProperty.observe { widths =>
+      visibleColumns.snapshot.zip(widths).foreach((column, width) => setStyle(widthName(column), if (fillsWidth) "100%" else Css.px(width)))
+    })
+    own(visibleLeafColumns.observe { columns =>
+      setStyle("--ui-wt", if (columns.isEmpty) "0px" else columns.map(widthOf).mkString("calc(", " + ", ")"))
+    })
+    own(rowHeightProperty.observe(height => setStyle("--ui-rm", Css.px(math.max(1.0, height)))))
+    own(computed(if (variableRowHeightProperty()) "auto" else Css.px(math.max(1.0, rowHeightProperty()))).observe(setStyle("--ui-rh", _)))
+  }
+
+  /** What the browser has done with a column, the one of this number: made it so wide, or moved it before the one that is
+    * at `value` by now.
+    */
+  private def columnGesture(number: Int, isMove: Boolean, value: Double): Unit =
+    columnNumbers.collectFirst { case (column, `number`) => column }.foreach { column =>
+      val index = getVisibleLeafIndex(column)
+      if (isMove) {
+        val target = value.toInt
+        if (column.reorderable && index >= 0) { val _ = moveColumn(column, if (target > index) target - 1 else target) }
+      } else if (column.resizable) {
+        val before = column.width
+        // The browser may show another width than the user wants, and gets the page's word on each.
+        if (index >= 0) host.showsStyle(widthName(column), "")
+        val _ = resizeColumn(column, value - before)
+        if (index >= 0) setStyle(widthName(column), Css.px(column.width))
+      }
+    }
+
   def items: ListDataSource[S]                                   = dataSource
   def getVisibleLeafIndex(column: TableColumn[S, ?]): Int        = visibleColumns.indexOf(column)
   def getVisibleLeafColumn(index: Int): TableColumn[S, ?] | Null = visibleColumns.asSeq.lift(index).orNull
@@ -968,12 +1181,12 @@ final class TableView[S] private (
 
   private[table] def canStartEdit[T](row: Int, column: TableColumn[S, T]): Boolean = {
     val mounted = mountedCells.iterator.find(cell =>
-      cell.indexProperty.get == row && (cell.tableColumn eq column)
+      cell.shownIndex == row && (cell.tableColumn eq column)
     )
     !isDisposed && editableProperty.get && column != null &&
     (column.tableViewProperty.get eq this) && getVisibleLeafIndex(column) >= 0 &&
     row >= 0 && row < items.totalLength && items.itemAt(row).nonEmpty && !isRowDisabled(row) &&
-    isColumnEditable(column) && mounted.forall(_.editableProperty.get)
+    isColumnEditable(column) && mounted.forall(_.isEditableNow)
   }
 
   def edit[T](row: Int, column: TableColumn[S, T]): Boolean = editModel.edit(row, column)
@@ -1025,6 +1238,9 @@ final class TableView[S] private (
       subscriptions += (column.sortKeyProperty.onChange((_, _) => bumpHeaderState()))
       subscriptions += (column.visibleProperty.onChange((_, _) => syncVisibleColumns()))
       subscriptions += (column.columns.onChange(_ => syncColumns()))
+      subscriptions += (column.cellClassesProperty.onChange((before, now) => tellCellsOf(column)(_.onColumnClasses(before, now))))
+      subscriptions += (column.cellValueFactoryProperty.onChange((_, _) => tellCellsOf(column)(_.onValueFactory())))
+      if (isServed) subscriptions += (column.cellMaking.onChange((_, _) => tellRows(_.onColumnMaking(column))))
       attachedColumns.put(column, subscriptions)
     }
     columnTreeRevisionProperty.set(columnTreeRevisionProperty.get + 1)
@@ -1080,6 +1296,7 @@ final class TableView[S] private (
       if (!hydrating) scrollTopProperty.set(topForIndex(crawlState.offset))
     }
     installObservers()
+    installRowObservers()
 
     DslLayer.render(this) {
       addClass("ui-table-view")
@@ -1115,15 +1332,19 @@ final class TableView[S] private (
       own(headerRowCountProperty.observe(_ => updateCounts()))
       own(showHeaderProperty.observe(_ => updateCounts()))
       resolvedCrawlId.foreach(setAttribute("id", _))
+      if (isServed) {
+        shareSizes()
+        // Whether the pointer or a key has brought the focus here, the browser does not tell, and a click must not scroll.
+        on("focusin", EventRule.any.onlySelf)(_ => focusSomeRow(firstVisibleRow))
+        List(TableRowKeyboard.Moves, TableRowKeyboard.Edits, TableRowKeyboard.All)
+          .foreach(rule => on("keydown", rule) { event => val _ = navigate(event) })
+      }
       if (browserRendering) {
         on("focusin") { event =>
           event.raw match {
             case raw: dom.FocusEvent
                 if domElement(this).exists(_ == raw.target) && scrollNavigationMounted =>
-              if (focusModel.focusedIndex < 0)
-                focusModel.focus(
-                  if (selectedIndexProperty.get >= 0) selectedIndexProperty.get else 0
-                )
+              focusSomeRow(0)
               scrollTo(focusModel.focusedIndex)
             case _ => ()
           }
@@ -1131,22 +1352,9 @@ final class TableView[S] private (
         on("keydown") { event =>
           event.raw match {
             case key: dom.KeyboardEvent
-                if domElement(this).exists(_ == key.target) && scrollNavigationMounted =>
-              val pageRows =
-                if (variableRowHeightProperty.get) {
-                  measuredRowGeometry.rebuildPrefixIfDirty()
-                  val start = math.max(0.0, scrollTopProperty.get - geometry.headerOffset)
-                  math.max(
-                    1,
-                    measuredRowGeometry.indexForOffset(start + viewportHeightProperty.get) -
-                      measuredRowGeometry.indexForOffset(start) - 1
-                  )
-                } else
-                  math.max(
-                    1,
-                    (viewportHeightProperty.get / math.max(1.0, rowHeightProperty.get)).toInt - 1
-                  )
-              TableRowKeyboard.handle(this, key, pageRows)
+                if domElement(this).exists(_ == key.target) && scrollNavigationMounted &&
+                  !key.defaultPrevented && !key.isComposing =>
+              if (navigate(event)) event.preventDefault()
             case _ => ()
           }
         }
@@ -1208,24 +1416,30 @@ final class TableView[S] private (
             content.setAttribute("role", "rowgroup")
             style {
               display = "grid"
-              width = totalColumnWidthProperty.map(value => Css.px(value))
-              minWidth = totalColumnWidthProperty.map(value => Css.px(value))
+              spanColumns()
               height = "100%"
-              transform = physicalScrollLeftProperty.map(value => s"translateX(-${Css.px(value)})")
+              if (!isServed) transform = physicalScrollLeftProperty.map(value => s"translateX(-${Css.px(value)})")
             }
+            if (isServed)
+              content.own(content.host.watch(Watch.Columns, List(TableView.this.host), Nil) { told =>
+                environment.dispatch(columnGesture(told(0).toInt, told(1) == 1, told(2)))
+              })
             own(
               directionProperty.observe(direction =>
                 content.setStyle("direction", direction.htmlValue)
               )
             )
-            own(
-              renderedWidthsProperty.observe(widths =>
-                content.setStyle(
-                  "grid-template-columns",
-                  widths.map(value => Css.px(value)).mkString(" ")
+            if (isServed)
+              own(visibleLeafColumns.observe(columns => content.setStyle("grid-template-columns", columns.map(widthOf).mkString(" "))))
+            else
+              own(
+                renderedWidthsProperty.observe(widths =>
+                  content.setStyle(
+                    "grid-template-columns",
+                    widths.map(value => Css.px(value)).mkString(" ")
+                  )
                 )
               )
-            )
             own(
               headerRowCountProperty.observe(rows =>
                 content.setStyle(
@@ -1288,23 +1502,13 @@ final class TableView[S] private (
             }
             overflowX = "auto"
           }
-          on("scroll") { event =>
-            event.raw match {
-              case raw: dom.Event =>
-                raw.currentTarget match {
-                  case target: dom.html.Element => updateScrollState(target)
-                  case _                        => ()
-                }
-              case _ => ()
-            }
-          }
+          on("scroll")(scrolled)
 
           div {
             val content = summon[Div]
             classes = Seq("ui-table-content")
             style {
-              width = totalColumnWidthProperty.map(value => Css.px(value))
-              minWidth = totalColumnWidthProperty.map(value => Css.px(value))
+              spanColumns()
             }
             own(
               directionProperty.observe(direction =>
@@ -1312,36 +1516,38 @@ final class TableView[S] private (
               )
             )
             own(
-              totalColumnWidthProperty.onChange((_, _) =>
-                domElement(viewportComponent).foreach(applyLogicalHorizontalOffset)
-              )
+              totalColumnWidthProperty.onChange((_, _) => applyLogicalHorizontalOffset())
             )
 
             contentHeaderComponent = div {
               classes = Seq("ui-table-content-header")
               style {
-                width = totalColumnWidthProperty.map(value => Css.px(value))
-                minWidth = totalColumnWidthProperty.map(value => Css.px(value))
+                spanColumns()
                 minHeight = itemStateRevisionProperty.map(_ => Css.px(declaredContentHeaderHeight))
                 boxSizing = "border-box"
               }
               contentHeaderBody.foreach { body => body }
             }
 
-            div {
+            rowsSurface = div {
               classes = Seq("ui-table-rows-surface")
               style {
                 position = "relative"
-                width = totalColumnWidthProperty.map(value => Css.px(value))
-                minWidth = totalColumnWidthProperty.map(value => Css.px(value))
+                spanColumns()
                 // The rows are placed absolutely: without a height the pager would lie over them.
-                if (live) height = contentHeightProperty
+                if (browserRendering) height = contentHeightProperty
               }
 
-              foreach(visibleRowsProperty) { rowDefinition =>
+              renderRows(foreach(visibleRowsProperty) { rowDefinition =>
                 div {
                   classes = Seq("ui-table-row-slot")
-                  style {
+                  if (isServed) style {
+                    width = "var(--ui-wt)"
+                    height = "var(--ui-rh)"
+                    minHeight = "var(--ui-rm)"
+                    display = "flex"
+                  }
+                  else style {
                     position = "absolute"
                     top = itemStateRevisionProperty.map(_ =>
                       Css.px(rowTopInSurface(rowDefinition.index))
@@ -1353,7 +1559,7 @@ final class TableView[S] private (
                     display = "flex"
                   }
 
-                  dynamic(rowRendererRevisionProperty.map { _ =>
+                  mountedAnew(rowRendererRevisionProperty) { _ =>
                     val row = rowFactoryProperty.get.fold(new TableRow[S])(_(TableView.this))
                     require(row != null, "A row factory must not return null")
                     require(
@@ -1362,9 +1568,9 @@ final class TableView[S] private (
                     )
                     row.bindItem(rowDefinition.index, rowDefinition.item, TableView.this)
                     row
-                  })
+                  }
                 }
-              }
+              })
             }
           }
 
@@ -1393,7 +1599,14 @@ final class TableView[S] private (
   }
 
   override def afterCompose(): Unit =
-    if (browserRendering) {
+    if (isServed) {
+      observeHeaderHeight(contentHeaderComponent, contentHeaderHeightProperty)
+      observeServedViewport(rowsSurface.nn)
+      onRowsMeasured(measured => applyRowMeasurements(measured.map((index, row, height) => (index, row.asInstanceOf[TableRow[S]], height))))
+      scrollNavigationMounted = true
+      rowFocusPrefix = Some(TableRowKeyboard.nextServedRowPrefix())
+      updateActiveRow()
+    } else if (browserRendering) {
       initializeBrowserCrawlState()
       enableDefaultBrowserScrolling()
       scheduleViewportMeasure()
@@ -1407,7 +1620,7 @@ final class TableView[S] private (
         }
         mountedCells.foreach(ensureCellFocusId)
         updateActiveRow()
-        domElement(viewportComponent).foreach(applyLogicalHorizontalOffset)
+        applyLogicalHorizontalOffset()
         val move = pendingColumnMove
         pendingColumnMove = None
         move.foreach { case (column, index) => moveColumn(column, index) }
@@ -1439,18 +1652,18 @@ final class TableView[S] private (
     own(displayModeProperty.onChange((_, _) => refreshItemState()))
     own(directionProperty.onChange { (_, _) =>
       cancelColumnDrag()
-      domElement(viewportComponent).foreach(applyLogicalHorizontalOffset)
+      applyLogicalHorizontalOffset()
     })
     own(columnResizePolicyProperty.onChange { (_, _) =>
       bumpColumnState()
       scrollLeftProperty.set(0.0)
-      domElement(viewportComponent).foreach(applyLogicalHorizontalOffset)
+      applyLogicalHorizontalOffset()
       scheduleViewportMeasure()
     })
     own(customResizePolicyProperty.onChange { (_, _) =>
       bumpColumnState()
       scrollLeftProperty.set(0.0)
-      domElement(viewportComponent).foreach(applyLogicalHorizontalOffset)
+      applyLogicalHorizontalOffset()
       scheduleViewportMeasure()
     })
     own(pageSizeProperty.onChange { (_, _) =>
@@ -1492,6 +1705,10 @@ final class TableView[S] private (
           viewport.scrollTop = target
           scrollTopProperty.set(viewport.scrollTop)
         }
+      } else if (!isPaging && isServed && hasServedSize && index > 0) {
+        val target = geometry.headerOffset + rowOffset(index)
+        scrollTopProperty.set(target)
+        scrollViewportTo(target)
       }
     })
     own(headerRowsProperty.onChange((_, _) => refreshItemState()))
@@ -1504,8 +1721,10 @@ final class TableView[S] private (
   override protected def recomputeVisible(): Unit = {
     if (variableRowHeightProperty.get) measuredRowGeometry.rebuildPrefixIfDirty()
     val total = displayItemCount
-    if (total == 0 || visibleColumns.isEmpty) visibleRowsProperty.clear()
-    else {
+    if (total == 0 || visibleColumns.isEmpty) {
+      visibleRowsProperty.clear()
+      setSpaces(0, 0)
+    } else {
       val (start, end) = visibleRange(total)
       // Absolute slots in an overlapping window stay mounted. Source mutations may replace an
       // item at a slot; they are not interpreted as dense remote indices or stable entity keys.
@@ -1531,6 +1750,7 @@ final class TableView[S] private (
         }
         position += 1
       }
+      setSpaces(rowTopInSurface(start), rowsSurfaceHeight - rowTopInSurface(end))
       // Also while hydrating: a saved crawl window may lie beyond what the client source holds, and
       // its rows are already on screen from the server. Waiting for the first viewport measurement
       // would leave them without data for a frame -- or for good where nothing measures.
@@ -1646,7 +1866,7 @@ final class TableView[S] private (
         persistCrawlState(crawlState)
         pageIndexProperty.set(0)
         scrollTopProperty.set(0.0)
-        domElement(viewportComponent).foreach(_.scrollTop = 0.0)
+        scrollViewportTo(0.0)
         discardResult(remote.applySorting(next))
         true
       case _ => false

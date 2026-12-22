@@ -71,6 +71,7 @@ final class DataGrid[T] private (
   private var loadingPlaceholderBody: Option[AbstractComponent ?=> Unit] = None
   private var emptyPlaceholderBody: Option[AbstractComponent ?=> Unit]   = None
   private var headerComponent: Div | Null                                           = null
+  private var itemsSurface: Div | Null                                              = null
 
   def items: ListDataSource[T] = dataSource
 
@@ -108,7 +109,7 @@ final class DataGrid[T] private (
       val clamped       = math.max(0, math.min(total - 1, index))
       val nextScrollTop = topForIndex(clamped)
       scrollTopProperty.set(nextScrollTop)
-      domElement(viewportComponent).foreach(_.scrollTop = nextScrollTop)
+      scrollViewportTo(nextScrollTop)
     }
   }
 
@@ -165,16 +166,7 @@ final class DataGrid[T] private (
           position = "relative"
         }
 
-        on("scroll") { event =>
-          event.raw match {
-            case raw: dom.Event =>
-              raw.currentTarget match {
-                case target: dom.html.Element => updateScrollState(target)
-                case _                        => ()
-              }
-            case _ => ()
-          }
-        }
+        on("scroll")(scrolled)
 
         div { contentComponent ?=>
           classes = Seq("ui-data-grid-content")
@@ -213,7 +205,7 @@ final class DataGrid[T] private (
             }
           }
 
-          div {
+          itemsSurface = div {
             classes = Seq("ui-data-grid-items-surface")
             style {
               position = "relative"
@@ -282,6 +274,9 @@ final class DataGrid[T] private (
       scheduleViewportMeasure()
       observeHeaderHeight(headerComponent, headerHeightProperty)
       observeViewportSize()
+    } else if (isServed) {
+      observeHeaderHeight(headerComponent, headerHeightProperty)
+      observeServedViewport(itemsSurface.nn)
     }
 
   private def installObservers(): Unit = {

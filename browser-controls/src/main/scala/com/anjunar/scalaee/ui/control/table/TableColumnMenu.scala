@@ -1,13 +1,13 @@
 package com.anjunar.scalaee.ui.control.table
 
-import com.anjunar.scalaee.ui.browser.Rendering
+import com.anjunar.scalaee.ui.browser.{EventRule, Keys, Rendering}
 import com.anjunar.scalaee.ui.control.DomElements
 import com.anjunar.scalaee.ui.html.ElementComponent
 import com.anjunar.scalaee.ui.component.AbstractComponent
 import com.anjunar.scalaee.ui.dsl.DslLayer
 import com.anjunar.scalaee.ui.html.Button
 import com.anjunar.scalaee.ui.html.Button.button
-import com.anjunar.scalaee.property.{Subscription, Property}
+import com.anjunar.scalaee.property.{Equality, Property, Subscription}
 import com.anjunar.scalaee.ui.viewport.{Overlay, Viewport}
 import org.scalajs.dom
 import java.util.concurrent.atomic.AtomicLong
@@ -20,15 +20,23 @@ private[table] final class TableColumnMenu[S](table: TableView[S]) extends Eleme
   private var registration: Option[Viewport.OverlayConf]             = None
   private var ready                                                  = false
   private var entries                                                = Vector.empty[Button]
+  // Changes that a handler makes are shown after it, the menu that it opens too: whoever hears of this one, hears of it
+  // when the entries are there.
+  private val opened = Property(false, Equality.never)
   private def element(component: AbstractComponent): dom.HTMLElement =
     DomElements.htmlElement(component).getOrElse(throw new IllegalStateException("The column menu is not in a browser."))
+
+  /** Gives it the focus and brings it into sight. */
+  private def focus(button: Button): Unit =
+    if (table.isServed) { button.host.focus(); button.host.reveal() }
+    else element(button).focus()
 
   private def focusEntry(index: Int): Unit = if (entries.nonEmpty) {
     val next = (index % entries.size + entries.size) % entries.size
     entries.zipWithIndex.foreach { (entry, i) =>
       entry.setAttribute("tabindex", if (i == next) "0" else "-1")
     }
-    element(entries(next)).focus()
+    focus(entries(next))
   }
 
   private def close(returnFocus: Boolean): Unit = {
@@ -38,21 +46,22 @@ private[table] final class TableColumnMenu[S](table: TableView[S]) extends Eleme
     if (!trigger.isDisposed) {
       trigger.setAttribute("aria-expanded", "false")
       trigger.removeAttribute("aria-controls")
-      if (returnFocus && ready) element(trigger).focus()
+      if (returnFocus && ready) focus(trigger)
     }
   }
 
   private def open(last: Boolean = false): Unit = if (ready && table.allColumns.nonEmpty) {
     if (registration.isEmpty) {
       table.cancelColumnDrag()
-      val width  = math.min(240.0, math.max(0.0, dom.window.innerWidth - 16.0))
-      val menuId = TableColumnMenu.nextId()
-      val conf   = new Viewport.OverlayConf(
-        anchor = Some(element(trigger)),
+      val isServed = table.isServed
+      val width    = if (isServed) 240.0 else math.min(240.0, math.max(0.0, dom.window.innerWidth - 16.0))
+      val menuId   = TableColumnMenu.nextId(!isServed)
+      val conf     = new Viewport.OverlayConf(
+        anchor = if (isServed) None else Some(element(trigger)),
         widthPx = Some(width),
         effectiveWidthProperty = Property(width),
         offsetXPx =
-          if (table.directionProperty.get == TableDirection.RightToLeft) 0.0
+          if (isServed || table.directionProperty.get == TableDirection.RightToLeft) 0.0
           else element(trigger).getBoundingClientRect().width - width,
         body = (_: Overlay) ?=>
           {
@@ -61,6 +70,7 @@ private[table] final class TableColumnMenu[S](table: TableView[S]) extends Eleme
             popup.setAttribute("dir", table.directionProperty.get.htmlValue)
             popup.setAttribute("role", "menu")
             popup.setAttribute("id", menuId)
+            if (isServed) popup.setStyle("max-width", "calc(100vw - 16px)")
             popup.own(
               table.columnMenuTextProperty.observe(popup.setAttribute("aria-label", _))
             )
@@ -81,49 +91,51 @@ private[table] final class TableColumnMenu[S](table: TableView[S]) extends Eleme
                   event.stopPropagation()
                   if (table.canMoveColumns) column.visible = !column.visible
                 }
-                item.onHandler("keydown") { event =>
-                  event.raw match {
-                    case key: dom.KeyboardEvent =>
-                      key.key match {
-                        case "ArrowDown" => event.preventDefault(); focusEntry(index + 1)
-                        case "ArrowUp"   => event.preventDefault(); focusEntry(index - 1)
-                        case "Home"      => event.preventDefault(); focusEntry(0)
-                        case "End"       => event.preventDefault(); focusEntry(entries.size - 1)
-                        case "Escape"    =>
-                          event.preventDefault(); event.stopPropagation(); close(true)
-                        case "Tab" =>
-                          close(true) // Let the native Tab action continue from the trigger.
-                        case _ => () // Buttons supply native Enter/Space activation.
-                      }
-                    case _ => ()
-                  }
+                // Buttons supply native Enter/Space activation.
+                item.onHandler("keydown", TableColumnMenu.Moves) { event =>
+                  focusEntry(event.key match {
+                    case "ArrowDown" => index + 1
+                    case "ArrowUp"   => index - 1
+                    case "Home"      => 0
+                    case _           => entries.size - 1
+                  })
                 }
+                item.onHandler("keydown", TableColumnMenu.Closes)(_ => close(true))
+                // The native Tab action continues from the trigger. The browser of a page on a server would have done
+                // it before the trigger has the focus: there the first Tab only closes the menu.
+                item.onHandler("keydown", if (isServed) Keys("Tab").prevent else Keys("Tab"))(_ => close(true))
               }
             }
-            val outside: js.Function1[dom.Event, Unit] = event =>
-              event.target match {
-                case node: dom.Node
-                    if !element(popup).contains(node) && !element(trigger).contains(node) =>
-                  close(false)
-                case _ => ()
-              }
-            val blur: js.Function1[dom.Event, Unit] = _ => close(false)
-            dom.document.addEventListener("pointerdown", outside, true)
-            dom.document.addEventListener("focusin", outside)
-            dom.window.addEventListener("blur", blur)
-            popup.own(Subscription.onClose {
-              dom.document.removeEventListener("pointerdown", outside, true)
-              dom.document.removeEventListener("focusin", outside)
-              dom.window.removeEventListener("blur", blur)
-              entries = Vector.empty
-              registration = None
-              if (!trigger.isDisposed) {
-                trigger.setAttribute("aria-expanded", "false")
-                trigger.removeAttribute("aria-controls")
-              }
-            })
+            if (isServed) {
+              val outside = EventRule.any.ignoreInside(s"[id=$menuId], [aria-controls=$menuId]")
+              List("pointerdown", "focusin").foreach(popup.onWindowHandler(_, outside)(_ => close(false)))
+              popup.onWindowHandler("blur", EventRule.any)(_ => close(false))
+              popup.own(Subscription.onClose(closed()))
+            } else {
+              val outside: js.Function1[dom.Event, Unit] = event =>
+                event.target match {
+                  case node: dom.Node
+                      if !element(popup).contains(node) && !element(trigger).contains(node) =>
+                    close(false)
+                  case _ => ()
+                }
+              val blur: js.Function1[dom.Event, Unit] = _ => close(false)
+              dom.document.addEventListener("pointerdown", outside, true)
+              dom.document.addEventListener("focusin", outside)
+              dom.window.addEventListener("blur", blur)
+              popup.own(Subscription.onClose {
+                dom.document.removeEventListener("pointerdown", outside, true)
+                dom.document.removeEventListener("focusin", outside)
+                dom.window.removeEventListener("blur", blur)
+                closed()
+              })
+            }
           }
       )
+      if (isServed) {
+        conf.anchorHost = Some(trigger.host)
+        conf.alignsEnd = table.directionProperty.get != TableDirection.RightToLeft
+      }
       registration = Some(conf)
       try {
         Viewport.addOverlay(conf)(using this)
@@ -133,7 +145,16 @@ private[table] final class TableColumnMenu[S](table: TableView[S]) extends Eleme
         case error: Throwable => close(false); throw error
       }
     }
-    focusEntry(if (last) entries.size - 1 else 0)
+    opened.set(last)
+  }
+
+  private def closed(): Unit = {
+    entries = Vector.empty
+    registration = None
+    if (!trigger.isDisposed) {
+      trigger.setAttribute("aria-expanded", "false")
+      trigger.removeAttribute("aria-controls")
+    }
   }
 
   override def compose(): Unit = DslLayer.render(this) {
@@ -150,32 +171,30 @@ private[table] final class TableColumnMenu[S](table: TableView[S]) extends Eleme
         event.stopPropagation()
         if (registration.nonEmpty) close(true) else open()
       }
-      control.onHandler("keydown") { event =>
-        event.raw match {
-          case key: dom.KeyboardEvent if key.key == "ArrowDown" || key.key == "ArrowUp" =>
-            event.preventDefault(); open(key.key == "ArrowUp")
-          case key: dom.KeyboardEvent if key.key == "Escape" =>
-            event.preventDefault(); close(true)
-          case _ => ()
-        }
-      }
+      control.onHandler("keydown", Keys("ArrowDown", "ArrowUp").prevent)(event => open(event.key == "ArrowUp"))
+      control.onHandler("keydown", Keys("Escape").prevent)(_ => close(true))
     }
     own(table.allColumnsProperty.onChange { (_, _) =>
       close(ready && registration.nonEmpty)
       if (ready) trigger.disabled = table.allColumns.isEmpty
     })
     own(table.directionProperty.onChange((_, _) => close(ready)))
+    own(opened.onChange((_, last) => focusEntry(if (last) entries.size - 1 else 0)))
     own(Subscription.onClose { ready = false; close(false) })
     if (Rendering.isBrowser(using this)) Rendering.afterHydration {
       if (!isDisposed) { ready = true; trigger.disabled = table.allColumns.isEmpty }
     }(using this)
+    else if (table.isServed) { ready = true; trigger.disabled = table.allColumns.isEmpty }
   }
 }
 
 private[table] object TableColumnMenu {
+  private val Moves  = Keys("ArrowDown", "ArrowUp", "Home", "End").prevent
+  private val Closes = Keys("Escape").prevent.stop
+
   private val sequence = new AtomicLong()
-  def nextId(): String = {
+  def nextId(isBrowser: Boolean): String = {
     val id = s"ui-table-column-menu-${sequence.incrementAndGet()}"
-    if (dom.document.getElementById(id) == null) id else nextId()
+    if (!isBrowser || dom.document.getElementById(id) == null) id else nextId(isBrowser)
   }
 }

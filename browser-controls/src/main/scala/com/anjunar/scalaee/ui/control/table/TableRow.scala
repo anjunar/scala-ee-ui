@@ -3,9 +3,9 @@ package com.anjunar.scalaee.ui.control.table
 import com.anjunar.scalaee.ui.browser.{Css, Rendering}
 import com.anjunar.scalaee.ui.html.ElementComponent
 import com.anjunar.scalaee.ui.component.AbstractComponent
-import com.anjunar.scalaee.ui.html.ClassDsl.{addClass, classIf}
+import com.anjunar.scalaee.ui.html.ClassDsl.addClass
 import com.anjunar.scalaee.ui.dsl.DslLayer
-import com.anjunar.scalaee.ui.html.EventDsl.{onClick, onDoubleClick}
+import com.anjunar.scalaee.ui.html.EventDsl.{on, onClick, onDoubleClick}
 import com.anjunar.scalaee.ui.html.StyleDsl.*
 import com.anjunar.scalaee.ui.control.DomElements
 import com.anjunar.scalaee.property.{computed, Property, ReadOnlyProperty, Subscription}
@@ -14,17 +14,24 @@ import org.scalajs.dom
 
 class TableRow[S] private[control] (
     initialize: TableRow[S] ?=> Unit
-) extends ElementComponent {
+) extends ElementComponent with TableState {
   def this() = this((_: TableRow[S]) ?=> ())
 
   override val tagName: String = "div"
 
-  private val itemState                           = Property[S | Null](null)
-  private val indexState                          = Property(-1)
-  private val emptyState                          = Property(true)
-  private val selectedState                       = Property(false)
-  private val focusedState                        = Property(false)
-  private val disabledState                       = Property(false)
+  private var disabling: Subscription                = Subscription.empty
+  private var servedCells: ServedCells[S] | Null     = null
+
+  /** The cells that the row has made. */
+  private[table] var cells: List[TableCell[S, ?]] = Nil
+
+  private val focusedState  = Property(false)
+  private val itemState     = Property[S | Null](null)
+  private val indexState    = Property(-1)
+  private val emptyState    = Property(true)
+  private val selectedState = Property(false)
+  private val disabledState = Property(false)
+
   val focusedProperty: ReadOnlyProperty[Boolean]  = focusedState
   val itemProperty: ReadOnlyProperty[S | Null]    = itemState
   val indexProperty: ReadOnlyProperty[Int]        = indexState
@@ -32,11 +39,78 @@ class TableRow[S] private[control] (
   val selectedProperty: ReadOnlyProperty[Boolean] = selectedState
   val disabledProperty: ReadOnlyProperty[Boolean] = disabledState
 
+  override private[table] def tableStateProperty(state: Int): Property[Boolean] = state match {
+    case TableState.Empty    => emptyState
+    case TableState.Focused  => focusedState
+    case TableState.Selected => selectedState
+    case TableState.Disabled => disabledState
+  }
+
+  private def index: Int                 = indexState.get
+  private def item: S | Null             = itemState.get
+  private[table] def shownIndex: Int     = index
+  private[table] def shownItem: S | Null = item
+
   private var ownerTable: TableView[S] | Null = null
   def tableView: TableView[S] | Null          = ownerTable
   private var placeholder                     = false
   private var cellsRendered                   = false
   private[control] def isPlaceholder: Boolean = placeholder
+
+  override private[table] def tableStateChanged(state: Int): Unit = {
+    val isOn = tableState(state)
+    state match {
+      case TableState.Focused  => showClass("ui-table-row-focused", isOn)
+      case TableState.Selected =>
+        showClass("ui-table-row-selected", isOn)
+        setAttribute("aria-selected", isOn.toString)
+      case TableState.Disabled =>
+        showClass("ui-table-row-disabled", isOn)
+        setAttribute("aria-disabled", isOn.toString)
+        cells.foreach(_.tableStateBecomes(TableState.Disabled, isOn))
+      case _ => ()
+    }
+  }
+
+  // --- what the table tells its rows ----------------------------------------------------------------------------------
+
+  private[table] def onTableHeader(): Unit = {
+    val owner = requireTableView()
+    setAttribute(
+      "aria-rowindex",
+      (index.toLong + (if (owner.showHeaderProperty.get) owner.headerRowCountProperty.get + 1 else 1)).toString
+    )
+  }
+
+  private[table] def onTableFocus(focused: Int): Unit = tableStateBecomes(TableState.Focused, focused == index)
+
+  private[table] def onTableCellFocus(position: TablePosition[S] | Null): Unit =
+    showClass(
+      "ui-table-row-cell-focused",
+      position != null && position.nn.row == index && position.nn.tableColumn != null
+    )
+
+  private[table] def onTableSelection(model: TableSelectionModel[S]): Unit = if (!placeholder)
+    tableStateBecomes(TableState.Selected, !model.cellSelectionEnabled && model.isSelected(index))
+
+  /** V05: a disabled row stays visible and keyboard-reachable -- it just cannot be selected,
+    * edited, or fire the double-click event. The selection model itself refuses select/edit
+    * for a disabled index too (TableSelectionModel.click/clickCell, TableView.canStartEdit),
+    * so this is a defense-in-depth short-circuit, not the only guard.
+    */
+  private[table] def onTableDisabling(predicate: Option[S => Boolean]): Unit = if (!placeholder) {
+    disabling.close()
+    disabling = Subscription.empty
+    (predicate, item) match {
+      case (Some(isDisabled), value) if value != null =>
+        disabling = computed(isDisabled(value.asInstanceOf[S])).observe(tableStateBecomes(TableState.Disabled, _))
+      case _ => tableStateBecomes(TableState.Disabled, false)
+    }
+  }
+
+  private[table] def onTableColumns(): Unit                             = if (servedCells != null) servedCells.nn.columnsChanged()
+  private[table] def onColumnMaking(column: TableColumn[S, ?]): Unit = if (servedCells != null) servedCells.nn.makingChanged(column)
+  private[table] def onDisposed(): Unit                                 = disabling.close()
 
   override final def compose(): Unit = {
     initialize(using this)
@@ -45,47 +119,23 @@ class TableRow[S] private[control] (
       addClass("ui-table-row")
       setAttribute("role", "row")
       val owner = requireTableView()
-      own(
-        owner.headerRowCountProperty.observe(_ =>
-          setAttribute(
-            "aria-rowindex",
-            (indexProperty.get.toLong +
-              (if (owner.showHeaderProperty.get) owner.headerRowCountProperty.get + 1
-               else 1)).toString
-          )
-        )
-      )
-      own(
-        owner.showHeaderProperty.observe(_ =>
-          setAttribute(
-            "aria-rowindex",
-            (indexProperty.get.toLong +
-              (if (owner.showHeaderProperty.get) owner.headerRowCountProperty.get + 1
-               else 1)).toString
-          )
-        )
-      )
-      own(
-        owner.focusedIndexProperty.observe(index => focusedState.set(index == indexProperty.get))
-      )
-      classIf("ui-table-row-focused", focusedProperty)
-      classIf(
-        "ui-table-row-cell-focused",
-        owner.focusedCellProperty.map(position =>
-          Option(position).exists(current =>
-            current.row == indexProperty.get && current.tableColumn != null
-          )
-        )
-      )
-      if (Rendering.isBrowser(using this)) owner.registerRow(this)
-      if (indexProperty.get % 2 == 0) addClass("ui-table-row-even")
+      onTableHeader()
+      onTableFocus(owner.focusedIndexProperty.get)
+      onTableCellFocus(owner.focusedCellProperty.get)
+      owner.registerRow(this)
+      if (index % 2 == 0) addClass("ui-table-row-even")
       else addClass("ui-table-row-odd")
 
       style {
         display = "flex"
         width = "100%"
-        height = owner.variableRowHeightProperty.map(variable => if (variable) "auto" else "100%")
-        minHeight = owner.rowHeightProperty.map(value => Css.px(math.max(1.0, value)))
+        if (owner.isServed) {
+          height = "100%" // of a slot whose height is `auto` that is `auto` too
+          minHeight = "var(--ui-rm)"
+        } else {
+          height = owner.variableRowHeightProperty.map(variable => if (variable) "auto" else "100%")
+          minHeight = owner.rowHeightProperty.map(value => Css.px(math.max(1.0, value)))
+        }
         boxSizing = "border-box"
       }
 
@@ -95,58 +145,36 @@ class TableRow[S] private[control] (
         setAttribute("aria-selected", "false")
       } else {
         val table = requireTableView()
-        own(
-          table.selectedIndicesProperty.observe(_ =>
-            selectedState.set(
-              !table.selectionModel.cellSelectionEnabled &&
-                table.selectionModel.isSelected(indexProperty.get)
-            )
-          )
-        )
-        classIf("ui-table-row-selected", selectedProperty)
-        own(
-          selectedProperty.observe(value => setAttribute("aria-selected", value.toString))
-        )
+        onTableSelection(table.selectionModel)
+        showClass("ui-table-row-selected", tableState(TableState.Selected)) // the table bound it before it was composed
+        setAttribute("aria-selected", tableState(TableState.Selected).toString)
+        onTableDisabling(table.rowDisabledProperty.get)
+        setAttribute("aria-disabled", tableState(TableState.Disabled).toString)
 
-        // V05: a disabled row stays visible and keyboard-reachable -- it just cannot be selected,
-        // edited, or fire the double-click event. The selection model itself refuses select/edit
-        // for a disabled index too (TableSelectionModel.click/clickCell, TableView.canStartEdit),
-        // so this is a defense-in-depth short-circuit, not the only guard.
-        own(
-          computed {
-            val predicate = table.rowDisabledProperty()
-            val item      = itemProperty()
-            predicate.exists { pred =>
-              item match {
-                case value: S @unchecked => pred(value)
-                case null                => false
-              }
-            }
-          }.observe(disabledState.set)
-        )
-        classIf("ui-table-row-disabled", disabledProperty)
-        own(
-          disabledProperty.observe(value => setAttribute("aria-disabled", value.toString))
-        )
-
-        onClick { event =>
-          if (!disabledProperty.get) {
+        if (owner.isServed) on("click", TableRowKeyboard.OnBackground) { event =>
+          if (!tableState(TableState.Disabled) && !event.isPrevented && table.canMoveColumns) {
+            table.selectionModel.click(index, event.ctrl || event.meta, event.shift)
+            table.focusRowFromPointer(index)
+          }
+        }
+        else onClick { event =>
+          if (!tableState(TableState.Disabled)) {
             if (Rendering.isBrowser(using this) && event.raw != null) {
               val mouse   = event.raw.asInstanceOf[dom.MouseEvent]
               val element = DomElements.element(this).get
               if (TableRowKeyboard.isRowBackground(mouse, element) && table.canMoveColumns) {
                 table.selectionModel.click(
-                  indexProperty.get,
+                  index,
                   mouse.ctrlKey || mouse.metaKey,
                   mouse.shiftKey
                 )
-                table.focusRowFromPointer(indexProperty.get)
+                table.focusRowFromPointer(index)
               }
-            } else table.selectionModel.click(indexProperty.get, toggle = false, extend = false)
+            } else table.selectionModel.click(index, toggle = false, extend = false)
           }
         }
         onDoubleClick { _ =>
-          if (!disabledProperty.get) itemProperty.get match {
+          if (!tableState(TableState.Disabled)) item match {
             case item: S @unchecked => table.fireRowDoubleClick(item)
             case null               => ()
           }
@@ -168,6 +196,20 @@ class TableRow[S] private[control] (
         own(Subscription.onClose(measurement.close()))
       }
     }(using this)
+    else if (requireTableView().isServed) {
+      var measurement: Subscription = Subscription.empty
+      own(requireTableView().variableRowHeightProperty.observe { enabled =>
+        measurement.close()
+        measurement = if (enabled) host.onSize { size =>
+          toldHeight = size.height
+          environment.dispatch(requireTableView().rowMeasured(index, this, size.height, requireTableView().rowHeightProperty.get))
+        } else Subscription.empty
+      })
+      own(Subscription.onClose(measurement.close()))
+    }
+
+  /** What the browser of a page on a server told last. */
+  private var toldHeight = 0.0
 
   private def observeHeight(): Subscription =
     domElement.fold[Subscription](Subscription.empty) { element =>
@@ -185,7 +227,7 @@ class TableRow[S] private[control] (
     }
 
   private[table] def measuredHeight: Option[Double] =
-    domElement.map(heightOf).filter(_ > 0)
+    (if (ownerTable != null && ownerTable.nn.isServed) Some(toldHeight) else domElement.map(heightOf)).filter(_ > 0)
 
   private def heightOf(element: dom.html.Element): Double = {
     val fractional = element.getBoundingClientRect().height
@@ -208,20 +250,17 @@ class TableRow[S] private[control] (
       "Standard cells can only be rendered once per live TableRow"
     )
     cellsRendered = true
-    DslLayer.child(
-      new TableColumnProjection(
-        requireTableView(),
-        column => {
-          val typedColumn = column.asInstanceOf[TableColumn[S, Any]]
-          dynamic(typedColumn.cellMaking.map { _ =>
-            val cell = typedColumn.cellFactoryProperty.get
-              .fold(new TableCell[S, Any])(_(typedColumn))
-            cell.bind(TableRow.this, typedColumn)
-            cell
-          })
-        }
-      )
-    ) {}
+    val table = requireTableView()
+    if (table.isServed) servedCells = DslLayer.child(new ServedCells(table, makeCell)) {}
+    else
+      DslLayer.child(new TableColumnProjection(table, column => dynamic(column.cellMaking.map(_ => makeCell(column))))) {}
+  }
+
+  private def makeCell(column: TableColumn[S, ?]): TableCell[S, ?] = {
+    val typedColumn = column.asInstanceOf[TableColumn[S, Any]]
+    val cell        = typedColumn.cellFactoryProperty.get.fold(new TableCell[S, Any])(_(typedColumn))
+    cell.bind(this, typedColumn)
+    cell
   }
 
   private[control] def bindItem(rowIndex: Int, value: Option[S], owner: TableView[S]): Unit = {
@@ -230,8 +269,9 @@ class TableRow[S] private[control] (
     indexState.set(rowIndex)
     itemState.set(value.orNull)
     placeholder = value.isEmpty
-    emptyState.set(placeholder)
-    selectedState.set(
+    tableStateBecomes(TableState.Empty, placeholder)
+    tableStateBecomes(
+      TableState.Selected,
       !placeholder && !owner.selectionModel.cellSelectionEnabled &&
         owner.selectionModel.isSelected(rowIndex)
     )

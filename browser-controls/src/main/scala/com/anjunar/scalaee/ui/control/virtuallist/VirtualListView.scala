@@ -61,6 +61,7 @@ final class VirtualListView[T] private (
   private var cellRendererBody: Option[VirtualListView.Renderer[T]]     = None
   private var headerBody: Option[AbstractComponent ?=> Unit] = None
   private var headerComponent: Div | Null                               = null
+  private var rowsSurface: Div | Null                                   = null
   private var compositionReady                                          = false
   private val mountedCells            = mutable.Map.empty[Int, VirtualListCell[T]]
   private var mountedCellMeasureFrame = 0
@@ -92,7 +93,8 @@ final class VirtualListView[T] private (
       val clamped       = math.max(0, math.min(total - 1, index))
       val nextScrollTop = geometry.topForIndex(clamped)
       scrollTopProperty.set(nextScrollTop)
-      domElement(viewportComponent).foreach(_.scrollTop = nextScrollTop)
+      scrollViewportTo(nextScrollTop)
+      seekRow(clamped, mountedCells.get(clamped))
     }
   }
 
@@ -140,16 +142,7 @@ final class VirtualListView[T] private (
           position = "relative"
         }
 
-        on("scroll") { event =>
-          event.raw match {
-            case raw: dom.Event =>
-              raw.currentTarget match {
-                case element: dom.html.Element => updateScrollState(element)
-                case _                         => ()
-              }
-            case _ => ()
-          }
-        }
+        on("scroll")(scrolled)
 
         div {
           classes = Seq("ui-virtual-list-content")
@@ -168,19 +161,21 @@ final class VirtualListView[T] private (
             headerBody.foreach { body => body }
           }
 
-          div {
+          rowsSurface = div {
             classes = Seq("ui-virtual-list-items-surface")
             style {
               position = "relative"
               width = "100%"
               minHeight = "100%"
-              if (live) {
+              if (browserRendering) {
                 height = itemStateRevisionProperty.map(_ => Css.px(contentHeight))
               }
             }
 
-            foreach(visibleSlotsProperty) { slot =>
-              VirtualListCell.virtualListCell[T](this, slot) {}
+            renderRows {
+              foreach(visibleSlotsProperty) { slot =>
+                VirtualListCell.virtualListCell[T](this, slot) {}
+              }
             }
           }
 
@@ -204,6 +199,10 @@ final class VirtualListView[T] private (
         if (mountedCellMeasureFrame != 0) dom.window.cancelAnimationFrame(mountedCellMeasureFrame)
         mountedCellMeasureFrame = 0
       })
+    } else if (isServed) {
+      observeHeaderHeight(headerComponent, headerHeightProperty)
+      observeServedViewport(rowsSurface.nn)
+      onRowsMeasured(measured => applyMeasurements(measured.map((index, _, height) => index -> height)))
     }
 
   private def installObservers(): Unit = {
@@ -244,10 +243,13 @@ final class VirtualListView[T] private (
     geometry.rebuildPrefixIfDirty()
     val total = displayItemCount
 
-    if (total <= 0) visibleSlotsProperty.clear()
-    else {
+    if (total <= 0) {
+      visibleSlotsProperty.clear()
+      setSpaces(0, 0)
+    } else {
       val (start, end) = visibleRange(total)
       reconcileVisibleSlots(start, end)
+      setSpaces(slotTop(start), contentHeight - slotTop(end))
       if (!hydrating && end > start) loadVisible(start, end)
     }
   }
@@ -319,9 +321,12 @@ final class VirtualListView[T] private (
   private[virtuallist] def slotMinHeightProperty: ReadOnlyProperty[String] =
     estimateHeightProperty.map(_ => Css.px(estimateHeight))
 
+  override private[control] def isRowMounted(index: Int): Boolean = mountedCells.contains(index)
+
   private[virtuallist] def registerCell(cell: VirtualListCell[T]): Unit = {
     val index = cell.index
     mountedCells.update(index, cell)
+    rowMounted(index, cell)
     cell.own(Subscription.onClose {
       if (mountedCells.get(index).contains(cell)) mountedCells.remove(index)
     })
@@ -331,7 +336,9 @@ final class VirtualListView[T] private (
     * One frame later they are read back in one batch, so one bump repositions everything.
     */
   private def scheduleMountedCellMeasure(): Unit =
-    if (browserRendering && mountedCellMeasureFrame == 0) {
+    if (isServed)
+      remeasureServed(applyMeasurements(mountedCells.toVector.flatMap((index, cell) => cell.measuredHeight.map(index -> _))))
+    else if (browserRendering && mountedCellMeasureFrame == 0) {
       mountedCellMeasureFrame = dom.window.requestAnimationFrame { _ =>
         mountedCellMeasureFrame = 0
         if (!isDisposed)
