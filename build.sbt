@@ -482,9 +482,10 @@ lazy val rest = projectMatrix
     ),
     libraryDependencies += "com.anjunar" %% "scala-ee-cdi-runtime" % familyV % Test
   )
-  .jvmPlatform(scalaVersions = Seq(scalaV), settings = jvmCompatibility ++ Seq(Test / unmanagedSourceDirectories += (ThisBuild / baseDirectory).value / "rest" / "src" / "test" / "scala-jvm"))
+  .jvmPlatform(scalaVersions = Seq(scalaV), settings = jvmCompatibility ++ Seq(platformSources("rest", "scala-jvm"), platformTests("rest", "scala-jvm")))
   .jsPlatform(scalaVersions = Seq(scalaV), settings = jsCompatibility ++ Seq(
-    Test / unmanagedSourceDirectories += (ThisBuild / baseDirectory).value / "rest" / "src" / "test" / "scala-js",
+    platformSources("rest", "scala-js"),
+    platformTests("rest", "scala-js"),
     libraryDependencies += "io.github.cquiroz" %% "scala-java-time" % scalaJavaTimeV))
 
 lazy val browserForms = projectMatrix

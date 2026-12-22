@@ -119,6 +119,24 @@ browser then hydrates: it builds the same tree and claims the server's nodes ins
 page is live goes into `Rendering.afterHydration { ... }`. A route preloads what its page shows, so that the hydrating
 browser finds the data the server used and requests nothing again.
 
+Where the pages call their services through the JAX-RS client, that preload is a filter, from 1.2 on: `PageAnswers`
+(`scala-ee-ui-rest`) sends the answers of the server's calls along with the page. Both sides build the page's client the
+same way, with the filter registered:
+
+```scala
+// the server, for each page
+val answers = PageAnswers.recording("http://127.0.0.1:8080") // where its client calls its own server
+UiServer.renderToStringAsync(environment)(new Document(url, client(answers))).map(answers.embedIn)
+
+// the browser
+val answers = PageAnswers.inPage()
+UiBrowser.boot(dom.document, environment)(new Document(url, client(answers)))(fallback).onComplete(_ => answers.finish())
+```
+
+It keeps the GETs whose answers are JSON or text, and each answers one call. The document shows its reader every one of
+them, also what no component shows; a call that the server makes with a right of its own belongs to a client without the
+filter.
+
 On the JVM a server renders pages on many threads, each page's tree in turns of its own: `environment.executionContext`,
 given to the page, keeps its futures in them ([getting started](getting-started.md)).
 

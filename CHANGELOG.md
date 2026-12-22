@@ -4,6 +4,10 @@ Scala EE UI follows semantic versioning from 1.0.0 ([docs/compatibility.md](docs
 
 ## Unreleased
 
+- **The answers a page was rendered from travel with it** (`scala-ee-ui-rest`): `PageAnswers`, a filter of the JAX-RS
+  client, keeps what the calls of a server render were answered, `embedIn` puts it into the document, and in the browser
+  `PageAnswers.inPage()` answers the same calls from there while the page is taken over. No request goes out twice, and
+  the pages' code does not know of it ([concepts](docs/guide/concepts.md), ARCHITECTURE 12.8).
 - **Pages as a contract, links as calls** (`scala-ee-ui-browser-router`): the pages of an application are a trait,
   `@At("/posts/:slug") def post(slug: String): Page`, with `object Pages extends PageContract[Pages]`. A link is a call
   of its page, `routerLink(Pages(_.post(slug)))`, also in `navigate`, `replace`, `hrefFor` and `localizedPath`; the
