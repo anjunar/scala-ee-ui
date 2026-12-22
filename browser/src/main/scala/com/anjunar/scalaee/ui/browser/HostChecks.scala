@@ -1,10 +1,10 @@
-package com.anjunar.scalaee.ui.ssr
+package com.anjunar.scalaee.ui.browser
 
 /** What the DOM refuses, refused on the server too: the string backend writes names and style values into markup, where
   * the browser's `createElement`, `setAttribute` and `style.setProperty` would not have taken them (the security
-  * review's UI-2).
+  * review's UI-2), and Remote's mirror would send them to a browser that throws.
   */
-private[ssr] object Checks {
+private[ui] object HostChecks {
 
   /** Characters that end a name in markup: the DOM throws an `InvalidCharacterError` for such a name. */
   private def endsName(c: Char): Boolean =
