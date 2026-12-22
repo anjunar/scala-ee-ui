@@ -15,6 +15,7 @@ final class Handover private[remote] (from: dom.Element, player: Player, kept: I
   import Handover.*
 
   private var values                     = List.empty[Value]
+  private var views                      = List.empty[View]
   private var scrolls                    = List.empty[Scroll]
   private var focus: Spot | Null         = null
   private var selection: js.Array[js.Any] = js.Array()
@@ -34,14 +35,19 @@ final class Handover private[remote] (from: dom.Element, player: Player, kept: I
     while (index < all.length) {
       val element = all.item(index)
       if (element.scrollTop > 0 || element.scrollLeft != 0) scrolls ::= new Scroll(new Spot(from, element), element.scrollLeft, element.scrollTop)
+      if (Protocol.isIsland(element.tagName)) {
+        val state = element.asInstanceOf[js.Dynamic].selectDynamic(ViewState)
+        if (js.typeOf(state) == "string") views ::= new View(new Spot(from, element), state)
+      }
       index += 1
     }
     val active = dom.document.activeElement
     if (active != null && (active ne from) && from.contains(active)) {
-      focus = new Spot(from, active)
+      val island = islandAround(active)
+      focus = new Spot(from, if (island == null) active else island)
       val field = active.asInstanceOf[js.Dynamic]
       // Some kinds of fields have no selection, and say so with an error.
-      try if (js.typeOf(field.selectionStart) == "number") selection = js.Array(field.selectionStart, field.selectionEnd, field.selectionDirection)
+      try if (island == null && js.typeOf(field.selectionStart) == "number") selection = js.Array(field.selectionStart, field.selectionEnd, field.selectionDirection)
       catch { case _: js.JavaScriptException => () }
     }
   }
@@ -63,6 +69,7 @@ final class Handover private[remote] (from: dom.Element, player: Player, kept: I
   def forget(): Unit = {
     forgetScrolling()
     focus = null
+    views = Nil
     values = values.filter(_.isWaiting)
   }
 
@@ -71,6 +78,11 @@ final class Handover private[remote] (from: dom.Element, player: Player, kept: I
     */
   def give(next: dom.Element): Boolean = {
     values = values.filter(!put(next, _))
+    views = views.filter { view =>
+      val element = view.spot.in(next)
+      if (element != null) element.asInstanceOf[js.Dynamic].updateDynamic(ViewState)(view.state)
+      element == null
+    }
     if (focus != null) {
       val element = focus.nn.in(next)
       val active  = dom.document.activeElement
@@ -93,7 +105,7 @@ final class Handover private[remote] (from: dom.Element, player: Player, kept: I
       dom.window.scrollTo(window.nn.left.toInt, window.nn.top.toInt)
       if (math.abs(dom.window.pageYOffset - window.nn.top) <= 2) window = null
     }
-    values.isEmpty && scrolls.isEmpty && focus == null && window == null
+    values.isEmpty && views.isEmpty && scrolls.isEmpty && focus == null && window == null
   }
 
   /** A value goes back as if it was typed again, if the page of the server's cannot have it: it was typed after what was
@@ -121,7 +133,8 @@ final class Handover private[remote] (from: dom.Element, player: Player, kept: I
             tell(element)
           }
         case text: String =>
-          val shown  = field.value.asInstanceOf[String]
+          val now    = field.value.asInstanceOf[Any]
+          val shown  = now match { case text: String => text; case _ => "" } // an island may have none
           val isGone = shown.isEmpty && (form == null || element.getAttribute("type") == "password")
           if ((value.isLate || isGone) && shown != text && (kept >= 0 || shown == value.said)) {
             field.value = text
@@ -130,6 +143,17 @@ final class Handover private[remote] (from: dom.Element, player: Player, kept: I
       }
       true
     }
+  }
+
+  /** The outermost island that `element` is in, or is. Its program fills it anew, with other elements perhaps. */
+  private def islandAround(element: dom.Element): dom.Element | Null = {
+    var found: dom.Element | Null = null
+    var at                        = element
+    while (at ne from) {
+      if (Protocol.isIsland(at.tagName)) found = at
+      at = at.parentNode.asInstanceOf[dom.Element]
+    }
+    found
   }
 
   private def tell(element: dom.Element): Unit = {
@@ -147,6 +171,11 @@ private object Handover {
   final class Value(val spot: Spot, val value: String | Boolean, val said: String | Boolean, val isLate: Boolean) {
     var isWaiting = false
   }
+
+  /** What an island says of what the user sees in it (`IslandElement.view`). */
+  final class View(val spot: Spot, val state: js.Any)
+
+  final val ViewState = "viewState"
 
   final class Scroll(val spot: Spot | Null, val left: Double, val top: Double)
 

@@ -51,9 +51,13 @@ private[remote] class RemoteUiEvent(val raw: RemoteEvent, listener: RemoteElemen
 
   def stopPropagation(): Unit = raw.isStopped = true
 
-  override def key: String = raw.details.headOption match {
-    case Some(name: String) => name
-    case _                  => ""
+  override def key: String = if (raw.details.length > 1) text else ""
+
+  override def detail: String = if (raw.details.length == 1) text else ""
+
+  private def text: String = raw.details.head match {
+    case text: String => text
+    case _            => ""
   }
   override def shift: Boolean = raw.has(Protocol.Shift)
   override def ctrl: Boolean  = raw.has(Protocol.Ctrl)
@@ -90,7 +94,8 @@ private[ui] final class RemoteTree(
     errors: UiErrorHandler,
     anchors: Boolean = false,
     asyncContext: Option[AsyncRenderContext] = None,
-    address: String = "/"
+    address: String = "/",
+    longestText: Int = Int.MaxValue
 ) {
   private val recorder = new Recorder(anchors)
   private val frame    = new RemoteFrame(recorder.container, errors, address)
@@ -172,24 +177,44 @@ private[ui] final class RemoteTree(
       if (watching != null && report.values.length != Watch.results(watching.nn.kind))
         throw new RemoteProtocolException(s"The message ${message.number} tells ${report.values.length} numbers of the watch ${report.watch}.")
     }
+    val isNew  = message.number == received + 1
+    val values = if (isNew) message.fields.map(valueOf) else Vector.empty
     confirm(message.applied)
-    if (message.number == received + 1) {
+    if (isNew) {
       received = message.number
-      message.fields.foreach(report)
+      message.fields.indices.foreach(index => report(message.fields(index), values(index)))
       if (message.address != null) frame.moved(message.address.nn)
       if (message.reports.nonEmpty) guarded("on what the browser measured")(Property.batch(message.reports.foreach(tell)))
       if (message.event != null) fire(message, new RemoteEvent(message.event.nn, message.details))
     }
   }
 
+  /** What the field holds, all of it. The two sides agree on what the browser said last, whatever the page made of it. */
+  private def valueOf(field: RemoteMessage.Field): String | Boolean = field.value match {
+    case checked: Boolean => checked
+    case text: String     => text
+    case edited: Edited   =>
+      val before = recorder.longText(field.node)
+      if (recorder.element(field.node) == null) ""
+      else if (before == null || edited.start.toLong + edited.end > before.nn.length)
+        throw new RemoteProtocolException(s"The field ${field.node} holds a change of a text that nobody has told.")
+      else if (edited.start.toLong + edited.end + edited.text.length > longestText)
+        throw new RemoteProtocolException(s"The field ${field.node} holds more than $longestText characters.")
+      else edited.of(before.nn)
+  }
+
   // What is not in the tree any more, or cannot be used, is passed over: the user acted before the browser knew.
 
-  private def report(field: RemoteMessage.Field): Unit = {
+  private def report(field: RemoteMessage.Field, value: String | Boolean): Unit = {
     val found = recorder.element(field.node)
     if (found != null && found.nn.isField && field.edits > found.nn.edits) {
       val element = found.nn
       element.edits = field.edits
-      if (!element.report(field.value)) element.repeat()
+      value match {
+        case text: String => recorder.told(field.node, text)
+        case _            => ()
+      }
+      if (!element.report(value)) element.repeat()
     }
   }
 

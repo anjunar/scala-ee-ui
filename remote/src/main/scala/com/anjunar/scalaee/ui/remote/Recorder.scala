@@ -33,6 +33,14 @@ private[ui] final class Recorder(private[remote] val anchors: Boolean) {
   /** The elements that a message can name: what the tree listens to, and what a user can fill in. */
   private val elements = new Numbered[RemoteElement]
 
+  /** What the browser last said was in a field, where that is long: the next time it says what is new only. */
+  private val longTexts = new Numbered[String]
+
+  private[remote] def longText(id: Int): String | Null = longTexts.get(id)
+
+  private[remote] def told(id: Int, text: String): Unit =
+    if (text.length >= Protocol.LongText) longTexts.put(id, text) else longTexts.remove(id)
+
   /** The element the page goes into. The browser has it before the first batch. */
   val container: RemoteElement = {
     val element = new RemoteElement(this, "div")
@@ -291,6 +299,7 @@ private[ui] final class Recorder(private[remote] val anchors: Boolean) {
       node match {
         case element: RemoteElement =>
           elements.remove(element.id)
+          longTexts.remove(element.id)
           element.edits = 0
           var index = 0
           while (index < element.count) { forget(element.children(index), gone); index += 1 }

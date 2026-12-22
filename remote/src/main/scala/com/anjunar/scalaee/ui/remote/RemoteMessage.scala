@@ -18,8 +18,8 @@ private[ui] final class RemoteMessage private (
 
 private[ui] object RemoteMessage {
 
-  /** What a field holds, after `edits` edits: a text, or for a checkbox a boolean. */
-  final class Field private[RemoteMessage] (val node: Int, val edits: Int, val value: String | Boolean)
+  /** What a field holds, after `edits` edits: a text, what is new in a long one, or for a checkbox a boolean. */
+  final class Field private[RemoteMessage] (val node: Int, val edits: Int, val value: String | Boolean | Edited)
 
   /** What a watch of the page's tells. */
   final class Report private[RemoteMessage] (val watch: Int, val values: Vector[Double])
@@ -47,7 +47,13 @@ private[ui] object RemoteMessage {
       val value = values(index * 3 + 2) match {
         case text: String     => text
         case checked: Boolean => checked
-        case _                => refuse("a field holds neither a text nor a boolean")
+        case told             =>
+          val parts = array(told)
+          if (parts.length != 3) refuse("a text's change is not complete")
+          parts(2) match {
+            case text: String => new Edited(whole(parts(0), 0), whole(parts(1), 0), text)
+            case _            => refuse("a text's change has no text")
+          }
       }
       new Field(whole(values(index * 3), 1), whole(values(index * 3 + 1), 1), value)
     }

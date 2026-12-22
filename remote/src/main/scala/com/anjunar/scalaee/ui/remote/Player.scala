@@ -86,15 +86,28 @@ private[ui] final class Player(
   def moved(): Unit = ways += 1
 
   /** Gives `tell` the fields that the user has changed since the last call, for the message of this number: the field's
-    * number, the count of the edits, and what the field holds now.
+    * number, the count of the edits, and what the field holds now, or what is new in it if it is long. An island is asked
+    * here and not earlier: it may take long to write down what it holds.
     */
-  def takeEdits(message: Int)(tell: (Int, Int, String | Boolean) => Unit): Unit = {
+  def takeEdits(message: Int)(tell: (Int, Int, String | Boolean | Edited) => Unit): Unit = {
     val told = changed.reverse
     changed = Nil
     told.foreach { field =>
       field.isChanged = false
       field.toldIn = message
-      if (fields.get(field.id) eq field) tell(field.id, field.edits, valueOf(field))
+      if (fields.get(field.id) eq field) tell(field.id, field.edits, news(field))
+    }
+  }
+
+  private def news(field: Player.Field): String | Boolean | Edited = {
+    val value = valueOf(field)
+    field.known = value
+    value match {
+      case text: String =>
+        val before = field.told
+        field.told = text
+        if (before.length < Protocol.LongText) text else Edited.between(before, text)
+      case checked => checked
     }
   }
 
@@ -169,7 +182,9 @@ private[ui] final class Player(
         val field = fields.get(id)
         if (field != null) {
           field.nn.isUsers = false
-          field.nn.said = valueOf(field.nn)
+          if (!field.nn.isIsland) field.nn.said = valueOf(field.nn)
+          else if (name == "value") field.nn.said = op(3) match { case text: String => text; case _ => "" }
+          field.nn.known = field.nn.said
         }
       }
     case Protocol.Style =>
@@ -311,10 +326,17 @@ private[ui] final class Player(
       val field = new Player.Field(id, element)
       fields.put(id, field)
       field.said = valueOf(field)
+      field.known = field.said
       // Before the page's own listeners: these find the edit counted. `change` alone comes from what fills in forms by
       // itself, and for the rest follows an `input`.
-      field.watch(element.on("input")(_ => { edit(id); field.shown = valueOf(field) }))
-      field.watch(element.on("change")(_ => if (field.shown != valueOf(field)) { edit(id); field.shown = valueOf(field) }))
+      if (field.isIsland) {
+        // What bubbles out of an island is nobody's business. One that has no `value` holds nothing that could change.
+        field.watch(element.on("input")(event => if (event.isOnListener) edit(id)))
+        field.watch(element.on("change")(event => if (event.isOnListener && !field.isChanged && field.known != valueOf(field)) edit(id)))
+      } else {
+        field.watch(element.on("input")(_ => { edit(id); field.shown = valueOf(field) }))
+        field.watch(element.on("change")(_ => if (field.shown != valueOf(field)) { edit(id); field.shown = valueOf(field) }))
+      }
     }
     if (parts.length > 5 && Wire.isValues(parts(5))) {
       val events = Wire.values(parts(5))
@@ -427,6 +449,9 @@ private[ui] object Player {
     var toldIn: Int                     = 0     // the number of the message that said what it holds
     var said: String | Boolean          = ""    // what the page said last
     var shown: String | Boolean | Null  = null
+    var known: String | Boolean         = ""    // what the page knows that it holds
+    var told: String                    = ""    // the text that the page was told last
+    val isIsland: Boolean               = Protocol.isIsland(element.tagName)
     private var watching                = List.empty[Subscription]
 
     private def kind: String = if (element.tagName == "input") element.attribute("type").getOrElse("").toLowerCase else ""

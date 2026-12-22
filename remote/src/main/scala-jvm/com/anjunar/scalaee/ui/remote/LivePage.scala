@@ -18,15 +18,18 @@ import com.anjunar.scalaee.ui.i18n.I18nRuntime
   *   what every turn of the page runs in, a scope of a container's for one (11.2, `RootScope.environment`)
   * @param settled
   *   called at the end of each turn, as a part of it, after its batch has gone out: to look at what the page is now
+  * @param longestText
+  *   how many characters a user can enter in one field. More is no message of a player's
   */
 final class LivePage(
     i18n: I18nRuntime = I18nRuntime.Identity,
     errors: UiErrorHandler = ConsoleErrorHandler,
     address: String = "/",
     around: UiEnvironment => UiEnvironment = identity,
-    settled: () => Unit = () => ()
+    settled: () => Unit = () => (),
+    longestText: Int = 4 * 1024 * 1024
 ) {
-  private val tree                                = new RemoteTree(errors, address = address)
+  private val tree                                = new RemoteTree(errors, address = address, longestText = longestText)
   private var component: AbstractComponent | Null = null
   private var isClosed                            = false
 

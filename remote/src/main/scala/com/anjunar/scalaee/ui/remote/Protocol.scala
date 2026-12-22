@@ -18,7 +18,8 @@ package com.anjunar.scalaee.ui.remote
   * node, rule...]`. The messages are numbered from 1 without a gap; `applied` is the number of the last batch the browser
   * had played when the event happened. The fields come before the event: what the user has changed since the last message,
   * each with the count of the user's edits of that field and its value, a text or for a checkbox and a radio button a
-  * boolean. A message without an event ends with the fields. The browser keeps a message until it is answered.
+  * boolean. Of a text that was [[LongText]] when the browser last told it, it says what is new only, an [[Edited]] as
+  * `[start, end, text]`. A message without an event ends with the fields. The browser keeps a message until it is answered.
   *
   * `[number, applied, [field...], address]` says that the browser has gone to this address, Back or Forward or on a way
   * that was not the page's.
@@ -32,14 +33,14 @@ package com.anjunar.scalaee.ui.remote
   * After the event and what it says of itself comes its way through the page, from the inside to the outside: every node
   * that listens and the rule under which it does, 0 for none. The way is one message, so that the page's handlers run one
   * after the other and one of them can stop the rest, as in a browser. The details are `[key, modifiers]` for a key,
-  * `[button, modifiers, x, y]` for a mouse or a pointer, -1 for no button, `[top, left]` for a `scroll`, and
-  * nothing else; the modifiers are a sum of [[Shift]], [[Ctrl]],
+  * `[button, modifiers, x, y]` for a mouse or a pointer, -1 for no button, `[top, left]` for a `scroll`,
+  * `[text]` for the `detail` that an island tells with an event of its own, and nothing else; the modifiers are a sum of [[Shift]], [[Ctrl]],
   * [[Alt]] and [[Meta]].
   */
 private[ui] object Protocol {
 
   /** Player and server have to be of one version. */
-  final val Version = 3
+  final val Version = 4
 
   /** `[0, parent, before, node...]`: nodes that go into `parent`, in this order, before its child `before`, or at the end
     * for 0.
@@ -164,13 +165,35 @@ private[ui] object Protocol {
   final val Alt   = 4
   final val Meta  = 8
 
+  /** From this length on a field's text is one of which only the changes go to the server, once it has all of it. */
+  final val LongText = 1024
+
   /** Whether the user changes this property of a field as well as the page. */
   private[remote] def isInput(property: String): Boolean =
     property == "value" || property == "checked" || property == "selectedIndex"
 
-  /** Whether a user can change what this element holds, a control of a form. */
+  /** Whether a user can change what this element holds, a control of a form or an island, which may have a `value`. */
   private[remote] def isField(tagName: String): Boolean =
-    tagName == "input" || tagName == "select" || tagName == "textarea"
+    tagName == "input" || tagName == "select" || tagName == "textarea" || isIsland(tagName)
+
+  /** Whether a program of its own fills this element: a custom element, whose name has a hyphen. */
+  private[remote] def isIsland(tagName: String): Boolean = tagName.indexOf('-') > 0
+}
+
+/** What a user made of a text that the server has: its first `start` characters, `text`, and its last `end`. */
+private[ui] final class Edited(val start: Int, val end: Int, val text: String) {
+  def of(before: String): String = before.substring(0, start) + text + before.substring(before.length - end)
+}
+
+private[remote] object Edited {
+  def between(before: String, now: String): Edited = {
+    val shared = if (before.length < now.length) before.length else now.length
+    var start  = 0
+    while (start < shared && before.charAt(start) == now.charAt(start)) start += 1
+    var end = 0
+    while (end < shared - start && before.charAt(before.length - 1 - end) == now.charAt(now.length - 1 - end)) end += 1
+    new Edited(start, end, now.substring(start, now.length - end))
+  }
 }
 
 /** A message that no player sends: it is not JSON, has another form, or names what cannot be. It has changed nothing. */

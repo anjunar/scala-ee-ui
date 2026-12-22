@@ -47,7 +47,9 @@ final class LivePageView(container: dom.Element, frame: PageFrame = PageFrame.No
   // Before the page's own listeners: an event does not know what the user typed after it.
   listen("input", useCapture = true) { event =>
     settle()
-    isComposing = event.asInstanceOf[js.Dynamic].isComposing.asInstanceOf[Any] == true
+    // An island's own event does not know: something in it is composed, or nothing is.
+    val composing = event.asInstanceOf[js.Dynamic].isComposing
+    if (!js.isUndefined(composing)) isComposing = composing.asInstanceOf[Any] == true
   }
   listen("change", useCapture = true)(_ => settle())
   listen("compositionend", useCapture = true) { _ =>
@@ -138,8 +140,10 @@ final class LivePageView(container: dom.Element, frame: PageFrame = PageFrame.No
   private def mayMoveFocus(answer: Int): Boolean =
     answer > focused || answer == answered && js.Date.now() - focusedAt > FocusRests
 
-  /** What the page has answered so far is kept for the page that takes its place if this one ends. */
-  def keep(): Unit = kept = answered
+  /** What the page has answered so far is kept for the page that takes its place if this one ends; or not all of it, since
+    * it is too much, and what is still shown here is all there is.
+    */
+  def keep(isAll: Boolean = true): Unit = kept = if (isAll) answered else 0
 
   /** What was kept is of no use. */
   def keepNothing(): Unit = kept = -1
@@ -212,7 +216,10 @@ final class LivePageView(container: dom.Element, frame: PageFrame = PageFrame.No
     else if (event.key.nonEmpty) js.Array(event.key, modifiers(event))
     // A pointer that moves has a place and no button.
     else if (js.typeOf(event.raw.asInstanceOf[js.Dynamic].clientX) == "number") js.Array(event.button, modifiers(event), event.x, event.y)
-    else js.Array()
+    else {
+      val detail = event.detail
+      if (detail.isEmpty) js.Array() else js.Array(detail)
+    }
 
   private def modifiers(event: UiEvent): Int =
     (if (event.shift) Protocol.Shift else 0) + (if (event.ctrl) Protocol.Ctrl else 0) +
@@ -323,7 +330,11 @@ final class LivePageView(container: dom.Element, frame: PageFrame = PageFrame.No
   private def say(what: js.Any, way: Way | Null, element: dom.Element, event: js.UndefOr[Happening]): Unit = {
     val fields = js.Array[js.Any]()
     player.takeEdits(sent + 1) { (id, edits, value) =>
-      val _ = fields.push(id, edits, value.asInstanceOf[js.Any])
+      val told: js.Any = value match {
+        case edited: Edited => js.Array[js.Any](edited.start, edited.end, edited.text)
+        case value          => value.asInstanceOf[js.Any]
+      }
+      val _ = fields.push(id, edits, told)
     }
     sent += 1
     val applied = if (event.isEmpty) player.applied else event.get.applied
