@@ -60,3 +60,4 @@ class RemoteSelectOptionI18nSpec extends SelectOptionI18nSpec with RemoteForms
 class RemoteNativeControlsSpec extends NativeControlsSpec with RemoteForms
 class RemoteComboBoxSpec extends ComboBoxSpec with RemoteForms
 class RemoteInputSpec extends InputSpec with RemoteForms
+class RemoteFormNoticeSpec extends FormNoticeSpec with RemoteForms

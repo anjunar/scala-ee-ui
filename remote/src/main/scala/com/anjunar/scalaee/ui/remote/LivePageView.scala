@@ -32,6 +32,7 @@ final class LivePageView(container: dom.Element, frame: PageFrame = PageFrame.No
   private val settling: js.Function0[Any]   = () => settle()
 
   private var movedLast                     = 0 // the number of the last message with an address
+  private var kept                          = 0 // of the last message whose effect is kept for the next page
 
   private[remote] val player = new Player(new DomHostElement(container), happened, frame)
 
@@ -108,6 +109,20 @@ final class LivePageView(container: dom.Element, frame: PageFrame = PageFrame.No
   private[ui] def flush(): Unit = {
     settle()
     runs.foreach(_.go())
+  }
+
+  /** What the page has answered so far is kept for the page that takes its place if this one ends. */
+  def keep(): Unit = kept = answered
+
+  /** What was kept is of no use. */
+  def keepNothing(): Unit = kept = -1
+
+  /** What this display has that a page which is built again does not know. There is nothing if the user has gone to another
+    * address since.
+    */
+  def handOver(): Handover = {
+    settle()
+    new Handover(container, player, kept, movedLast <= answered)
   }
 
   /** Hears nothing more and says nothing more. What it shows stays. */
@@ -234,7 +249,7 @@ final class LivePageView(container: dom.Element, frame: PageFrame = PageFrame.No
   /** A message about `event` that went its way, or without one about `what`, an address. */
   private def say(what: String, way: Way | Null, element: dom.Element, event: js.UndefOr[Happening]): Unit = {
     val fields = js.Array[js.Any]()
-    player.takeEdits { (id, edits, value) =>
+    player.takeEdits(sent + 1) { (id, edits, value) =>
       val _ = fields.push(id, edits, value.asInstanceOf[js.Any])
     }
     sent += 1

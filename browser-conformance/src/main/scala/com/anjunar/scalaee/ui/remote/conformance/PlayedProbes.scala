@@ -71,7 +71,7 @@ object PlayedStringProbe extends PlayedProbe:
     val out = new java.lang.StringBuilder
     sent += 1
     out.append('[').append(sent).append(',').append(player.applied).append(",[")
-    player.takeEdits { (field, edits, value) =>
+    player.takeEdits(sent) { (field, edits, value) =>
       out.append(field).append(',').append(edits).append(',')
       Json.string(value.toString, out)
     }

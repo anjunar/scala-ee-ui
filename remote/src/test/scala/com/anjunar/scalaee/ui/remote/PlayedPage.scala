@@ -106,7 +106,7 @@ final class ShownPage {
 
   private def takeEdits(): List[(Int, Int, String | Boolean)] = {
     val taken = List.newBuilder[(Int, Int, String | Boolean)]
-    player.takeEdits((id, edits, value) => taken += ((id, edits, value)))
+    player.takeEdits(0)((id, edits, value) => taken += ((id, edits, value)))
     taken.result()
   }
 

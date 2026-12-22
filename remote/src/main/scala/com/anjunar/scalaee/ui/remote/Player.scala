@@ -67,6 +67,7 @@ private[ui] final class Player(
 
   private def edit(field: Player.Field): Unit = {
     field.edits += 1
+    field.isUsers = true
     if (!field.isChanged) {
       field.isChanged = true
       changed ::= field
@@ -79,19 +80,22 @@ private[ui] final class Player(
   /** The user has gone to another address: what the page says about one it was at before is void from now on. */
   def moved(): Unit = ways += 1
 
-  /** Gives `tell` the fields that the user has changed since the last call: the number, the count of the edits, and what
-    * the field holds now.
+  /** Gives `tell` the fields that the user has changed since the last call, for the message of this number: the field's
+    * number, the count of the edits, and what the field holds now.
     */
-  def takeEdits(tell: (Int, Int, String | Boolean) => Unit): Unit = {
+  def takeEdits(message: Int)(tell: (Int, Int, String | Boolean) => Unit): Unit = {
     val told = changed.reverse
     changed = Nil
     told.foreach { field =>
       field.isChanged = false
+      field.toldIn = message
       if (fields.get(field.id) eq field) tell(field.id, field.edits, valueOf(field))
     }
   }
 
-  private def valueOf(field: Player.Field): String | Boolean = {
+  def eachField(each: Player.Field => Unit): Unit = fields.foreach(each)
+
+  def valueOf(field: Player.Field): String | Boolean = {
     val content = texts.get(field.id)
     if (field.isCheckable) field.element.property[Any]("checked").contains(true)
     else if (content != null) content.nn.value
@@ -154,7 +158,15 @@ private[ui] final class Player(
       val id    = Player.int(op(1))
       val name  = op(2).asInstanceOf[String]
       val known = if (op.length > 4) Player.int(op(4)) else 0
-      if (!Protocol.isInput(name) || edits(id) <= known) property(id, element(op(1)), name, op(3))
+      if (!Protocol.isInput(name)) property(id, element(op(1)), name, op(3))
+      else if (edits(id) <= known) {
+        property(id, element(op(1)), name, op(3))
+        val field = fields.get(id)
+        if (field != null) {
+          field.nn.isUsers = false
+          field.nn.said = valueOf(field.nn)
+        }
+      }
     case Protocol.Style =>
       val name = op(2).asInstanceOf[String]
       if (op(3) == null) element(op(1)).removeStyle(name) else element(op(1)).setStyle(name, op(3).asInstanceOf[String])
@@ -245,6 +257,7 @@ private[ui] final class Player(
     if (Protocol.isField(tag)) {
       val field = new Player.Field(id, element)
       fields.put(id, field)
+      field.said = valueOf(field)
       // Before the page's own listeners: these find the edit counted. `change` alone comes from what fills in forms by
       // itself, and for the rest follows an `input`.
       field.watch(element.on("input")(_ => { edit(id); field.shown = valueOf(field) }))
@@ -329,6 +342,9 @@ private object Player {
   final class Field(val id: Int, val element: HostElement) {
     var edits: Int                      = 0
     var isChanged: Boolean              = false // since the last message
+    var isUsers: Boolean                = false // it holds what the user has entered, and not what the page said
+    var toldIn: Int                     = 0     // the number of the message that said what it holds
+    var said: String | Boolean          = ""    // what the page said last
     var shown: String | Boolean | Null  = null
     private var watching                = List.empty[Subscription]
 
