@@ -117,8 +117,8 @@ final class ShownPage {
   /** Around everything there is. */
   private lazy val window = new RemoteElement(new Recorder(false), "window")
 
-  private def takeEdits(): List[(Int, Int, String | Boolean)] = {
-    val taken = List.newBuilder[(Int, Int, String | Boolean)]
+  private def takeEdits(): List[(Int, Int, String | Boolean | Edited)] = {
+    val taken = List.newBuilder[(Int, Int, String | Boolean | Edited)]
     player.takeEdits(0)((id, edits, value) => taken += ((id, edits, value)))
     taken.result()
   }
@@ -137,14 +137,21 @@ final class ShownPage {
   def fields(): String = raw(takeEdits(), "", Vector.empty)
 
   /** Any message, with the number it has to have. */
-  def raw(fields: List[(Int, Int, String | Boolean)], event: String, details: Vector[Any], path: Int*): String = {
+  def raw(fields: List[(Int, Int, String | Boolean | Edited)], event: String, details: Vector[Any], path: Int*): String = {
     sent += 1
     val out = new java.lang.StringBuilder
     out.append('[').append(sent).append(',').append(player.applied).append(",[")
     fields.zipWithIndex.foreach { case ((field, edits, value), index) =>
       if (index > 0) out.append(',')
       out.append(field).append(',').append(edits).append(',')
-      Json.value(value match { case checked: Boolean => Boolean.box(checked); case text: String => text }, out)
+      value match {
+        case checked: Boolean => Json.value(Boolean.box(checked), out)
+        case text: String     => Json.string(text, out)
+        case edited: Edited   =>
+          out.append('[').append(edited.start).append(',').append(edited.end).append(',')
+          Json.string(edited.text, out)
+          out.append(']')
+      }
     }
     out.append(']')
     if (event.nonEmpty) {
@@ -191,13 +198,18 @@ final class ShownPage {
 final class ShownWatch(val kind: Int, val nodes: List[HostElement], val numbers: List[Double])
 
 /** A page and the browser that shows it, without a wire: every turn's batch is played at once. */
-final class PlayedPage(anchors: Boolean = false, language: I18nRuntime = I18nRuntime.Identity, address: String = "/") {
+final class PlayedPage(
+    anchors: Boolean = false,
+    language: I18nRuntime = I18nRuntime.Identity,
+    address: String = "/",
+    longestText: Int = Int.MaxValue
+) {
   val errors  = mutable.ArrayBuffer.empty[String]
   val batches = mutable.ArrayBuffer.empty[String]
 
   private val note: UiErrorHandler = (error, where) => { val _ = errors += s"$where: ${error.getMessage}" }
 
-  val tree    = new RemoteTree(note, anchors, address = address)
+  val tree    = new RemoteTree(note, anchors, address = address, longestText = longestText)
   val browser = new ShownPage
   export browser.{edited, entries, html, htmlAttributes, idOf, isPrevented, journal, player, shown}
 

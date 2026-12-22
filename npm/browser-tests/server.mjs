@@ -9,7 +9,7 @@ await readFile(new URL('main.js', output));
 // The same module renders the sample's page here, on Node.js: the slice of UI2.
 const { sampleServer, demoServer, taskServer } = await import(new URL('main.js', output));
 const html = `<!doctype html><html><body><div id="root"></div><script type="module">
-import { coreFixtures, moveFixtures, tier1, routerFixtures, statementFixtures, formFixtures, markupFixtures, eventFixtures, controlFixtures } from '/main.js';
+import { coreFixtures, moveFixtures, tier1, routerFixtures, statementFixtures, formFixtures, markupFixtures, eventFixtures, controlFixtures, islandFixtures } from '/main.js';
 window.fixtures = coreFixtures;
 window.moveFixtures = moveFixtures;
 window.tier1 = tier1;
@@ -19,6 +19,7 @@ window.formFixtures = formFixtures;
 window.markupFixtures = markupFixtures;
 window.eventFixtures = eventFixtures;
 window.controlFixtures = controlFixtures;
+window.islandFixtures = islandFixtures;
 </script></body></html>`;
 // The server's markup, then the hydration with a mutation observer on the content: hydration must create and remove no
 // node; what it changed is kept for the test to read.
