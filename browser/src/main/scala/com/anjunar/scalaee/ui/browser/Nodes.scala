@@ -60,6 +60,11 @@ trait HostElement extends HtmlNode, NodeParent {
   def on(eventName: String, rule: EventRule | ReadOnlyProperty[EventRule])(handler: UiEvent => Unit): Subscription =
     on(eventName)(event => EventRule.now(rule).at(this)(event)(handler))
 
+  /** Whether what is behind the nodes gives a listener the pace its rule asks for (`EventRule.debounce`), and the page
+    * does not have to: the browser that shows a page on a server.
+    */
+  private[ui] def pacesEvents: Boolean = false
+
   /** Listens at the window that shows this element. */
   def onWindow(eventName: String, rule: EventRule | ReadOnlyProperty[EventRule])(handler: UiEvent => Unit): Subscription =
     Subscription.empty

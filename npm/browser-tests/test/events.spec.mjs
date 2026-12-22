@@ -117,6 +117,29 @@ for (const [where, mount] of kinds) test.describe(where, () => {
     await expect(page.locator('#greeting')).toHaveText('Hello ADA LOVELACE!');
   });
 
+  test('a search begins when the user stops typing', async ({ page }) => {
+    const search = page.locator('#search');
+    await search.pressSequentially('abc', { delay: 40 });
+    await log(page).toHaveText('');
+    await log(page).toHaveText('search abc');
+    await search.press('d');
+    await search.press('Backspace');
+    await log(page).toHaveText('search abc, search abc');
+  });
+
+  test('the pointer tells where it is now and then, and where it stays', async ({ page }) => {
+    const pad = await page.locator('#pad').boundingBox();
+    for (let step = 0; step <= 60; step++) {
+      await page.mouse.move(pad.x + 20 + step, pad.y + 10);
+      await page.waitForTimeout(5);
+    }
+    await log(page).toHaveText(new RegExp(`at ${Math.trunc(pad.x + 80)}$`));
+    const told = (await page.locator('#log').textContent()).split(', ');
+    expect(told[0]).toBe(`at ${Math.trunc(pad.x + 20)}`);
+    expect(told.length).toBeGreaterThan(2);
+    expect(told.length).toBeLessThan(12);
+  });
+
   test('a combo box is operated by keys and by a click', async ({ page }) => {
     const box = page.locator('#towns [role=combobox]');
     await box.press('ArrowDown');
@@ -161,4 +184,136 @@ test('only what a listener wants goes to the server, an event in one message', a
   await expect(page.locator('#greeting')).toHaveText('Hello Ada');
   const two = await page.evaluate(() => eventFixtures.sent().slice(2).map(message => JSON.parse(message)));
   expect(two.map(message => [message[2].slice(1), message[3]])).toEqual([[[], 'click'], [[1, 'Ada'], 'input']]);
+});
+
+test.describe('over a slow wire', () => {
+  const log = page => expect(page.locator('#log'));
+  const messages = page => page.evaluate(() => eventFixtures.sent().filter(message => message.includes('"')).map(message => JSON.parse(message)));
+  const mount = async (page, delay) => {
+    await page.goto('/');
+    await page.waitForFunction(() => window.eventFixtures);
+    await page.evaluate(delay => eventFixtures.play(document.querySelector('#root'), delay), delay);
+    await expect(page.locator('#greeting')).toHaveText('Hello ');
+  };
+
+  test('typing takes a message for each answer, and nothing is lost', async ({ page }) => {
+    await mount(page, 150);
+    const name = page.locator('#name');
+    await name.pressSequentially('the quick brown fox jumps', { delay: 30 });
+    await expect(name).toHaveValue('the quick brown fox jumps');
+    await expect(page.locator('#greeting')).toHaveText('Hello the quick brown fox jumps');
+    const sent = (await messages(page)).filter(message => message[3] === 'input');
+    // 25 letters in 750 ms or a little more, and an answer takes 300 ms.
+    expect(sent.length).toBeGreaterThan(1);
+    expect(sent.length).toBeLessThan(13);
+    expect(sent.at(-1)[2].at(-1)).toBe('the quick brown fox jumps');
+  });
+
+  test('what waits goes before the next click', async ({ page }) => {
+    await mount(page, 60);
+    await page.locator('#search').pressSequentially('abc');
+    await page.locator('#passes').click();
+    await log(page).toHaveText('search abc, passes, around 0 false');
+    await page.locator('#search').press('End');
+    await page.keyboard.press('d');
+    await page.keyboard.press('Enter');
+    await log(page).toHaveText('search abc, passes, around 0 false, search abcd, enter abcd');
+  });
+
+  test('a click shows that it was heard, and one at a time counts once', async ({ page }) => {
+    await mount(page, 400);
+    const [pay, passes] = [page.locator('#pay'), page.locator('#passes')];
+    await pay.click();
+    await pay.click();
+    await passes.click();
+    await expect(pay).toHaveAttribute('data-remote-waiting', '');
+    await expect(passes).toHaveAttribute('data-remote-waiting', '');
+    await expect(page.locator('#root')).toHaveAttribute('aria-busy', 'true');
+    await log(page).toHaveText('pay, passes, around 0 false');
+    for (const gone of [pay, passes]) await expect(gone).not.toHaveAttribute('data-remote-waiting');
+    await expect(page.locator('#root')).not.toHaveAttribute('aria-busy');
+    await pay.click();
+    await log(page).toHaveText('pay, passes, around 0 false, pay');
+  });
+
+  test('a fast answer shows nothing', async ({ page }) => {
+    await mount(page, 5);
+    await page.evaluate(() => {
+      window.marks = 0;
+      new MutationObserver(all => { window.marks += all.length; }).observe(document.querySelector('#root'),
+        { subtree: true, attributes: true, attributeFilter: ['data-remote-waiting', 'aria-busy'] });
+    });
+    await page.locator('#pay').click();
+    await log(page).toHaveText('pay');
+    await page.waitForTimeout(200);
+    expect(await page.evaluate(() => window.marks)).toBe(0);
+  });
+
+  test('another connection goes on where the one before broke', async ({ page }) => {
+    await mount(page, 100);
+    const name = page.locator('#name');
+    await page.locator('#passes').click();   // on its way when the connection breaks
+    await page.waitForFunction(() => eventFixtures.sent().some(message => message.includes('click')));
+    await page.evaluate(() => { eventFixtures.happensThere('there'); eventFixtures.cut(); });
+    await name.click();
+    await name.pressSequentially('Ada');
+    await page.locator('#pay').click();      // the user does not know yet
+    await page.evaluate(() => { eventFixtures.happensThere('meanwhile'); eventFixtures.suspend(); });
+    await page.locator('#pay').click();
+    await page.locator('#passes').click();   // and now does
+    await name.press('End');
+    await page.keyboard.type(' L');
+    await name.evaluate(field => field.setSelectionRange(1, 2));
+    await page.waitForTimeout(250);
+    await log(page).toHaveText('');
+    await page.evaluate(() => eventFixtures.join());
+    await log(page).toHaveText('there, meanwhile, passes, around 0 false, pay');
+    await expect(page.locator('#greeting')).toHaveText('Hello Ada L');
+    await expect(name).toHaveValue('Ada L');
+    await expect(name).toBeFocused();
+    expect(await name.evaluate(field => [field.selectionStart, field.selectionEnd])).toEqual([1, 2]);
+    await page.locator('#passes').click();
+    await log(page).toHaveText('there, meanwhile, passes, around 0 false, pay, passes, around 0 false');
+    const numbers = (await messages(page)).map(message => message[0]);
+    expect([...new Set(numbers)]).toEqual([...new Set(numbers)].sort((a, b) => a - b));
+    expect(numbers.length).toBeGreaterThan(new Set(numbers).size); // the first click went twice
+  });
+
+  test('a page that changes by itself is confirmed now and then', async ({ page }) => {
+    await mount(page, 0);
+    await page.evaluate(async () => {
+      for (let step = 0; step < 60; step++) {
+        eventFixtures.happensThere('something of some length ' + step);
+        await new Promise(resolve => setTimeout(resolve, 5));
+      }
+    });
+    await log(page).toHaveText(/ 59$/);
+    const said = await page.evaluate(() => eventFixtures.sent().map(message => JSON.parse(message)));
+    expect(said.every(message => message.length === 1)).toBe(true);
+    expect(said.length).toBeGreaterThan(2);
+    expect(said.length).toBeLessThan(20);
+  });
+
+  test('an input method is not interrupted', async ({ page }) => {
+    await mount(page, 0);
+    // A composition as the browsers report it: the last input before its end, or after it.
+    const compose = (after, text) => page.evaluate(([after, text]) => {
+      const name = document.querySelector('#name');
+      const type = (value, isComposing) => { name.value = value; name.dispatchEvent(new InputEvent('input', { bubbles: true, isComposing })); };
+      name.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+      type('k', true);
+      type('か', true);
+      return new Promise(resolve => setTimeout(() => {
+        const before = document.querySelector('#greeting').textContent;
+        if (!after) type(text, true);
+        name.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }));
+        if (after) type(text, false);
+        resolve(before);
+      }, 200));
+    }, [after, text]);
+    expect(await compose(false, '蚊')).toBe('Hello ');
+    await expect(page.locator('#greeting')).toHaveText('Hello 蚊');
+    expect(await compose(true, '花')).toBe('Hello 蚊');
+    await expect(page.locator('#greeting')).toHaveText('Hello 花');
+  });
 });

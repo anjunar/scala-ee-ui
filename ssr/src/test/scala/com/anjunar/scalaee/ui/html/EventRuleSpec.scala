@@ -1,14 +1,17 @@
 package com.anjunar.scalaee.ui.html
 
-import com.anjunar.scalaee.property.Property
+import com.anjunar.scalaee.property.{Property, ReadOnlyProperty}
 import com.anjunar.scalaee.ui.browser.testkit.{TestElement, TestRender, TestRoot, UiSuite}
 import com.anjunar.scalaee.ui.browser.{EventRule, Keys, PrimaryClick, UiEvent}
+import com.anjunar.scalaee.ui.component.{Runtime, UiEnvironment}
 import com.anjunar.scalaee.ui.dsl.DslLayer
 import com.anjunar.scalaee.ui.html.EventDsl.{declare, on}
+import com.anjunar.scalaee.ui.testkit.ManualDispatcher
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import scala.collection.mutable
+import scala.concurrent.duration.*
 import scala.scalajs.js
 
 /** What a listener says about its events (ARCHITECTURE 16.3), with events that say of themselves what happened. How a
@@ -128,6 +131,11 @@ class EventRuleSpec extends AnyFlatSpec with Matchers with UiSuite {
     EventRule.prevent.prevent should be theSameInstanceAs EventRule.prevent
     Keys("a").plain.prevent.ignoreInside("p").toString shouldBe "Keys(a).plain.prevent.ignoreInside(p)"
     PrimaryClick.toString shouldBe "PrimaryClick"
+    EventRule.any.throttle(1.second).debounce(2.millis) shouldBe EventRule.any.debounce(2.millis)
+    EventRule.any.debounce(1.milli) should not be EventRule.any.debounce(2.millis)
+    EventRule.any.debounce(2.millis).prevent.toString shouldBe "any.debounce(2 ms).prevent"
+    PrimaryClick.oneAtATime.toString shouldBe "PrimaryClick.oneAtATime"
+    an[IllegalArgumentException] should be thrownBy EventRule.any.debounce((-1).milli)
   }
 
   private final class Page(body: ElementComponent ?=> Unit) extends ElementComponent {
@@ -163,6 +171,72 @@ class EventRuleSpec extends AnyFlatSpec with Matchers with UiSuite {
     val (main, page) = mount { on("click", EventRule.prevent)(_ => fail("The page is gone.")) }
     page.dispose()
     main.hasListener("click") shouldBe false
+  }
+
+  /** A page whose clock the suite moves. An event's `raw` is its name here. */
+  private final class Paced(rule: EventRule | ReadOnlyProperty[EventRule], failing: String = "") {
+    val clock  = new ManualDispatcher
+    val heard  = mutable.ArrayBuffer.empty[String]
+    val failed = mutable.ArrayBuffer.empty[String]
+    val root   = new TestRoot()
+    val page   = Runtime.mountRoot(
+      new Page({
+        on("input", rule) { event =>
+          heard += event.raw.toString
+          if (event.raw == failing) throw new IllegalStateException("expected")
+        }
+      }),
+      root,
+      new UiEnvironment(clock, (error, where) => failed += s"$where: ${error.getMessage}")
+    )
+    def after(millis: Int, happens: String = ""): Seq[String] = {
+      val _ = clock.advance(millis.millis)
+      if (happens.nonEmpty) { val _ = root.element.elements.head.fire("input", happens) }
+      heard.toSeq
+    }
+  }
+
+  "A debounced listener" should "hear the last of a run, as it was when it happened" in {
+    val page = new Paced(EventRule.any.debounce(100.millis))
+    page.after(0, "a") shouldBe nothing
+    page.after(99, "ab") shouldBe nothing
+    page.after(99, "abc") shouldBe nothing
+    page.after(99) shouldBe nothing
+    page.after(1) shouldBe Seq("abc")
+    page.after(500) shouldBe Seq("abc")
+    page.after(0, "d") shouldBe Seq("abc")
+    page.page.dispose()
+    page.after(500) shouldBe Seq("abc")
+  }
+
+  "A throttled listener" should "hear the first at once, one in each interval, and the last" in {
+    val page = new Paced(EventRule.any.throttle(100.millis))
+    page.after(0, "a") shouldBe Seq("a")
+    page.after(30, "b") shouldBe Seq("a")
+    page.after(30, "c") shouldBe Seq("a")
+    page.after(40) shouldBe Seq("a", "c")
+    page.after(50, "d") shouldBe Seq("a", "c")
+    page.after(50) shouldBe Seq("a", "c", "d")
+    page.after(500) shouldBe Seq("a", "c", "d")
+    page.after(0, "e") shouldBe Seq("a", "c", "d", "e")
+  }
+
+  it should "go on after one that failed later, which the page hears of" in {
+    val page = new Paced(EventRule.any.throttle(100.millis), failing = "b")
+    page.after(0, "a")
+    page.after(1, "b")
+    page.after(100, "c") shouldBe Seq("a", "b")
+    page.failed.toSeq shouldBe Seq("on input: expected")
+    page.after(100) shouldBe Seq("a", "b", "c")
+  }
+
+  "A pace" should "change with the page" in {
+    val busy = Property(true)
+    val page = new Paced(busy.map(if (_) EventRule.any.debounce(100.millis) else EventRule.any))
+    page.after(0, "a") shouldBe nothing
+    busy.set(false)
+    page.after(0, "b") shouldBe Seq("a", "b")
+    page.after(500) shouldBe Seq("a", "b")
   }
 
   "A browser's event" should "read as what happened, wherever it is read" in {

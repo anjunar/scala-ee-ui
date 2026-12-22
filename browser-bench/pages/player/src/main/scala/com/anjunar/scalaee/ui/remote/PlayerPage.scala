@@ -7,8 +7,9 @@ import org.scalajs.dom
   */
 object PlayerPage {
   def main(args: Array[String]): Unit = {
-    val socket   = new dom.WebSocket(dom.document.body.getAttribute("data-remote"))
-    val reporter = new Reporter(dom.document.body, message => socket.send(message))
-    socket.onmessage = message => { val _ = reporter.receive(message.data.asInstanceOf[String]) }
+    val socket = new dom.WebSocket(dom.document.body.getAttribute("data-remote"))
+    val view   = new LivePageView(dom.document.body)
+    socket.onopen = _ => view.connect(message => socket.send(message))
+    socket.onmessage = message => view.receive(message.data.asInstanceOf[String])
   }
 }

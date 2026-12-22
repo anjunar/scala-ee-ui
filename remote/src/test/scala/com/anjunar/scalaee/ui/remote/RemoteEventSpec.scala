@@ -24,6 +24,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import scala.collection.mutable
+import scala.concurrent.duration.*
 import scala.concurrent.{ExecutionContext, Future}
 
 /** What a listener says beforehand, and what the browser tells of an event (ARCHITECTURE 16.3). */
@@ -98,10 +99,23 @@ class RemoteEventSpec extends AnyFlatSpec with Matchers {
       when(rows.map(_ > 1)) { tag("u") { on("keydown", rule)(_ => ()); on("click", EventRule.stop)(_ => ()) } }
     }))
     page.batches.last shouldBe
-      """[1,0,[10,1,33,"input","ArrowDown","ArrowUp"],""" +
+      """[1,0,[10,1,33,0,"input","ArrowDown","ArrowUp"],""" +
         """[0,1,0,[3,"main",0,0,0,0,[4,"i",0,0,0,["keydown",1,"click"]],[5,"b",0,0,0,["keydown",1]]]]]"""
     page.turn(rows.set(2))
-    page.batches.last shouldBe """[2,0,[10,2,64,""],[0,3,0,[6,"u",0,0,0,["keydown",1,"click",2]]]]"""
+    page.batches.last shouldBe """[2,0,[10,2,64,0,""],[0,3,0,[6,"u",0,0,0,["keydown",1,"click",2]]]]"""
+  }
+
+  it should "say how many of a run it wants, and that a form is sent once" in {
+    val page = new PlayedPage
+    page.open(new Page({
+      tag("form") {
+        on("submit")(_ => ())
+        tag("input") { on("input", EventRule.any.debounce(250.millis))(_ => ()) }
+      }
+    }))
+    page.batches.last shouldBe
+      """[1,0,[10,1,2080,0,""],[10,2,512,250,""],""" +
+        """[0,1,0,[3,"main",0,0,0,0,[4,"form",0,0,0,["submit",1],[5,"input",0,0,0,["input",2]]]]]]"""
   }
 
   it should "leave an arrow key to the text field in a table" in {

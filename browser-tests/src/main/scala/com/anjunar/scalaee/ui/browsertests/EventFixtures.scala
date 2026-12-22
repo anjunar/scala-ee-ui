@@ -13,12 +13,13 @@ import com.anjunar.scalaee.ui.html.Drawer.drawer
 import com.anjunar.scalaee.ui.html.EventDsl.{declare, on, onWindow}
 import com.anjunar.scalaee.ui.html.TextComponent.text
 import com.anjunar.scalaee.ui.html.{Drawer, ElementComponent}
-import com.anjunar.scalaee.ui.remote.{RemoteMessage, RemoteTree, Reporter}
+import com.anjunar.scalaee.ui.remote.{LivePageView, RemoteMessage, RemoteTree}
 import com.anjunar.scalaee.ui.router.{RouterLink, RouterLinkHandler}
 import com.anjunar.scalaee.ui.viewport.Viewport.viewport
 import org.scalajs.dom
 
 import scala.collection.mutable
+import scala.concurrent.duration.*
 import scala.scalajs.js
 import scala.scalajs.js.JSConverters.*
 import scala.scalajs.js.annotation.{JSExport, JSExportTopLevel}
@@ -96,6 +97,17 @@ object EventFixtures {
     tag("button", "menu", "type" -> "button") { on("click")(_ => menu.openProperty.set(true)); text("menu") {} }
     tag("div", "") { onWindow("keydown", Keys("F2").prevent)(event => say(event.key)) }
 
+    tag("div", "runs") {
+      tag("input", "search") {
+        on("input", EventRule.any.debounce(300.millis))(event => say(s"search ${event.value}"))
+        on("keydown", Keys("Enter"))(event => say(s"enter ${event.value}"))
+      }
+      tag("div", "pad", "style" -> "position: fixed; top: 0; right: 0; width: 200px; height: 40px") {
+        on("pointermove", EventRule.any.throttle(200.millis))(event => say(s"at ${event.x.toInt}"))
+      }
+      tag("button", "pay", "type" -> "button") { on("click", PrimaryClick.oneAtATime)(_ => say("pay")) }
+    }
+
     tag("form", "form", "action" -> "/elsewhere") {
       on("submit", EventRule.prevent)(_ => say(held))
       tag("p", "") {
@@ -141,20 +153,41 @@ object EventFixtures {
   @JSExport def play(container: dom.Element, delay: Int): Unit = {
     val environment: UiEnvironment = UiBrowser.environment()
     val tree                       = new RemoteTree(environment.errors)
-    def later(task: => Unit): Unit = { val _ = dom.window.setTimeout(() => task, delay) }
+    val view                       = new LivePageView(container)
+    var wire                       = 0 // the number of the connection: what is on its way when it is cut never comes
 
-    lazy val reporter: Reporter = new Reporter(container, message => {
-      messages.push(message)
-      later(turn(tree.receive(RemoteMessage.parse(message))))
-    })
-    def turn(body: => Unit): Unit = environment.dispatcher.turn {
-      body
-      val batch = tree.batch()
-      if (batch != null) later { val _ = reporter.receive(batch.nn) }
+    def later(task: => Unit): Unit = {
+      val now = wire
+      val _   = dom.window.setTimeout(() => if (now == wire) task, delay)
+    }
+    def turn(body: => Unit): Unit = environment.dispatcher.turn { body; tree.flush() }
+    def join(): Unit              = {
+      turn { val _ = tree.connect(view.applied, batch => later { batches.push(batch); view.receive(batch) }) }
+      view.connect(message => { messages.push(message); later(turn(tree.receive(RemoteMessage.parse(message)))) })
     }
     turn { val _ = Runtime.mountRoot(new Page, tree.root, environment) }
+    join()
+    cutting = () => { wire += 1; view.disconnect() }
+    joining = () => join()
+    suspending = () => view.suspend()
+    turning = body => turn(body())
   }
 
-  /** What went to the server. */
-  @JSExport def sent(): js.Array[String] = messages
+  private val batches                = js.Array[String]()
+  private var cutting: () => Unit    = () => ()
+  private var joining: () => Unit    = () => ()
+  private var suspending: () => Unit = () => ()
+  private var turning: (() => Unit) => Unit = _()
+
+  /** The connection is gone, with everything that is on its way; it is back; the user knows that it is gone. */
+  @JSExport def cut(): Unit     = cutting()
+  @JSExport def join(): Unit    = joining()
+  @JSExport def suspend(): Unit = suspending()
+
+  /** What went to the server, and what came. */
+  @JSExport def sent(): js.Array[String]     = messages
+  @JSExport def received(): js.Array[String] = batches
+
+  /** Something changes on the server without the user. */
+  @JSExport def happensThere(what: String): Unit = turning(() => say(what))
 }

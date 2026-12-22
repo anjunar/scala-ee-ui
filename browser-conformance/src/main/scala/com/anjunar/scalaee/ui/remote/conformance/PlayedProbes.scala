@@ -29,8 +29,10 @@ abstract class PlayedProbe extends BrowserProbe:
 
   protected final def play(): Unit =
     val batch = tree.nn.batch()
-    if batch != null then
-      val _ = player.play(batch.nn)
+    if batch != null then show(batch.nn)
+
+  protected def show(batch: String): Unit =
+    val _ = player.play(batch)
 
   /** The browser's part: its message comes to the page. */
   protected final def receive(message: String): Unit = tree.nn.receive(RemoteMessage.parse(message))
@@ -91,24 +93,27 @@ object PlayedDomProbe extends PlayedProbe:
   protected def shown: NodeReader = DomReader
 
   private var section: dom.Element | Null = null
-  private var reporter: Reporter | Null   = null
+  private var view: LivePageView | Null   = null
 
   protected def empty(): Player =
     if section != null then section.nn.remove()
     section = dom.document.createElement("section")
     dom.document.body.appendChild(section.nn)
-    reporter = new Reporter(section.nn, receive)
-    reporter.nn.player
+    view = new LivePageView(section.nn)
+    view.nn.connect(receive)
+    view.nn.player
+
+  override protected def show(batch: String): Unit = view.nn.receive(batch)
 
   private def native(component: AbstractComponent): dom.Node =
     player.node(idOf(component)).underlying.asInstanceOf[dom.Node]
 
   protected def click(button: ProbeButton): Unit =
     native(button).asInstanceOf[dom.html.Element].click()
-    reporter.nn.flush()
+    view.nn.flush()
 
   protected def type_(field: Field, text: String): Unit =
     val input = native(field).asInstanceOf[dom.html.Input]
     input.value = text
     input.dispatchEvent(new dom.Event("input"))
-    reporter.nn.flush()
+    view.nn.flush()

@@ -2,6 +2,7 @@ package com.anjunar.scalaee.ui.browser
 
 import com.anjunar.scalaee.property.ReadOnlyProperty
 
+import scala.concurrent.duration.FiniteDuration
 import scala.scalajs.js
 
 /** What a listener says about its events when it begins to listen, instead of finding it out in its handler: which of
@@ -23,12 +24,14 @@ final class EventRule private[ui] (
     private[ui] val keys: List[String],
     /** The selector of the elements whose events it does not want, or `""`. */
     private[ui] val ignored: String,
-    private[ui] val flags: Int
+    private[ui] val flags: Int,
+    /** The pause of a debounced listener or the interval of a throttled one, in milliseconds. */
+    private[ui] val pace: Int = 0
 ) {
   import EventRule.*
 
   private[ui] def has(flag: Int): Boolean             = (flags & flag) != 0
-  private def withFlag(flag: Int): EventRule          = if (has(flag)) this else new EventRule(keys, ignored, flags | flag)
+  private def withFlag(flag: Int): EventRule          = if (has(flag)) this else new EventRule(keys, ignored, flags | flag, pace)
 
   /** Only what belongs to no one else: no Ctrl, Alt or Meta, which make a shortcut, no key of an input method that is
     * composing, and nothing that a listener further inside has prevented. Shift stays allowed; `UiEvent.shift` tells it.
@@ -39,7 +42,7 @@ final class EventRule private[ui] (
     * a text field in a table keeps its arrow keys with `ignoreInside(EventRule.Fields)`.
     */
   def ignoreInside(selector: String): EventRule =
-    new EventRule(keys, if (ignored.isEmpty) selector else s"$ignored, $selector", flags)
+    new EventRule(keys, if (ignored.isEmpty) selector else s"$ignored, $selector", flags, pace)
 
   /** Only what happens to the listening element itself, not to one inside it. */
   def onlySelf: EventRule = withFlag(OnlySelf)
@@ -53,6 +56,31 @@ final class EventRule private[ui] (
   /** The elements around do not hear of it. */
   def stop: EventRule = withFlag(Stop)
 
+  /** Not each of a run but its last, once `pause` has gone by without another: a search that begins when somebody stops
+    * typing. The handler hears of it later, with what the event said when it happened.
+    */
+  def debounce(pause: FiniteDuration): EventRule = paced(Debounce, pause)
+
+  /** The first of a run at once, then at most one in each `interval`, and the last for certain. An interval of zero lets
+    * each through.
+    *
+    * In a page that runs on a server, what comes in long runs is throttled as it is: typing, scrolling, the pointer's
+    * moves. There the next one waits for the answer to the one before too, so that a slow connection carries fewer.
+    */
+  def throttle(interval: FiniteDuration): EventRule = paced(Throttle, interval)
+
+  private def paced(flag: Int, pace: FiniteDuration): EventRule = {
+    require(pace.toMillis >= 0 && pace.toMillis <= Int.MaxValue, s"A listener cannot wait for $pace.")
+    new EventRule(keys, ignored, flags & ~(Debounce | Throttle) | flag, pace.toMillis.toInt)
+  }
+
+  /** In a page that runs on a server: not while the page has not answered the one before. A second click on "Pay" that
+    * comes before the page could disable the button does nothing. A form is sent like this always.
+    *
+    * In a page that runs in the browser the handler is done before a second event can happen, and the rule changes nothing.
+    */
+  def oneAtATime: EventRule = withFlag(OneAtATime)
+
   /** Only at a link of the application itself that opens in this window: a router's (`RouterLink`). */
   private[ui] def onAppLink: EventRule = withFlag(OnAppLink)
 
@@ -63,6 +91,11 @@ final class EventRule private[ui] (
   private[ui] def prevents: Boolean = has(Prevent)
   private[ui] def stops: Boolean    = has(Stop)
   private[ui] def isSilent: Boolean = has(Silent)
+
+  private[ui] def isDebounced: Boolean  = has(Debounce)
+  private[ui] def isThrottled: Boolean  = has(Throttle)
+  private[ui] def isPaced: Boolean      = pace > 0
+  private[ui] def isOneAtATime: Boolean = has(OneAtATime)
 
   /** Whether the rule lets through what the event says of itself. */
   private[ui] def admits(event: UiEvent): Boolean =
@@ -87,29 +120,33 @@ final class EventRule private[ui] (
     }
 
   override def equals(other: Any): Boolean = other match {
-    case rule: EventRule => (rule eq this) || rule.flags == flags && rule.keys == keys && rule.ignored == ignored
+    case rule: EventRule => (rule eq this) || rule.flags == flags && rule.pace == pace && rule.keys == keys && rule.ignored == ignored
     case _               => false
   }
-  override def hashCode: Int = (keys.hashCode * 31 + ignored.hashCode) * 31 + flags
+  override def hashCode: Int = ((keys.hashCode * 31 + ignored.hashCode) * 31 + flags) * 31 + pace
 
   override def toString: String = {
     def said(flag: Int, name: String) = if (has(flag)) name else ""
     (if (isNever) "never" else if (has(Primary)) "PrimaryClick" else if (keys.isEmpty) "any" else keys.mkString("Keys(", ", ", ")")) +
       said(Plain, ".plain") + said(OnlySelf, ".onlySelf") + said(NoRepeat, ".noRepeat") + said(OnAppLink, ".onAppLink") +
+      said(Debounce, s".debounce($pace ms)") + said(Throttle, s".throttle($pace ms)") + said(OneAtATime, ".oneAtATime") +
       said(Prevent, ".prevent") + said(Stop, ".stop") + (if (ignored.isEmpty) "" else s".ignoreInside($ignored)")
   }
 }
 
 object EventRule {
-  private[ui] final val Plain     = 1
-  private[ui] final val Primary   = 2
-  private[ui] final val OnlySelf  = 4
-  private[ui] final val NoRepeat  = 8
-  private[ui] final val OnAppLink = 16
-  private[ui] final val Prevent   = 32
-  private[ui] final val Stop      = 64
-  private[ui] final val Silent    = 128
-  private[ui] final val Never     = 256
+  private[ui] final val Plain      = 1
+  private[ui] final val Primary    = 2
+  private[ui] final val OnlySelf   = 4
+  private[ui] final val NoRepeat   = 8
+  private[ui] final val OnAppLink  = 16
+  private[ui] final val Prevent    = 32
+  private[ui] final val Stop       = 64
+  private[ui] final val Silent     = 128
+  private[ui] final val Never      = 256
+  private[ui] final val Debounce   = 512
+  private[ui] final val Throttle   = 1024
+  private[ui] final val OneAtATime = 2048
 
   /** The rule that holds at this moment. */
   private[ui] def now(rule: EventRule | ReadOnlyProperty[EventRule]): EventRule = rule match {

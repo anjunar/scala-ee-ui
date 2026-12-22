@@ -70,9 +70,6 @@ private[ui] final class Player(container: HostElement, onEvent: (Int, Int, Strin
   /** The fields of `form` hold again what they held at first, and no event says so for each. */
   def resetForm(form: Any): Unit = fields.foreach(field => if (field.form == form && !field.isFile) edit(field))
 
-  /** Whether the user has changed a field that no message has told yet. */
-  def hasEdits: Boolean = changed.nonEmpty
-
   /** Gives `tell` the fields that the user has changed since the last call: the number, the count of the edits, and what
     * the field holds now.
     */
@@ -159,8 +156,8 @@ private[ui] final class Player(container: HostElement, onEvent: (Int, Int, Strin
     case Protocol.Rule     =>
       var keys  = List.empty[String]
       var index = op.length - 1
-      while (index >= 4) { keys ::= op(index).asInstanceOf[String]; index -= 1 }
-      rules.put(Player.int(op(1)), new EventRule(keys, op(3).asInstanceOf[String], Player.int(op(2))))
+      while (index >= 5) { keys ::= op(index).asInstanceOf[String]; index -= 1 }
+      rules.put(Player.int(op(1)), new EventRule(keys, op(4).asInstanceOf[String], Player.int(op(2)), Player.int(op(3))))
     case Protocol.Forget =>
       var index = 1
       while (index < op.length) {
@@ -174,7 +171,8 @@ private[ui] final class Player(container: HostElement, onEvent: (Int, Int, Strin
 
   private def ruleOf(op: Wire.Values): Int = if (op.length > 3) Player.int(op(3)) else 0
 
-  private def rule(number: Int): EventRule = {
+  /** The rule of this number, 0 for the one that wants everything. */
+  def rule(number: Int): EventRule = {
     val rule = if (number == 0) EventRule.any else rules.get(number)
     if (rule == null) throw new IllegalStateException(s"The page has no rule $number.")
     rule.nn
@@ -265,6 +263,12 @@ private[ui] final class Player(container: HostElement, onEvent: (Int, Int, Strin
     listening.nn.start(event, number)(
       if (id == Protocol.Window) container.onWindow(event, rule)(tell) else element(id).on(event, rule)(tell)
     )
+  }
+
+  /** Hears nothing more. What it shows stays. */
+  def close(): Unit = {
+    listeners.foreach(_.stopAll())
+    fields.foreach(_.forget())
   }
 
   private def forget(id: Int): Unit = {

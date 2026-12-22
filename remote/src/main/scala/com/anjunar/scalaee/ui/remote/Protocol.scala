@@ -5,7 +5,8 @@ package com.anjunar.scalaee.ui.remote
   *
   * '''To the browser''', a batch per turn of the page's UI thread: `[number, answered, operation...]`. The batches are
   * numbered from 1 without a gap; `answered` is the number of the last message of the browser's that the page had
-  * handled. An operation is an array whose first element is one of the codes below.
+  * handled. The server keeps a batch until the browser has shown it, and has no more than [[UnderWay]] on its way: what
+  * changes meanwhile goes out as one batch when there is room again. An operation is an array whose first element is one of the codes below.
   *
   * A node travels as `[id, 0, text]` for a text, `[id, 1, label]` for a comment, or
   * `[id, tag, attributes, properties, styles, events, children...]` for an element: a list is flat, a name followed by
@@ -17,12 +18,15 @@ package com.anjunar.scalaee.ui.remote
   * node, rule...]`. The messages are numbered from 1 without a gap; `applied` is the number of the last batch the browser
   * had played when the event happened. The fields come before the event: what the user has changed since the last message,
   * each with the count of the user's edits of that field and its value, a text or for a checkbox and a radio button a
-  * boolean. A message without an event ends with the fields.
+  * boolean. A message without an event ends with the fields. The browser keeps a message until it is answered.
+  *
+  * `[applied]` alone says that the browser has shown the batches up to this number, and gets no answer. It goes out when
+  * [[ConfirmAfter]] has come since the last word, so that a page that changes by itself goes on.
   *
   * After the event and what it says of itself comes its way through the page, from the inside to the outside: every node
   * that listens and the rule under which it does, 0 for none. The way is one message, so that the page's handlers run one
   * after the other and one of them can stop the rest, as in a browser. The details are `[key, modifiers]` for a key,
-  * `[button, modifiers, x, y]` for a mouse or a pointer, and nothing else; the modifiers are a sum of [[Shift]], [[Ctrl]],
+  * `[button, modifiers, x, y]` for a mouse or a pointer, -1 for no button, and nothing else; the modifiers are a sum of [[Shift]], [[Ctrl]],
   * [[Alt]] and [[Meta]].
   */
 private[ui] object Protocol {
@@ -66,8 +70,8 @@ private[ui] object Protocol {
     */
   final val Forget = 9
 
-  /** `[10, rule, flags, ignored, key...]`: what the listeners under the rule of this number want, an `EventRule`. The
-    * first operations of a batch that has it; a rule keeps its number as long as the page lives.
+  /** `[10, rule, flags, pace, ignored, key...]`: what the listeners under the rule of this number want, an `EventRule`.
+    * The first operations of a batch that has it; a rule keeps its number as long as the page lives.
     */
   final val Rule = 10
 
@@ -76,6 +80,15 @@ private[ui] object Protocol {
 
   /** The browser's window, which is a node as far as it can be listened to. */
   final val Window = 2
+
+  /** What a batch or several may weigh that the browser has not confirmed, before the next one waits. */
+  final val UnderWay = 64 * 1024
+
+  /** What the browser gets before it confirms by itself. */
+  final val ConfirmAfter = 8 * 1024
+
+  /** What a batch weighs: its characters, and something for the keeping of a short one. */
+  private[remote] def weight(batch: String): Int = batch.length + 64
 
   final val Shift = 1
   final val Ctrl  = 2

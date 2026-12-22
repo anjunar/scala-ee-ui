@@ -3,7 +3,7 @@ package com.anjunar.scalaee.ui.remote
 import scala.util.control.NonFatal
 
 /** A message of the browser's, read and checked as far as that goes without the page: whatever a stranger sends is
-  * refused before the page's turn begins ([[Protocol]] has the form).
+  * refused before the page's turn begins ([[Protocol]] has the form). A message that only confirms has the number 0.
   */
 private[ui] final class RemoteMessage private (
     val number: Int,
@@ -28,8 +28,13 @@ private[ui] object RemoteMessage {
       catch { case NonFatal(_) => refuse("it is not JSON") }
     val parts  = array(read)
     val length = parts.length
+    if (length == 1) new RemoteMessage(0, whole(parts(0), 1), Vector.empty, null, Vector.empty, Vector.empty)
+    else told(parts, length)
+  }
+
+  private def told(parts: Wire.Values, length: Int): RemoteMessage = {
     if (length != 3 && (length < 7 || length % 2 == 0)) refuse("it has another length")
-    val number = whole(parts(0), 1)
+    val number  = whole(parts(0), 1)
     val applied = whole(parts(1), 0)
     val values  = array(parts(2))
     if (values.length % 3 != 0) refuse("its fields are not complete")

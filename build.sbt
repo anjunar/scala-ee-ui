@@ -340,7 +340,7 @@ lazy val scalatestV = "3.2.19"
 lazy val ssr = projectMatrix
   .in(file("ssr"))
   .withId("ssr")
-  .dependsOn(browser, browserTestkit % "test->compile;test->test")
+  .dependsOn(browser, testkit % Test, browserTestkit % "test->compile;test->test")
   .settings(name := "scala-ee-ui-ssr")
   .jvmPlatform(
     scalaVersions = Seq(scalaV),

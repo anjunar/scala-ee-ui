@@ -295,8 +295,12 @@ private[ui] final class RemoteElement(recorder: Recorder, val tagName: String) e
   override def onWindow(eventName: String, rule: EventRule | ReadOnlyProperty[EventRule])(handler: UiEvent => Unit): Subscription =
     recorder.window.on(eventName, rule)(handler)
 
-  /** A form that is sent would load another page in place of this one: the browser never does. */
-  private def sentRule(event: String, rule: EventRule): EventRule = if (event == "submit") rule.prevent else rule
+  override private[ui] def pacesEvents: Boolean = true
+
+  /** A form that is sent would load another page in place of this one: the browser never does. And it is sent once, until
+    * the page has answered.
+    */
+  private def sentRule(event: String, rule: EventRule): EventRule = if (event == "submit") rule.prevent.oneAtATime else rule
 
   private def unlisten(listener: Listener): Unit = {
     var previous: Listener | Null = null

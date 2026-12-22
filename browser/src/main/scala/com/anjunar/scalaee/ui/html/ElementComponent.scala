@@ -7,6 +7,7 @@ import com.anjunar.scalaee.ui.browser.{
   HostMutationGuard,
   HtmlHost,
   NodeParent,
+  PacedListener,
   RenderTree,
   Rendering,
   TextAreaContent,
@@ -152,12 +153,29 @@ abstract class ElementComponent
   override def onDisposable(eventName: String, rule: EventRule | ReadOnlyProperty[EventRule])(
       handler: UiEvent => Unit
   ): Subscription =
-    host.on(eventName, rule)(event => dispatchEvent(handler(event)))
+    withPace(eventName, rule, handler)(host.on(eventName, rule))
 
   override def onWindowHandler(eventName: String, rule: EventRule | ReadOnlyProperty[EventRule])(
       handler: UiEvent => Unit
   ): Unit =
-    own(host.onWindow(eventName, rule)(event => dispatchEvent(handler(event))))
+    own(withPace(eventName, rule, handler)(host.onWindow(eventName, rule)))
+
+  /** Listens with `listen`, and hands `handler` as many of the events as the rule wants (16.4). */
+  private def withPace(eventName: String, rule: EventRule | ReadOnlyProperty[EventRule], handler: UiEvent => Unit)(
+      listen: (UiEvent => Unit) => Subscription
+  ): Subscription = {
+    val tell: UiEvent => Unit = event => dispatchEvent(handler(event))
+    val isPaced               = rule match {
+      case rule: EventRule => rule.isPaced
+      case _               => true // or can be some time
+    }
+    if (!isPaced || host.pacesEvents) listen(tell)
+    else {
+      val paced     = new PacedListener(this, eventName, tell)
+      val listening = listen(event => paced.take(EventRule.now(rule), event))
+      Subscription.onClose { listening.close(); paced.close() }
+    }
+  }
 
   private def dispatchEvent(body: => Unit): Unit =
     if (!isDisposed) environment.dispatch(body)

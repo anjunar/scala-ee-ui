@@ -1,8 +1,10 @@
 package com.anjunar.scalaee.ui.remote
 
+import com.anjunar.scalaee.property.Subscription
 import com.anjunar.scalaee.ui.browser.{AsyncRenderContext, Engine, EventRule, HydrationSession, NodeParent, RenderRoot, UiEvent}
 import com.anjunar.scalaee.ui.component.{AbstractComponent, HostNode, UiErrorHandler}
 
+import scala.collection.mutable
 import scala.util.control.NonFatal
 
 /** The place a remote page's tree goes: its handlers run, and there is no DOM (ARCHITECTURE 16.2). */
@@ -70,7 +72,7 @@ private[remote] class RemoteUiEvent(val raw: RemoteEvent, listener: RemoteElemen
   override private[ui] def isInside(selector: String): Boolean = false
 }
 
-/** A page's mirror and its end of the wire, without its turns: whoever holds it calls it in the page's turn, `batch` at
+/** A page's mirror and its end of the wire, without its turns: whoever holds it calls it in the page's turn, `flush` at
   * the end of each.
   *
   * @param errors
@@ -87,8 +89,48 @@ private[ui] final class RemoteTree(
   /** Where the page's component is mounted. */
   val root: RemoteRoot = new RemoteRoot(recorder, asyncContext)
 
-  /** What the browser has not seen yet, or `null`. */
+  /** What the browser has not seen yet, or `null`, for whoever shows it at once and needs no connection. */
   def batch(): String | Null = recorder.batch(received)
+
+  /** How many nodes the browser has. */
+  def nodeCount: Int = recorder.nodeCount
+
+  // --- the connection ---------------------------------------------------------------------------------------------------
+
+  private var send: (String => Unit) | Null = null
+  private val underWay                      = mutable.Queue.empty[RemoteTree.Sent] // what the browser has not confirmed
+  private var weight                        = 0
+  private var confirmed                     = 0
+
+  /** Goes on, or begins, with a browser that has shown the batches up to `applied`: `send` gets the later ones once more
+    * and from now on every new one, in place of the connection before. Closing the subscription says that the connection
+    * is gone. The page goes on without one: what it changes meanwhile is one batch for the next.
+    */
+  def connect(applied: Int, send: String => Unit): Subscription = {
+    if (applied < confirmed || applied > recorder.lastBatch)
+      throw new RemoteProtocolException(s"The browser has shown the batch $applied, and it can be one of $confirmed to ${recorder.lastBatch} only.")
+    confirm(applied)
+    this.send = send
+    underWay.foreach(sent => send(sent.batch))
+    Subscription.onClose(if (this.send eq send) this.send = null)
+  }
+
+  /** Sends what has changed, if there is somebody to send it to and room on the way. */
+  def flush(): Unit = if (send != null && weight < Protocol.UnderWay) {
+    val batch = recorder.batch(received)
+    if (batch != null) {
+      underWay += new RemoteTree.Sent(recorder.lastBatch, batch.nn)
+      weight += Protocol.weight(batch.nn)
+      send.nn(batch.nn)
+    }
+  }
+
+  private def confirm(applied: Int): Unit = {
+    while (underWay.nonEmpty && underWay.head.number <= applied) weight -= Protocol.weight(underWay.dequeue().batch)
+    if (applied > confirmed) confirmed = applied
+  }
+
+  // --- messages ---------------------------------------------------------------------------------------------------------
 
   /** A message of the browser's: first what the user's fields hold now, then the event. One that was received before does
     * nothing; one that cannot be changes nothing and throws.
@@ -98,6 +140,7 @@ private[ui] final class RemoteTree(
       throw new RemoteProtocolException(s"The message ${message.number} names the batch ${message.applied}, the last is ${recorder.lastBatch}.")
     if (message.number > received + 1)
       throw new RemoteProtocolException(s"The message ${message.number} came after ${received}.")
+    confirm(message.applied)
     if (message.number == received + 1) {
       received = message.number
       message.fields.foreach(report)
@@ -149,4 +192,10 @@ private[ui] final class RemoteTree(
       catch { case NonFatal(error) => errors.handle(error, s"on ${event.name}") }
     }
   }
+}
+
+private object RemoteTree {
+
+  /** A batch that went out and that the browser has not confirmed. */
+  final class Sent(val number: Int, val batch: String)
 }

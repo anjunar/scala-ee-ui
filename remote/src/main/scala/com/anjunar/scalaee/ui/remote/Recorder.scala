@@ -22,6 +22,7 @@ private[ui] final class Recorder(anchors: Boolean) {
   private var lastId   = Protocol.Window
   private var batches  = 0
   private var answered = 0
+  private var nodes    = 0
 
   private val parents = mutable.ArrayBuffer.empty[RemoteElement]
   private val changes = mutable.LinkedHashSet.empty[Recorder.Change]
@@ -59,6 +60,7 @@ private[ui] final class Recorder(anchors: Boolean) {
       else {
         rules :+= rule
         newRules.append(",[").append(Protocol.Rule).append(',').append(rules.length).append(',').append(rule.flags).append(',')
+          .append(rule.pace).append(',')
         Json.string(rule.ignored, newRules)
         rule.keys.foreach { key => newRules.append(','); Json.string(key, newRules) }
         newRules.append(']')
@@ -80,6 +82,9 @@ private[ui] final class Recorder(anchors: Boolean) {
 
   /** The number of the last batch. */
   private[remote] def lastBatch: Int = batches
+
+  /** How many nodes the browser has. */
+  private[remote] def nodeCount: Int = nodes
 
   /** How far `node` is from the container, -1 for a node that is not in the page. */
   private def depth(node: RemoteNode): Int = {
@@ -211,6 +216,7 @@ private[ui] final class Recorder(anchors: Boolean) {
   private def forget(node: RemoteNode, gone: IntList): Unit =
     if (node.id != 0) {
       gone += node.id
+      nodes -= 1
       node match {
         case element: RemoteElement =>
           elements.remove(element.id)
@@ -265,6 +271,7 @@ private[ui] final class Recorder(anchors: Boolean) {
     if (node.id != 0) { val _ = out.append(node.id) }
     else {
       lastId += 1
+      nodes += 1
       node.id = lastId
       out.append('[').append(lastId).append(',')
       node match {
