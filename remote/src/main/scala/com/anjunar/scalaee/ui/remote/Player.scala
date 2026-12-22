@@ -17,13 +17,15 @@ import com.anjunar.scalaee.ui.html.HeadEntry
 private[ui] final class Player(
     container: HostElement,
     onEvent: (Int, Int, String, UiEvent) => Unit,
-    frame: PageFrame = PageFrame.None
+    frame: PageFrame = PageFrame.None,
+    senses: Player.Senses = Player.Blind
 ) {
   private val nodes     = new Numbered[HtmlNode]
   private val listeners = new Numbered[Player.Listening]
   private val texts     = new Numbered[TextAreaContent]
   private val fields    = new Numbered[Player.Field]
   private val rules     = new Numbered[EventRule]
+  private val watches   = new Numbered[Player.Watched]
   private var changed   = List.empty[Player.Field] // the last first
   private var played    = 0
   private var ways      = 0 // that the user has gone
@@ -32,6 +34,9 @@ private[ui] final class Player(
 
   /** The number of the last batch, which every message to the server names. */
   def applied: Int = played
+
+  /** Whether a batch that answers this message may move the focus. */
+  private[remote] var movesFocus: Int => Boolean = _ => true
 
   /** How many nodes it knows, the element that shows the page included. */
   def size: Int = nodes.size
@@ -44,7 +49,7 @@ private[ui] final class Player(
     if (number == played + 1) {
       var index = 2
       while (index < parts.length) {
-        operation(Wire.values(parts(index)))
+        operation(Wire.values(parts(index)), Player.int(parts(1)))
         index += 1
       }
       played = number
@@ -133,7 +138,7 @@ private[ui] final class Player(
     if (number == 0) None else Some(node(number))
   }
 
-  private def operation(op: Wire.Values): Unit = Player.int(op(0)) match {
+  private def operation(op: Wire.Values, answer: Int): Unit = Player.int(op(0)) match {
     case Protocol.Insert =>
       val parent = element(op(1))
       val next   = before(op(2))
@@ -169,7 +174,9 @@ private[ui] final class Player(
       }
     case Protocol.Style =>
       val name = op(2).asInstanceOf[String]
-      if (op(3) == null) element(op(1)).removeStyle(name) else element(op(1)).setStyle(name, op(3).asInstanceOf[String])
+      val node = element(op(1))
+      if (senses.accepts(node, name, answer))
+        if (op(3) == null) node.removeStyle(name) else node.setStyle(name, op(3).asInstanceOf[String])
     case Protocol.Listen   => listen(Player.int(op(1)), op(2).asInstanceOf[String], ruleOf(op))
     case Protocol.Unlisten =>
       val listening = listeners.get(Player.int(op(1)))
@@ -187,6 +194,9 @@ private[ui] final class Player(
         while (id <= last) { forget(id); id += 1 }
         index += 2
       }
+      var without = List.empty[Int]
+      watches.foreach(watched => if (watched.isWithout(nodes)) without ::= watched.number)
+      without.foreach(unwatch)
     case Protocol.Navigate =>
       if (Player.int(op(3)) == ways) frame.navigate(op(1).asInstanceOf[String], Player.int(op(2)) == 1)
     case Protocol.Scroll =>
@@ -201,9 +211,52 @@ private[ui] final class Player(
         index -= 1
       }
       frame.describe(entries, attributes(op(1)))
+    case Protocol.Watching => watch(op)
+    case Protocol.Command  => command(element(op(1)), op, answer)
     case Protocol.Download => frame.download(op(1).asInstanceOf[String])
     case Protocol.Back     => if (Player.int(op(2)) == ways) frame.back(op(1).asInstanceOf[String])
     case other             => throw new IllegalStateException(s"There is no operation $other.")
+  }
+
+  // --- what the browser looks after, and what it is to do ---------------------------------------------------------------
+
+  private def watch(op: Wire.Values): Unit = {
+    val number = Player.int(op(1))
+    unwatch(number)
+    if (op.length > 2) {
+      val ids      = Wire.values(op(3))
+      val values   = Wire.values(op(4))
+      var nodes    = List.empty[HostElement]
+      var numbers  = List.empty[Double]
+      var index    = ids.length - 1
+      while (index >= 0) { nodes ::= element(ids(index)); index -= 1 }
+      index = values.length - 1
+      while (index >= 0) { numbers ::= values(index).asInstanceOf[Double]; index -= 1 }
+      val watched = new Player.Watched(number, ids)
+      watches.put(number, watched)
+      watched.subscription = senses.watch(number, Player.int(op(2)), nodes, numbers)
+    }
+  }
+
+  private def unwatch(number: Int): Unit = {
+    val watched = watches.get(number)
+    if (watched != null) {
+      watches.remove(number)
+      watched.nn.subscription.close()
+    }
+  }
+
+  private def command(node: HostElement, op: Wire.Values, answer: Int): Unit = {
+    val number = if (op.length > 3) op(3).asInstanceOf[Double] else 0.0
+    Player.int(op(2)) match {
+      case Protocol.Focus       => if (movesFocus(answer)) node.focus()
+      case Protocol.SelectText  => if (movesFocus(answer)) node.selectText()
+      case Protocol.ScrollTop   => node.scrollTopTo(number)
+      case Protocol.ScrollLeft  => node.scrollLeftTo(number)
+      case Protocol.ScrollTopBy => node.scrollTopBy(number)
+      case Protocol.Reveal      => node.reveal()
+      case other                => throw new IllegalStateException(s"There is no command $other.")
+    }
   }
 
   private def attributes(list: Any): List[(String, String)] = {
@@ -318,6 +371,7 @@ private[ui] final class Player(
   def close(): Unit = {
     listeners.foreach(_.stopAll())
     fields.foreach(_.forget())
+    watches.foreach(_.subscription.close())
   }
 
   private def forget(id: Int): Unit = {
@@ -336,7 +390,34 @@ private[ui] final class Player(
   }
 }
 
-private object Player {
+private[ui] object Player {
+
+  /** What looks after the page's watches, in a browser. */
+  trait Senses {
+
+    /** Begins with the watch of this number, a kind of `Watch`, at these nodes. */
+    def watch(number: Int, kind: Int, nodes: List[HostElement], numbers: List[Double]): Subscription
+
+    /** Whether the page has a say in this style of `node` at the moment, with a batch that answers this message: not in
+      * what the user is just moving.
+      */
+    def accepts(node: HostElement, style: String, answer: Int): Boolean = true
+  }
+
+  /** Without a browser nobody sees anything. */
+  object Blind extends Senses {
+    def watch(number: Int, kind: Int, nodes: List[HostElement], numbers: List[Double]): Subscription = Subscription.empty
+  }
+
+  private final class Watched(val number: Int, ids: Wire.Values) {
+    var subscription: Subscription = Subscription.empty
+
+    def isWithout(nodes: Numbered[HtmlNode]): Boolean = {
+      var index = 0
+      while (index < ids.length && nodes.get(int(ids(index))) != null) index += 1
+      index < ids.length
+    }
+  }
 
   /** A field, and what the user did to it. */
   final class Field(val id: Int, val element: HostElement) {

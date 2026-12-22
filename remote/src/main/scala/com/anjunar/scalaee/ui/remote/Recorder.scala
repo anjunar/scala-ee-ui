@@ -1,6 +1,6 @@
 package com.anjunar.scalaee.ui.remote
 
-import com.anjunar.scalaee.ui.browser.EventRule
+import com.anjunar.scalaee.ui.browser.{Engine, EventRule}
 
 import scala.collection.mutable
 
@@ -15,10 +15,10 @@ import scala.collection.mutable
   * leaves both sides alike: what it changed until then is in the next batch.
   *
   * @param anchors
-  *   whether the comments that delimit virtual components (6.3) go out too. The browser needs none of them, since every
-  *   place is named by the node that follows; the comparison of the markup does.
+  *   whether comments delimit the virtual components (6.3), as they do in the markup, and go out. A page needs none of
+  *   them, since the browser finds every place by the node that follows; the comparison of the markup does.
   */
-private[ui] final class Recorder(anchors: Boolean) {
+private[ui] final class Recorder(private[remote] val anchors: Boolean) {
   private var lastId   = Protocol.Window
   private var batches  = 0
   private var answered = 0
@@ -83,6 +83,69 @@ private[ui] final class Recorder(anchors: Boolean) {
   /** The element the browser has under `id`, if the tree still has it and a message can name it. */
   private[remote] def element(id: Int): RemoteElement | Null = elements.get(id)
 
+  // --- what the browser looks after, and what it is to do ---------------------------------------------------------------
+
+  private val watches                       = new Numbered[Watching]
+  private var lastWatch                     = 0
+  private var watchesChanged                = false // or a list of children that a node of theirs may be in
+  private val ended                         = mutable.ArrayBuffer.empty[Int]
+  private val commands                      = mutable.ArrayBuffer.empty[Recorder.Command]
+
+  private[remote] def watch(watching: Watching): Unit = {
+    lastWatch += 1
+    watching.number = lastWatch
+    watches.put(lastWatch, watching)
+    watchesChanged = true
+  }
+
+  private[remote] def unwatch(watching: Watching): Unit =
+    if (watches.get(watching.number) eq watching) {
+      watches.remove(watching.number)
+      if (watching.sentWith.nonEmpty) ended += watching.number
+    }
+
+  /** What the page watches under this number, or `null` if it does not any more. */
+  private[remote] def watching(number: Int): Watching | Null = watches.get(number)
+
+  /** What scrolls twice in a turn scrolls to the last place only. */
+  private[remote] def command(node: RemoteElement, command: Int, number: Double = 0): Unit = {
+    if (command != Protocol.ScrollTopBy) commands.filterInPlace(other => !((other.node eq node) && other.command == command))
+    commands += new Recorder.Command(node, command, number)
+  }
+
+  private def writeWatches(out: java.lang.StringBuilder): Unit = {
+    ended.foreach(number => out.append(",[").append(Protocol.Watching).append(',').append(number).append(']'))
+    ended.clear()
+    if (watchesChanged) {
+      watchesChanged = false
+      var over = List.empty[Watching]
+      watches.foreach { watching =>
+        val ids = watching.nodes.map(_.id)
+        if (ids.contains(0)) {
+          // The browser has ended it with the node.
+          watching.sentWith = Nil
+          if (watching.once) over ::= watching
+        } else if (ids != watching.sentWith) {
+          watching.sentWith = ids
+          open(Protocol.Watching, watching.number, out).append(',').append(watching.kind).append(ids.mkString(",[", ",", "]"))
+            .append(watching.numbers.map(Engine.number).mkString(",[", ",", "]")).append(']')
+        }
+      }
+      over.foreach(watching => watches.remove(watching.number))
+    }
+  }
+
+  private def writeCommands(out: java.lang.StringBuilder): Unit = {
+    commands.foreach { command =>
+      if (command.node.id != 0) {
+        open(Protocol.Command, command.node.id, out).append(',').append(command.command)
+        if (command.number != 0) out.append(',').append(Engine.number(command.number))
+        out.append(']')
+      }
+    }
+    commands.clear()
+  }
+
   /** The number of the last batch. */
   private[remote] def lastBatch: Int = batches
 
@@ -143,6 +206,9 @@ private[ui] final class Recorder(anchors: Boolean) {
     }
     last.foreach(change => write(change, out))
     writeGone(gone, out)
+    if (restructured.nonEmpty) watchesChanged = true
+    writeWatches(out)
+    writeCommands(out)
     if (frame != null) frame.nn.writeLast(out)
     if (newRules.length > 0) {
       out.insert(start, newRules)
@@ -387,6 +453,9 @@ private object Recorder {
 
   /** That `name` of `node` changed; what it is now stands in the node. */
   private final case class Change(node: RemoteNode, kind: Int, name: String, rule: EventRule | Null = null)
+
+  /** What the browser is to do with `node`. */
+  private final class Command(val node: RemoteElement, val command: Int, val number: Double)
 
   /** That the children of `parent` changed: what the browser has, and how deep in the page the element is. */
   private final class Children(val parent: RemoteElement, val before: Array[RemoteNode], val depth: Int)

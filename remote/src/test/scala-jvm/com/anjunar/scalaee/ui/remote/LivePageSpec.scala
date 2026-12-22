@@ -58,6 +58,7 @@ class LivePageSpec extends AnyFlatSpec with Matchers {
       when(open) { text("open") {} }
       foreach(rows)(row => text(row) {})
       table = tableView[String](ListProperty((0 until 60).map(i => s"Member $i.")*)) {
+        paging = true
         column[String, String]("Name") { cell { item => text(item) {} } }
       }
     }))

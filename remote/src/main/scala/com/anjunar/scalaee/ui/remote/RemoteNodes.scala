@@ -3,6 +3,7 @@ package com.anjunar.scalaee.ui.remote
 import com.anjunar.scalaee.property.{ReadOnlyProperty, Subscription}
 import com.anjunar.scalaee.ui.browser.{
   CommentNode,
+  ElementSize,
   EventRule,
   HostChecks,
   HostElement,
@@ -10,10 +11,13 @@ import com.anjunar.scalaee.ui.browser.{
   HtmlNode,
   TextAreaContent,
   TextNode,
-  UiEvent
+  UiEvent,
+  Watch
 }
 import com.anjunar.scalaee.ui.component.HostNode
 import com.anjunar.scalaee.ui.html.HeadSink
+
+import scala.concurrent.{Future, Promise}
 
 // Remote's backend, the fourth of the browser's node abstraction (ARCHITECTURE 16.2): the mirror. A page's tree on the
 // server builds and changes these nodes as it would the DOM's, and reads its own values back from them, so that no
@@ -59,8 +63,12 @@ private[ui] final class RemoteText(recorder: Recorder, private var value: String
 
 private[ui] final class RemoteComment(val text: String) extends CommentNode, RemoteNode
 
-/** A listener that the tree has at an element, and the next one of the element. */
-private[remote] final class Listener(val event: String, var rule: EventRule, val handler: UiEvent => Unit) {
+/** A listener that the tree has at an element, and the next one of the element. It is its own subscription: a table has one
+  * for each cell.
+  */
+private[remote] final class Listener(element: RemoteElement, val event: String, var rule: EventRule, val handler: UiEvent => Unit)
+    extends Subscription {
+  private var isOver                         = false
   var next: Listener | Null                  = null
   private var former: Listener.Former | Null = null
 
@@ -83,6 +91,13 @@ private[remote] final class Listener(val event: String, var rule: EventRule, val
     }
     if (former != null && former.nn.until <= applied) former = null
     found
+  }
+
+  def isClosed: Boolean   = isOver
+  def skipPending(): Unit = ()
+  def close(): Unit       = if (!isOver) {
+    isOver = true
+    element.unlisten(this)
   }
 }
 
@@ -181,7 +196,7 @@ private[ui] final class RemoteElement(recorder: Recorder, val tagName: String) e
 
   def setClassNames(names: Seq[String]): Unit =
     if (names.isEmpty) removeAttribute("class")
-    else setAttribute("class", names.mkString(" "))
+    else setAttribute("class", if (names.tail.isEmpty) names.head else names.mkString(" "))
 
   // --- children ------------------------------------------------------------------------------------------------------
 
@@ -260,13 +275,14 @@ private[ui] final class RemoteElement(recorder: Recorder, val tagName: String) e
   private[ui] def newElement(tagName: String): HostElement = new RemoteElement(recorder, tagName)
   private[ui] def newText(text: String): TextNode          = new RemoteText(recorder, text)
   private[ui] def newComment(text: String): CommentNode    = new RemoteComment(text)
+  override private[ui] def usesComments: Boolean           = recorder.anchors
 
   // --- events --------------------------------------------------------------------------------------------------------
 
   override def on(eventName: String)(handler: UiEvent => Unit): Subscription = on(eventName, EventRule.any)(handler)
 
   override def on(eventName: String, rule: EventRule | ReadOnlyProperty[EventRule])(handler: UiEvent => Unit): Subscription = {
-    val listener = new Listener(eventName, sentRule(eventName, EventRule.now(rule)), handler)
+    val listener = new Listener(this, eventName, sentRule(eventName, EventRule.now(rule)), handler)
     val known    = listensTo(eventName, listener.rule)
     // In the order they were added, as a browser calls them.
     if (listeners == null) listeners = listener
@@ -277,7 +293,7 @@ private[ui] final class RemoteElement(recorder: Recorder, val tagName: String) e
     }
     if (!known) recorder.listening(this, eventName, listener.rule)
     rule match {
-      case _: EventRule                  => Subscription.onClose(unlisten(listener))
+      case _: EventRule                  => listener
       case changing: ReadOnlyProperty[?] =>
         val following = changing.asInstanceOf[ReadOnlyProperty[EventRule]].observe { next =>
           val before = listener.rule
@@ -288,7 +304,7 @@ private[ui] final class RemoteElement(recorder: Recorder, val tagName: String) e
             recorder.listening(this, eventName, now)
           }
         }
-        Subscription.onClose { following.close(); unlisten(listener) }
+        Subscription.onClose { following.close(); listener.close() }
     }
   }
 
@@ -302,7 +318,7 @@ private[ui] final class RemoteElement(recorder: Recorder, val tagName: String) e
     */
   private def sentRule(event: String, rule: EventRule): EventRule = if (event == "submit") rule.prevent.oneAtATime else rule
 
-  private def unlisten(listener: Listener): Unit = {
+  private[remote] def unlisten(listener: Listener): Unit = {
     var previous: Listener | Null = null
     var current                   = listeners
     while (current != null && !(current eq listener)) { previous = current; current = current.nn.next }
@@ -333,6 +349,47 @@ private[ui] final class RemoteElement(recorder: Recorder, val tagName: String) e
       current = listener.next
     }
     found.result()
+  }
+
+  // --- what only the browser knows and can do ---------------------------------------------------------------------------
+
+  override def onSize(handler: ElementSize => Unit): Subscription =
+    watch(Watch.Size, Nil, Nil)(told => handler(RemoteElement.size(told)))
+
+  override def onVisible(handler: Boolean => Unit): Subscription =
+    watch(Watch.Visible, Nil, Nil)(told => handler(told(0) != 0))
+
+  override def measure(): Future[ElementSize] = {
+    val answer = Promise[ElementSize]()
+    ask(Watch.Size, Nil)(told => { val _ = answer.trySuccess(RemoteElement.size(told)) })
+    answer.future
+  }
+
+  override def focus(): Unit                                   = recorder.command(this, Protocol.Focus)
+  override def selectText(): Unit                              = recorder.command(this, Protocol.SelectText)
+  override def reveal(): Unit                                  = recorder.command(this, Protocol.Reveal)
+  override private[ui] def scrollTopTo(top: Double): Unit      = recorder.command(this, Protocol.ScrollTop, top)
+  override private[ui] def scrollLeftTo(left: Double): Unit    = recorder.command(this, Protocol.ScrollLeft, left)
+  override private[ui] def scrollTopBy(distance: Double): Unit = recorder.command(this, Protocol.ScrollTopBy, distance)
+
+  override private[ui] def watch(kind: Int, others: List[HostElement], numbers: List[Double])(
+      report: Vector[Double] => Unit
+  ): Subscription = {
+    val nodes = this :: others.map {
+      case element: RemoteElement => element
+      case _                      => throw new IllegalArgumentException("A remote page watches a remote page's nodes.")
+    }
+    val watching = new Watching(kind, nodes, numbers, false, report)
+    recorder.watch(watching)
+    Subscription.onClose(recorder.unwatch(watching))
+  }
+
+  override private[ui] def ask(kind: Int, numbers: List[Double])(answer: Vector[Double] => Unit): Unit =
+    recorder.watch(new Watching(kind, List(this), numbers, true, answer))
+
+  override private[ui] def showsStyle(name: String, value: String): Unit = {
+    HostMutationGuard.checkWrite(this)
+    styles = Pairs.put(styles, name, value)
   }
 
   // --- what a user can do ----------------------------------------------------------------------------------------------
@@ -437,7 +494,26 @@ private[ui] final class RemoteElement(recorder: Recorder, val tagName: String) e
   private[ui] def headSink(html: Option[HostElement]): HeadSink = new RemoteHeadSink(this, html)
 }
 
+/** Something that the browser looks after at these nodes, the first of them the one it belongs to (16.7).
+  *
+  * @param once whether it is a question, which is over with its answer and with the node
+  */
+private[remote] final class Watching(
+    val kind: Int,
+    val nodes: List[RemoteElement],
+    val numbers: List[Double],
+    val once: Boolean,
+    val report: Vector[Double] => Unit
+) {
+  var number: Int = 0
+
+  /** The numbers of the nodes it was told the browser with, or none while the browser does not look after it. */
+  var sentWith: List[Int] = Nil
+}
+
 private[remote] object RemoteElement {
+  private def size(told: Vector[Double]): ElementSize = new ElementSize(told(0), told(1), told(2), told(3))
+
   val NoChildren: Array[RemoteNode] = new Array[RemoteNode](0)
 
   /** A handler that hears of an event, and the rule under which it does. */

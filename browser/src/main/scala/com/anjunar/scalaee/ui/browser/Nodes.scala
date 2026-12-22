@@ -4,6 +4,8 @@ import com.anjunar.scalaee.property.{ReadOnlyProperty, Subscription}
 import com.anjunar.scalaee.ui.component.HostNode
 import com.anjunar.scalaee.ui.html.HeadSink
 
+import scala.concurrent.Future
+
 // The browser's node abstraction (ARCHITECTURE 12.1): scalajs-ui 1.1.7's `ui.core.render` nodes on the core's
 // `HostNode`. Two implementations exist, the DOM's here and the string backend's in scala-ee-ui-ssr. Where 1.x's
 // render package knew both (the textarea's content, the mutation guard, the head sink), the nodes answer for
@@ -37,6 +39,11 @@ trait NodeParent {
   private[ui] def newElement(tagName: String): HostElement
   private[ui] def newText(text: String): TextNode
   private[ui] def newComment(text: String): CommentNode
+
+  /** Whether a virtual component's nodes stand between two comments here (6.3). Where nobody reads the markup and no
+    * hydration claims it, the components alone say where a node belongs.
+    */
+  private[ui] def usesComments: Boolean = true
 }
 
 trait HostElement extends HtmlNode, NodeParent {
@@ -68,6 +75,59 @@ trait HostElement extends HtmlNode, NodeParent {
   /** Listens at the window that shows this element. */
   def onWindow(eventName: String, rule: EventRule | ReadOnlyProperty[EventRule])(handler: UiEvent => Unit): Subscription =
     Subscription.empty
+
+  // What only a browser knows and can do. In a page that is rendered on a server, which nobody sees, none of it happens.
+
+  /** Tells how large the element is, soon after the call and then whenever that changes. */
+  def onSize(handler: ElementSize => Unit): Subscription = Subscription.empty
+
+  /** Tells whether any of the element is in sight, soon after the call and then whenever that changes. */
+  def onVisible(handler: Boolean => Unit): Subscription = Subscription.empty
+
+  /** How large the element is now. The answer of a browser that shows a page on a server comes later, and there is none as
+    * long as nobody shows the element.
+    */
+  def measure(): Future[ElementSize] = Future.never
+
+  /** Gives the element the focus, without scrolling to it. In a page that runs on a server the user is faster sometimes:
+    * who has gone elsewhere since stays there.
+    */
+  def focus(): Unit = ()
+
+  /** Gives a field the focus and selects the text in it. */
+  def selectText(): Unit = ()
+
+  /** Scrolls what is in the element to this place. */
+  def scrollTo(top: Double, left: Double): Unit = {
+    scrollTopTo(top)
+    scrollLeftTo(left)
+  }
+
+  /** Scrolls around the element, as little as possible, until it can be seen. */
+  def reveal(): Unit = ()
+
+  private[ui] def scrollTopTo(top: Double): Unit   = ()
+  private[ui] def scrollLeftTo(left: Double): Unit = ()
+
+  /** From where it is by now: what changed its height above the part that is seen does not move what is seen. */
+  private[ui] def scrollTopBy(distance: Double): Unit = ()
+
+  /** Lets the browser that shows a page on a server look after something by itself, see [[Watch]]: this element and
+    * `others`, and the `numbers` that go with it. `report` gets as many numbers as the kind promises. In a page that
+    * runs in the browser its components do it.
+    */
+  private[ui] def watch(kind: Int, others: List[HostElement], numbers: List[Double])(report: Vector[Double] => Unit): Subscription =
+    Subscription.empty
+
+  /** Asks the browser that shows a page on a server for what a watch of this kind would tell first, once. There may be no
+    * answer: not if the element goes before.
+    */
+  private[ui] def ask(kind: Int, numbers: List[Double])(answer: Vector[Double] => Unit): Unit = ()
+
+  /** The browser of a page on a server shows this style by now, since a watch has put it there: the page's own value from
+    * here on, of which it says nothing. `""` is a value that it does not know.
+    */
+  private[ui] def showsStyle(name: String, value: String): Unit = setStyle(name, value)
 
   /** The single value of a `<textarea>` (1.x `TextAreaContent.attach`). */
   private[ui] def attachTextAreaContent(initial: String, hydrating: Boolean): TextAreaContent
@@ -138,6 +198,10 @@ trait UiEvent {
 
   /** Whether the listening checkbox or radio button is checked. */
   def checked: Boolean = NativeEvent.ofListener(raw, "checked") == true
+
+  /** How far the listening element is scrolled, in CSS pixels: what a `scroll` event tells. */
+  def scrollTop: Double  = NativeEvent.numberOfListener(raw, "scrollTop")
+  def scrollLeft: Double = NativeEvent.numberOfListener(raw, "scrollLeft")
 
   /** Whether a listener has prevented what the browser does by default. */
   def isPrevented: Boolean = NativeEvent.flag(raw, "defaultPrevented")

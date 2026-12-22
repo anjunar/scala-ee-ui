@@ -34,7 +34,14 @@ final class LivePageView(container: dom.Element, frame: PageFrame = PageFrame.No
   private var movedLast                     = 0 // the number of the last message with an address
   private var kept                          = 0 // of the last message whose effect is kept for the next page
 
-  private[remote] val player = new Player(new DomHostElement(container), happened, frame)
+  private val reports                       = new Reports
+  private var isPlaying                     = false
+  private var focused                       = 0 // the last message before the user moved the focus
+  private var focusedAt                     = 0.0
+
+  private[remote] val player =
+    new Player(new DomHostElement(container), happened, frame, new BrowserSenses(reports.take, reports.isKnown))
+  player.movesFocus = mayMoveFocus
 
   private var closing = List.empty[() => Unit]
   // Before the page's own listeners: an event does not know what the user typed after it.
@@ -46,6 +53,12 @@ final class LivePageView(container: dom.Element, frame: PageFrame = PageFrame.No
   listen("compositionend", useCapture = true) { _ =>
     // The last word of an input method comes before this in one browser, after it in another.
     later(0) { isComposing = false; attempt() }
+  }
+  listen("focusin", useCapture = true) { _ =>
+    if (!isPlaying) {
+      focused = sent
+      focusedAt = js.Date.now()
+    }
   }
   listen("reset") { event =>
     // The browser resets the fields after the event, if nobody prevents it.
@@ -79,7 +92,10 @@ final class LivePageView(container: dom.Element, frame: PageFrame = PageFrame.No
   /** Shows a batch. One that cannot be shown throws: the page has to be loaded again. */
   def receive(batch: String): Unit = {
     settle() // what the user did, was done to what is shown now
-    val answer = player.play(batch)
+    isPlaying = true
+    val answer =
+      try player.play(batch)
+      finally isPlaying = false
     unconfirmed += Protocol.weight(batch)
     if (answer > answered) {
       answered = answer
@@ -108,8 +124,19 @@ final class LivePageView(container: dom.Element, frame: PageFrame = PageFrame.No
   /** Tells at once what the user did, also what would wait. */
   private[ui] def flush(): Unit = {
     settle()
+    goRuns()
+  }
+
+  private def goRuns(): Unit = {
+    reports.go()
     runs.foreach(_.go())
   }
+
+  /** Whether the focus may go where a batch wants it that answers this message: not if the user has moved it since the
+    * message went out. What the page wants without having been asked may take it from a user who has not just moved it.
+    */
+  private def mayMoveFocus(answer: Int): Boolean =
+    answer > focused || answer == answered && js.Date.now() - focusedAt > FocusRests
 
   /** What the page has answered so far is kept for the page that takes its place if this one ends. */
   def keep(): Unit = kept = answered
@@ -131,6 +158,7 @@ final class LivePageView(container: dom.Element, frame: PageFrame = PageFrame.No
     happening = null
     runs.foreach(_.stop())
     runs = Nil
+    reports.stop()
     unanswered.foreach(unmark)
     unanswered = Nil
     closing.foreach(_())
@@ -151,7 +179,7 @@ final class LivePageView(container: dom.Element, frame: PageFrame = PageFrame.No
     val rule = player.rule(number)
     if (happening == null || (happening.nn.raw ne raw)) {
       settle()
-      happening = new Happening(raw, name, details(received), player.applied)
+      happening = new Happening(raw, name, details(received, name), player.applied)
       val _ = dom.window.setTimeout(settling, 0)
     }
     // A listener that has one at a time hears nothing while the page has not answered the one before.
@@ -172,15 +200,16 @@ final class LivePageView(container: dom.Element, frame: PageFrame = PageFrame.No
     if (!isSuspended || isLasting(event.name)) {
       event.ways.foreach(way => if (way.pace != 0) wait(event, way))
       event.ways.foreach(way => if (way.pace == 0) {
-        runs.foreach(_.go())
+        goRuns()
         tell(event, way)
       })
     }
   }
 
   /** What the event says of itself; its kind is what it has, not how it is called. */
-  private def details(event: UiEvent): js.Array[js.Any] =
-    if (event.key.nonEmpty) js.Array(event.key, modifiers(event))
+  private def details(event: UiEvent, name: String): js.Array[js.Any] =
+    if (name == "scroll") js.Array(event.scrollTop, event.scrollLeft)
+    else if (event.key.nonEmpty) js.Array(event.key, modifiers(event))
     // A pointer that moves has a place and no button.
     else if (js.typeOf(event.raw.asInstanceOf[js.Dynamic].clientX) == "number") js.Array(event.button, modifiers(event), event.x, event.y)
     else js.Array()
@@ -212,6 +241,8 @@ final class LivePageView(container: dom.Element, frame: PageFrame = PageFrame.No
     def go(): Unit = if (event != null) {
       val event = this.event.nn
       this.event = null
+      // How far something is scrolled says nothing without the heights of what is in it.
+      if (name == "scroll") reports.go()
       tell(event, way.nn)
       number = sent
       stop()
@@ -238,16 +269,58 @@ final class LivePageView(container: dom.Element, frame: PageFrame = PageFrame.No
   }
 
   private def attempt(): Unit = {
+    reports.attempt()
     runs.foreach(_.attempt())
     runs = runs.filter(!_.isOver)
+  }
+
+  /** What the watches tell: of each the last, all of them in one message, and the next when that one is answered. */
+  private final class Reports {
+    private var waiting = List.empty[Report]
+    private val toldIn  = js.Array[js.UndefOr[Int]]() // the number of the message with the last report of each watch
+    private var timer   = 0
+    private var number  = 0 // of its last message
+
+    /** Whether the page knew the last report of `watch` when it answered this message. */
+    def isKnown(watch: Int, answer: Int): Boolean =
+      !waiting.exists(_.watch == watch) && toldIn(watch).fold(true)(_ <= answer)
+
+    def take(watch: Int, numbers: js.Array[Double], isKept: Boolean): Unit = {
+      waiting = waiting.filter(report => report.isKept || report.watch != watch) ::: new Report(watch, numbers, isKept) :: Nil
+      // What is told at one time goes together: a table and all its rows.
+      if (timer == 0) start(0)
+    }
+
+    def attempt(): Unit = if (timer == 0 && number <= answered && send != null) go()
+
+    def go(): Unit = if (waiting.nonEmpty) {
+      val told = js.Array[js.Any]()
+      number = sent + 1
+      waiting.foreach { report =>
+        toldIn(report.watch) = number
+        report.numbers.unshift(report.watch.toDouble)
+        val _ = told.push(report.numbers)
+      }
+      waiting = Nil
+      say(told, null, container, js.undefined)
+      stop()
+      start(RunPace)
+    }
+
+    private def start(delay: Int): Unit = timer = later(delay) { timer = 0; LivePageView.this.attempt() }
+
+    def stop(): Unit = {
+      dom.window.clearTimeout(timer)
+      timer = 0
+    }
   }
 
   // --- messages ---------------------------------------------------------------------------------------------------------
 
   private def tell(event: Happening, way: Way): Unit = say(event.name, way, event.element(container), event)
 
-  /** A message about `event` that went its way, or without one about `what`, an address. */
-  private def say(what: String, way: Way | Null, element: dom.Element, event: js.UndefOr[Happening]): Unit = {
+  /** A message about `event` that went its way, or without one about `what`, an address or reports. */
+  private def say(what: js.Any, way: Way | Null, element: dom.Element, event: js.UndefOr[Happening]): Unit = {
     val fields = js.Array[js.Any]()
     player.takeEdits(sent + 1) { (id, edits, value) =>
       val _ = fields.push(id, edits, value.asInstanceOf[js.Any])
@@ -263,7 +336,7 @@ final class LivePageView(container: dom.Element, frame: PageFrame = PageFrame.No
     unanswered = unanswered ::: told :: Nil
     if (applied == player.applied) unconfirmed = 0
     if (send != null) send.nn(told.message)
-    if (way == null || !isLasting(what)) { val _ = later(ReactAfter)(if (told.number > answered) mark(told)) }
+    if (if (event.isEmpty) js.typeOf(what) == "string" else !isLasting(event.get.name)) { val _ = later(ReactAfter)(if (told.number > answered) mark(told)) }
   }
 
   private def mark(told: Told): Unit = {
@@ -307,8 +380,14 @@ object LivePageView {
   /** Between two of a run, in milliseconds; on a slow connection the answer to the one before takes longer. */
   private final val RunPace = 50
 
+  /** For how long after the user has moved the focus the page does not take it unasked, in milliseconds. */
+  private final val FocusRests = 1000
+
   /** When a user who clicked has to see that something happens. */
   private final val ReactAfter = 100
+
+  /** What a watch tells, which a later report of it replaces while it waits, unless it is to be kept. */
+  private final class Report(val watch: Int, val numbers: js.Array[Double], val isKept: Boolean)
 
   /** The listeners of one pace that an event has met, from the inside to the outside: node, rule, node, rule. A negative
     * pace is the pause of a debounced listener, 0 is for those that hear each event.

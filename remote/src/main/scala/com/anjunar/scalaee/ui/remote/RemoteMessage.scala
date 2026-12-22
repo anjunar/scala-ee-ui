@@ -12,13 +12,17 @@ private[ui] final class RemoteMessage private (
     val address: String | Null,
     val event: String | Null,
     val details: Vector[Any],
-    val path: Vector[RemoteMessage.Stop]
+    val path: Vector[RemoteMessage.Stop],
+    val reports: Vector[RemoteMessage.Report] = Vector.empty
 )
 
 private[ui] object RemoteMessage {
 
   /** What a field holds, after `edits` edits: a text, or for a checkbox a boolean. */
   final class Field private[RemoteMessage] (val node: Int, val edits: Int, val value: String | Boolean)
+
+  /** What a watch of the page's tells. */
+  final class Report private[RemoteMessage] (val watch: Int, val values: Vector[Double])
 
   /** A node on the event's way that listens to it under this rule. */
   final class Stop private[RemoteMessage] (val node: Int, val rule: Int)
@@ -48,6 +52,20 @@ private[ui] object RemoteMessage {
       new Field(whole(values(index * 3), 1), whole(values(index * 3 + 1), 1), value)
     }
     if (length == 3) new RemoteMessage(number, applied, fields, null, null, Vector.empty, Vector.empty)
+    else if (length == 4 && Wire.isValues(parts(3))) {
+      val told    = array(parts(3))
+      val reports = Vector.tabulate(told.length) { index =>
+        val report = array(told(index))
+        if (report.length < 2) refuse("a report is empty")
+        new Report(whole(report(0), 1), Vector.tabulate(report.length - 1)(at => report(at + 1) match {
+          // JSON has numbers that are none any more when they are read.
+          case value: Double if !value.isNaN && !value.isInfinite => value
+          case _                                                  => refuse("a report is not of numbers")
+        }))
+      }
+      if (reports.isEmpty) refuse("it reports nothing")
+      new RemoteMessage(number, applied, fields, null, null, Vector.empty, Vector.empty, reports)
+    }
     else if (length == 4) {
       val address = parts(3) match {
         case text: String if Protocol.isAddress(text) => text

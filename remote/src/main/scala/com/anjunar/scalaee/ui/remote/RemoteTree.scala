@@ -1,7 +1,7 @@
 package com.anjunar.scalaee.ui.remote
 
-import com.anjunar.scalaee.property.Subscription
-import com.anjunar.scalaee.ui.browser.{AsyncRenderContext, Engine, EventRule, HydrationSession, NodeParent, PageHistory, RenderRoot, UiEvent}
+import com.anjunar.scalaee.property.{Property, Subscription}
+import com.anjunar.scalaee.ui.browser.{AsyncRenderContext, Engine, EventRule, HydrationSession, NodeParent, PageHistory, RenderRoot, UiEvent, Watch}
 import com.anjunar.scalaee.ui.component.{AbstractComponent, HostNode, UiErrorHandler}
 import com.anjunar.scalaee.ui.html.HeadSink
 
@@ -31,7 +31,9 @@ private[ui] final class RemoteEvent(val name: String, val details: Vector[Any]) 
     case _                   => default
   }
 
-  private[remote] def has(modifier: Int): Boolean = (number(1, 0).toInt & modifier) != 0
+  private[remote] def isScroll: Boolean = name == "scroll"
+
+  private[remote] def has(modifier: Int): Boolean = !isScroll && (number(1, 0).toInt & modifier) != 0
 }
 
 /** The event for a handler at `listener`. */
@@ -57,9 +59,12 @@ private[remote] class RemoteUiEvent(val raw: RemoteEvent, listener: RemoteElemen
   override def ctrl: Boolean  = raw.has(Protocol.Ctrl)
   override def alt: Boolean   = raw.has(Protocol.Alt)
   override def meta: Boolean  = raw.has(Protocol.Meta)
-  override def button: Int    = raw.number(0, -1).toInt
+  override def button: Int    = if (raw.isScroll) -1 else raw.number(0, -1).toInt
   override def x: Double      = raw.number(2, 0)
   override def y: Double      = raw.number(3, 0)
+
+  override def scrollTop: Double  = if (raw.isScroll) raw.number(0, 0) else 0
+  override def scrollLeft: Double = if (raw.isScroll) raw.number(1, 0) else 0
 
   override def value: String = if (!listener.isField) "" else listener.property[Any]("value") match {
     case Some(text: String) => text
@@ -162,11 +167,17 @@ private[ui] final class RemoteTree(
       throw new RemoteProtocolException(s"The message ${message.number} names the batch ${message.applied}, the last is ${recorder.lastBatch}.")
     if (message.number > received + 1)
       throw new RemoteProtocolException(s"The message ${message.number} came after ${received}.")
+    message.reports.foreach { report =>
+      val watching = recorder.watching(report.watch)
+      if (watching != null && report.values.length != Watch.results(watching.nn.kind))
+        throw new RemoteProtocolException(s"The message ${message.number} tells ${report.values.length} numbers of the watch ${report.watch}.")
+    }
     confirm(message.applied)
     if (message.number == received + 1) {
       received = message.number
       message.fields.foreach(report)
       if (message.address != null) frame.moved(message.address.nn)
+      if (message.reports.nonEmpty) guarded("on what the browser measured")(Property.batch(message.reports.foreach(tell)))
       if (message.event != null) fire(message, new RemoteEvent(message.event.nn, message.details))
     }
   }
@@ -181,6 +192,19 @@ private[ui] final class RemoteTree(
       if (!element.report(field.value)) element.repeat()
     }
   }
+
+  private def tell(report: RemoteMessage.Report): Unit = {
+    val found = recorder.watching(report.watch)
+    if (found != null) {
+      val watching = found.nn
+      if (watching.once) recorder.unwatch(watching)
+      guarded(s"on what the browser told of <${watching.nodes.head.tagName}>")(watching.report(report.values))
+    }
+  }
+
+  private def guarded(where: String)(body: => Unit): Unit =
+    try body
+    catch { case NonFatal(error) => errors.handle(error, where) }
 
   // The way is the one the event found, as in a browser: an element that a handler takes out of the page keeps its number
   // until the turn ends, and hears of the event if it listens still. A control that is disabled swallows what is done to
@@ -211,8 +235,7 @@ private[ui] final class RemoteTree(
     if (heard.rule.admits(told)) {
       if (heard.rule.prevents) event.isPrevented = true
       if (heard.rule.stops) event.isStopped = true
-      try heard.handler(told)
-      catch { case NonFatal(error) => errors.handle(error, s"on ${event.name}") }
+      guarded(s"on ${event.name}")(heard.handler(told))
     }
   }
 }

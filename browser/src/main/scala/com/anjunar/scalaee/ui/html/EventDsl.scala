@@ -1,7 +1,7 @@
 package com.anjunar.scalaee.ui.html
 
 import com.anjunar.scalaee.property.{ReadOnlyProperty, Subscription}
-import com.anjunar.scalaee.ui.browser.{EventRule, UiEvent}
+import com.anjunar.scalaee.ui.browser.{ElementSize, EventRule, UiEvent}
 import org.scalajs.dom
 
 trait EventDsl {
@@ -31,6 +31,12 @@ trait EventDsl {
   /** Listens at the window, as long as this component lives. */
   def onWindowHandler(eventName: String, rule: EventRule | ReadOnlyProperty[EventRule])(handler: UiEvent => Unit): Unit = ()
 
+  /** Hears how large this component's element is, as long as the component lives. */
+  def onSizeHandler(handler: ElementSize => Unit): Unit = ()
+
+  /** Hears whether this component's element is in sight, as long as the component lives. */
+  def onVisibleHandler(handler: Boolean => Unit): Unit = ()
+
 }
 
 object EventDsl {
@@ -57,6 +63,16 @@ object EventDsl {
       componentDsl: EventDsl
   ): Unit =
     componentDsl.onWindowHandler(eventName, rule)(handler)
+
+  /** Hears how large the browser shows the element, soon after it is there and then whenever that changes. In a page that
+    * runs on a server too (ARCHITECTURE 16.7).
+    */
+  def onSize(handler: ElementSize => Unit)(using componentDsl: EventDsl): Unit =
+    componentDsl.onSizeHandler(handler)
+
+  /** Hears whether any of the element is in sight, soon after it is there and then whenever that changes. */
+  def onVisible(handler: Boolean => Unit)(using componentDsl: EventDsl): Unit =
+    componentDsl.onVisibleHandler(handler)
 
   def onClick(handler: UiEvent => Unit)(using componentDsl: EventDsl): Unit =
     componentDsl.onClickHandler(handler)

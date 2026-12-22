@@ -2,6 +2,7 @@ package com.anjunar.scalaee.ui.html
 
 import com.anjunar.scalaee.property.{ReadOnlyProperty, Subscription}
 import com.anjunar.scalaee.ui.browser.{
+  ElementSize,
   EventRule,
   HostElement,
   HostMutationGuard,
@@ -17,7 +18,6 @@ import com.anjunar.scalaee.ui.browser.{
 import com.anjunar.scalaee.ui.component.{ChildHost, HostNode, PhysicalComponent, UiThread}
 import org.scalajs.dom
 
-import scala.collection.mutable
 import scala.scalajs.js
 
 /** An HTML element (12.1, 19.1): what a component of 1.1.7 that declared a `tagName` extends now. It keeps that member,
@@ -35,8 +35,9 @@ abstract class ElementComponent
 
   val tagName: String
 
-  private val baseClasses = mutable.ArrayBuffer.empty[String]
-  private val userClasses = mutable.ArrayBuffer.empty[String]
+  // Lists: an element has few classes, and a page on a server is held with all its elements.
+  private var baseClasses = List.empty[String]
+  private var userClasses = List.empty[String]
   private var hostReady   = false
 
   def host: HostElement = _host match {
@@ -86,26 +87,24 @@ abstract class ElementComponent
   def addClass(name: String): Unit = {
     if (!baseClasses.contains(name)) {
       checkClassWrite()
-      baseClasses += name
+      baseClasses = baseClasses :+ name
       syncClasses()
     }
   }
 
   def removeClass(name: String): Unit = {
-    val idx = baseClasses.indexOf(name)
-    if (idx >= 0) {
+    if (baseClasses.contains(name)) {
       checkClassWrite()
-      baseClasses.remove(idx)
+      baseClasses = baseClasses.filterNot(_ == name)
       syncClasses()
     }
   }
 
-  def getClasses: Seq[String] = userClasses.toSeq
+  def getClasses: Seq[String] = userClasses
 
   def setClasses(names: Seq[String]): Unit = {
     checkClassWrite()
-    userClasses.clear()
-    userClasses ++= names
+    userClasses = names.toList
     syncClasses()
   }
 
@@ -118,7 +117,7 @@ abstract class ElementComponent
     syncClasses()
 
   private def syncClasses(): Unit =
-    if (_host != null) host.setClassNames((baseClasses ++ userClasses).distinct.toSeq)
+    if (_host != null) host.setClassNames(if (userClasses.isEmpty) baseClasses else (baseClasses ::: userClasses).distinct)
 
   def classCondition(name: String, condition: ReadOnlyProperty[Boolean]): Unit =
     own(condition.observe { enabled =>
@@ -159,6 +158,12 @@ abstract class ElementComponent
       handler: UiEvent => Unit
   ): Unit =
     own(withPace(eventName, rule, handler)(host.onWindow(eventName, rule)))
+
+  override def onSizeHandler(handler: ElementSize => Unit): Unit =
+    own(host.onSize(size => dispatchEvent(handler(size))))
+
+  override def onVisibleHandler(handler: Boolean => Unit): Unit =
+    own(host.onVisible(isVisible => dispatchEvent(handler(isVisible))))
 
   /** Listens with `listen`, and hands `handler` as many of the events as the rule wants (16.4). */
   private def withPace(eventName: String, rule: EventRule | ReadOnlyProperty[EventRule], handler: UiEvent => Unit)(

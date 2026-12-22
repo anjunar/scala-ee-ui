@@ -19,7 +19,7 @@ import org.scalatest.matchers.should.Matchers
 import scala.collection.mutable
 import scala.concurrent.{ExecutionContext, Promise}
 
-/** Lists that turn their pages on the server, where nothing scrolls and nothing is measured (ARCHITECTURE 16.2). */
+/** Lists that turn their pages on the server, where nothing is measured (ARCHITECTURE 16.2). */
 class RemotePagingSpec extends AnyFlatSpec with Matchers {
 
   /** A list of a hundred that loads by the range, each request when the test says so. */
@@ -55,18 +55,21 @@ class RemotePagingSpec extends AnyFlatSpec with Matchers {
     "table" -> (source =>
       TableView.tableView[String](source) {
         summon[TableView[String]].pageSizeProperty.set(10)
+        paging = true
         column[String, String]("Name") { cell { item => text(item) {} } }
       }
     ),
     "list" -> (source =>
       VirtualListView.virtualList[String](source) {
         summon[VirtualListView[String]].pageSizeProperty.set(10)
+        VirtualListView.paging = true
         VirtualListView.cellRenderer = (item: String | Null, _: Int) => text(if (item == null) "?" else item.nn) {}
       }
     ),
     "grid" -> (source =>
       DataGrid.dataGrid[String](source) {
         summon[DataGrid[String]].pageSizeProperty.set(10)
+        DataGrid.paging = true
         DataGrid.cellRenderer = (item: String | Null, _: Int) => text(if (item == null) "?" else item.nn) {}
       }
     )
@@ -143,6 +146,7 @@ class RemotePagingSpec extends AnyFlatSpec with Matchers {
           table = tableView[String](ListProperty((0 until 100).map(i => s"Member $i.")*)) {
             crawlable = true
             crawlId = "members"
+            paging = true
             column[String, String]("Name") { cell { item => text(item) {} } }
           }
         }

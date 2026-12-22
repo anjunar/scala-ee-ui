@@ -1,6 +1,7 @@
 package com.anjunar.scalaee.ui.remote
 
-import com.anjunar.scalaee.ui.browser.{EventRule, HostElement, UiBrowser}
+import com.anjunar.scalaee.property.Subscription
+import com.anjunar.scalaee.ui.browser.{EventRule, HostElement, UiBrowser, Watch}
 import com.anjunar.scalaee.ui.component.{AbstractComponent, Runtime, UiEnvironment, UiErrorHandler}
 import com.anjunar.scalaee.ui.html.{DocumentHead, ElementComponent, HeadEntry}
 import com.anjunar.scalaee.ui.i18n.I18nRuntime
@@ -14,7 +15,16 @@ import scala.collection.mutable
   */
 final class ShownPage {
   val screen       = new SsrHostElement("div")
-  val player       = new Player(screen, (_, _, _, _) => (), frame)
+  private lazy val senses: Player.Senses = new Player.Senses {
+    def watch(number: Int, kind: Int, nodes: List[HostElement], numbers: List[Double]): Subscription = {
+      watches += number -> new ShownWatch(kind, nodes, numbers)
+      Subscription.onClose { val _ = watches.remove(number) }
+    }
+  }
+  val player       = new Player(screen, (_, _, _, _) => (), frame, senses)
+
+  /** What the page has the browser look after, by number, in the order in which it began. */
+  val watches: mutable.LinkedHashMap[Int, ShownWatch] = mutable.LinkedHashMap.empty
   private var sent = 0
 
   /** What the page did with what is around it. */
@@ -97,17 +107,30 @@ final class ShownPage {
       }
     stoppedAt = 0
     while (node != null) { pass(node.nn.id, node.nn); node = node.nn.parentElement }
-    pass(Protocol.Window, origin)
+    pass(Protocol.Window, window)
     isPrevented = told.isPrevented
     if (path.isEmpty) null
     else raw(takeEdits(), event, told.details, path.flatMap((id, rule) => List(id, rule)).toSeq*)
   }
   private var stoppedAt = 0
 
+  /** Around everything there is. */
+  private lazy val window = new RemoteElement(new Recorder(false), "window")
+
   private def takeEdits(): List[(Int, Int, String | Boolean)] = {
     val taken = List.newBuilder[(Int, Int, String | Boolean)]
     player.takeEdits(0)((id, edits, value) => taken += ((id, edits, value)))
     taken.result()
+  }
+
+  /** The numbers of the watches of this kind at `node`. */
+  def watching(kind: Int, node: ElementComponent): Seq[Int] =
+    watches.collect { case (number, watch) if watch.kind == kind && (watch.nodes.head eq shown(node)) => number }.toSeq
+
+  /** What the browser has measured, each with the number of its watch first. */
+  def reports(told: Seq[Double]*): String = {
+    sent += 1
+    told.map(_.mkString("[", ",", "]")).mkString(s"[$sent,${player.applied},[],[", ",", "]]")
   }
 
   /** What the fields hold, without an event. */
@@ -164,6 +187,9 @@ final class ShownPage {
   }
 }
 
+/** Something that the browser looks after at these nodes. */
+final class ShownWatch(val kind: Int, val nodes: List[HostElement], val numbers: List[Double])
+
 /** A page and the browser that shows it, without a wire: every turn's batch is played at once. */
 final class PlayedPage(anchors: Boolean = false, language: I18nRuntime = I18nRuntime.Identity, address: String = "/") {
   val errors  = mutable.ArrayBuffer.empty[String]
@@ -217,6 +243,26 @@ final class PlayedPage(anchors: Boolean = false, language: I18nRuntime = I18nRun
     val message = browser.message(target, event, details*)
     if (message != null) receive(message.nn)
     message != null
+  }
+
+  /** The browser tells what a watch of this kind at `node` found. */
+  def tells(node: ElementComponent, kind: Int, numbers: Double*): Unit = {
+    val watches = browser.watching(kind, node)
+    require(watches.nonEmpty, s"The page watches nothing of the kind $kind there.")
+    receive(browser.reports(watches.map(_.toDouble +: numbers)*))
+  }
+
+  /** The browser shows `node` as large as this. */
+  def sized(node: ElementComponent, width: Double, height: Double): Unit = tells(node, Watch.Size, width, height, width, height)
+
+  /** The user has scrolled `node` to here. */
+  def scrolls(node: ElementComponent, top: Double, left: Double = 0): Boolean = happens(node, "scroll", top, left)
+
+  /** What the last batch wants the browser to do: node, command, and a number if the command has one. */
+  def commands: Seq[Seq[Int]] = {
+    val batch = Wire.values(Wire.parse(batches.last))
+    (2 until batch.length).map(index => Wire.values(batch(index))).filter(op => op(0) == Protocol.Command.toDouble)
+      .map(op => (1 until op.length).map(index => op(index).asInstanceOf[Double].toInt))
   }
 
   def click(target: ElementComponent, modifiers: Int = 0): Boolean = happens(target, "click", 0, modifiers, 1, 2)

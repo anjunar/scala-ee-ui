@@ -4,12 +4,10 @@ import com.anjunar.scalaee.ui.component.{AbstractComponent, AbstractCustomCompon
 import com.anjunar.scalaee.ui.dsl.DslLayer
 import com.anjunar.scalaee.ui.html.EventDsl.declare
 import com.anjunar.scalaee.ui.html.StyleDsl.*
-import com.anjunar.scalaee.ui.browser.{DomNodes, EventRule, Rendering}
+import com.anjunar.scalaee.ui.browser.{AnchorPlace, DomNodes, EventRule, Rendering, Watch}
 import com.anjunar.scalaee.ui.html.ElementComponent
 import com.anjunar.scalaee.property.{Subscription, Property, ReadOnlyProperty}
 import org.scalajs.dom
-
-import scala.scalajs.js
 
 final class Overlay private[viewport] (conf: Viewport.OverlayConf) extends ElementComponent {
   override val tagName: String = "div"
@@ -29,98 +27,26 @@ final class Overlay private[viewport] (conf: Viewport.OverlayConf) extends Eleme
   override def afterCompose(): Unit =
     if (Rendering.isBrowser(using this)) {
       (conf.anchor, DomNodes.option(host)) match {
-        case (Some(anchor), Some(element: dom.HTMLElement)) => own(followAnchor(element, anchor))
+        case (Some(anchor), Some(element: dom.HTMLElement)) => own(place.follow(element, anchor)(conf.effectiveWidthProperty.set))
         case _                                               => ()
       }
-    }
+    } else if (conf.anchorHost.nonEmpty)
+      own(host.watch(Watch.Anchor, conf.anchorHost.toList, place.numbers) { told =>
+        environment.dispatch(conf.effectiveWidthProperty.set(told(0)))
+      })
 
-  private def followAnchor(
-      overlayElement: dom.HTMLElement,
-      anchorElement: dom.HTMLElement
-  ): Subscription = {
-    var disposed                    = false
-    var animationFrame: Option[Int] = None
-
-    def applyPosition(): Unit = {
-      if (disposed) return
-
-      val anchorRect     = anchorElement.getBoundingClientRect()
-      val viewportWidth  = dom.window.innerWidth.toDouble
-      val viewportHeight = dom.window.innerHeight.toDouble
-      val resolvedWidth  = conf.widthPx.getOrElse(anchorRect.width)
-      conf.effectiveWidthProperty.set(resolvedWidth)
-
-      val desiredLeft = anchorRect.left + conf.offsetXPx
-      val minLeft     = conf.marginViewportPx
-      val maxLeft     = viewportWidth - resolvedWidth - conf.marginViewportPx
-      val left        =
-        if (maxLeft <= minLeft) minLeft
-        else desiredLeft.max(minLeft).min(maxLeft)
-
-      val measuredHeight =
-        Option
-          .when(overlayElement.offsetHeight > 0)(overlayElement.offsetHeight.toDouble)
-          .getOrElse(0.0)
-      val belowTop     = anchorRect.bottom + conf.offsetYPx
-      val aboveTop     = anchorRect.top - measuredHeight - conf.offsetYPx
-      val preferredTop =
-        if (conf.flipY && measuredHeight > 0) {
-          val spaceBelow = viewportHeight - belowTop - conf.marginViewportPx
-          val spaceAbove = anchorRect.top - conf.marginViewportPx
-          if (spaceBelow < measuredHeight && spaceAbove > spaceBelow) aboveTop else belowTop
-        } else belowTop
-      val top =
-        Overlay.clampTop(preferredTop, measuredHeight, viewportHeight, conf.marginViewportPx)
-
-      overlayElement.style.left = s"${left}px"
-      overlayElement.style.top = s"${top}px"
-
-      conf.widthPx match {
-        case Some(width) =>
-          overlayElement.style.width = s"${width}px"
-          overlayElement.style.removeProperty("min-width")
-        case None =>
-          overlayElement.style.removeProperty("width")
-          overlayElement.style.minWidth = s"${resolvedWidth}px"
-      }
-      conf.minWidthPx.foreach(width => overlayElement.style.minWidth = s"${width}px")
-      conf.maxHeightPx match {
-        case Some(height) => overlayElement.style.maxHeight = s"${height}px"
-        case None         => overlayElement.style.removeProperty("max-height")
-      }
-    }
-
-    def schedulePosition(): Unit =
-      if (!disposed && animationFrame.isEmpty) {
-        animationFrame = Some(
-          dom.window.requestAnimationFrame { _ =>
-            animationFrame = None
-            applyPosition()
-          }
-        )
-      }
-
-    val reposition: js.Function1[dom.Event, Unit] = _ => schedulePosition()
-
-    // Position immediately so the initial layout does not wait for a frame. Subsequent changes
-    // are event-driven; scroll is captured on the document because the anchor may live in a
-    // scrollable element rather than in the window itself. The overlay's own size is content, so
-    // it is observed: the first measurement happens before the content has laid out.
-    applyPosition()
-    dom.window.addEventListener("resize", reposition)
-    dom.window.addEventListener("scroll", reposition)
-    dom.document.addEventListener("scroll", reposition, true)
-    val sizeObserver = new dom.ResizeObserver((_, _) => schedulePosition())
-    sizeObserver.observe(overlayElement)
-
-    Subscription.onClose {
-      disposed = true
-      animationFrame.foreach(dom.window.cancelAnimationFrame)
-      sizeObserver.disconnect()
-      dom.window.removeEventListener("resize", reposition)
-      dom.window.removeEventListener("scroll", reposition)
-      dom.document.removeEventListener("scroll", reposition, true)
-    }
+  private def place: AnchorPlace = {
+    def orAbsent(length: Option[Double]): Double = length.getOrElse(AnchorPlace.Absent)
+    new AnchorPlace(
+      orAbsent(conf.widthPx),
+      conf.offsetXPx,
+      conf.offsetYPx,
+      orAbsent(conf.minWidthPx),
+      orAbsent(conf.maxHeightPx),
+      conf.marginViewportPx,
+      conf.flipY,
+      conf.alignsEnd
+    )
   }
 }
 
@@ -135,10 +61,7 @@ object Overlay {
       height: Double,
       viewportHeight: Double,
       margin: Double
-  ): Double = {
-    val maximum = math.max(margin, viewportHeight - height - margin)
-    preferred.max(margin).min(maximum)
-  }
+  ): Double = AnchorPlace.clampTop(preferred, height, viewportHeight, margin)
 
   def overlay(
       body: Overlay ?=> Unit
@@ -173,12 +96,13 @@ object Overlay {
   ) extends AbstractCustomComponent {
     override def compose(): Unit = {
       // The anchor is the nearest element above the registration (1.x `Runtime.nearestPhysicalParent`).
-      val anchor = Iterator
+      val around = Iterator
         .iterate(parent)(_.flatMap(_.parent))
         .takeWhile(_.nonEmpty)
         .flatten
-        .collectFirst { case element: ElementComponent => element }
-        .flatMap(element => DomNodes.option(element.host))
+        .collectFirst { case element: ElementComponent => element.host }
+      val anchor = around
+        .flatMap(DomNodes.option)
         .collect { case element: dom.HTMLElement => element }
       val initialWidth = widthPx.orElse(anchor.map(_.getBoundingClientRect().width)).getOrElse(0.0)
       val registration = new Viewport.OverlayConf(
@@ -187,6 +111,7 @@ object Overlay {
         widthPx = widthPx,
         effectiveWidthProperty = Property(initialWidth)
       )
+      registration.anchorHost = around
       Viewport.addOverlay(registration)(using this)
       own(Subscription.onClose(Viewport.closeOverlay(registration)))
     }

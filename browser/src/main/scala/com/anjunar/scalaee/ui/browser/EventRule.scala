@@ -81,6 +81,12 @@ final class EventRule private[ui] (
     */
   def oneAtATime: EventRule = withFlag(OneAtATime)
 
+  /** Not with Alt, which has a meaning of its own with the arrow keys: the way back. Ctrl and Meta stay allowed. */
+  private[ui] def withoutAlt: EventRule = withFlag(NoAlt)
+
+  /** Only with Ctrl or Meta: Ctrl+A, and on a Mac Cmd+A. */
+  private[ui] def withShortcut: EventRule = withFlag(Shortcut)
+
   /** Only at a link of the application itself that opens in this window: a router's (`RouterLink`). */
   private[ui] def onAppLink: EventRule = withFlag(OnAppLink)
 
@@ -103,7 +109,9 @@ final class EventRule private[ui] (
       (keys.isEmpty || keys.contains(event.key)) &&
       (!has(Plain) || !(event.ctrl || event.alt || event.meta || event.isComposing || event.isPrevented)) &&
       (!has(Primary) || !(event.button > 0 || event.ctrl || event.alt || event.meta || event.shift || event.isPrevented)) &&
-      (!has(NoRepeat) || !event.isRepeated)
+      (!has(NoRepeat) || !event.isRepeated) &&
+      (!has(NoAlt) || !(event.alt || event.isComposing || event.isPrevented)) &&
+      (!has(Shortcut) || event.ctrl || event.meta)
 
   /** Whether the rule lets through where the event comes from. Only the browser that has the elements can tell. */
   private[ui] def reaches(event: UiEvent, host: HostElement): Boolean =
@@ -128,7 +136,7 @@ final class EventRule private[ui] (
   override def toString: String = {
     def said(flag: Int, name: String) = if (has(flag)) name else ""
     (if (isNever) "never" else if (has(Primary)) "PrimaryClick" else if (keys.isEmpty) "any" else keys.mkString("Keys(", ", ", ")")) +
-      said(Plain, ".plain") + said(OnlySelf, ".onlySelf") + said(NoRepeat, ".noRepeat") + said(OnAppLink, ".onAppLink") +
+      said(Plain, ".plain") + said(OnlySelf, ".onlySelf") + said(NoRepeat, ".noRepeat") + said(OnAppLink, ".onAppLink") + said(NoAlt, ".withoutAlt") + said(Shortcut, ".withShortcut") +
       said(Debounce, s".debounce($pace ms)") + said(Throttle, s".throttle($pace ms)") + said(OneAtATime, ".oneAtATime") +
       said(Prevent, ".prevent") + said(Stop, ".stop") + (if (ignored.isEmpty) "" else s".ignoreInside($ignored)")
   }
@@ -147,6 +155,8 @@ object EventRule {
   private[ui] final val Debounce   = 512
   private[ui] final val Throttle   = 1024
   private[ui] final val OneAtATime = 2048
+  private[ui] final val NoAlt      = 4096
+  private[ui] final val Shortcut   = 8192
 
   /** The rule that holds at this moment. */
   private[ui] def now(rule: EventRule | ReadOnlyProperty[EventRule]): EventRule = rule match {
@@ -204,6 +214,8 @@ private[browser] object NativeEvent {
 
   def flag(raw: Any, name: String): Boolean = member(raw, name) == true
 
+  def numberOfListener(raw: Any, name: String): Double = number(member(raw, "currentTarget"), name, 0)
+
   /** What the event's listening element holds. */
   def ofListener(raw: Any, name: String): Any = member(member(raw, "currentTarget"), name)
 
@@ -221,8 +233,9 @@ private[browser] object NativeEvent {
         val found    = target.applyDynamic("closest")(selector)
         val listener = member(raw, "currentTarget")
         // A match around the listening element is not inside it, and the element itself is not either.
+        // Everything is inside the window, which is no node that could be asked for.
         found != null && !js.isUndefined(found) &&
-        (listener == null || js.typeOf(found.selectDynamic("contains")) != "function" ||
+        (listener == null || member(listener, "window") == listener || js.typeOf(found.selectDynamic("contains")) != "function" ||
           !found.applyDynamic("contains")(listener.asInstanceOf[js.Any]).asInstanceOf[Boolean])
       }
     }

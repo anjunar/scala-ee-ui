@@ -26,16 +26,20 @@ package com.anjunar.scalaee.ui.remote
   * `[applied]` alone says that the browser has shown the batches up to this number, and gets no answer. It goes out when
   * [[ConfirmAfter]] has come since the last word, so that a page that changes by itself goes on.
   *
+  * `[number, applied, [field...], [[watch, number...], ...]]` tells how the things are now that the page has the browser
+  * watch, each with as many numbers as its kind has ([[com.anjunar.scalaee.ui.browser.Watch]]).
+  *
   * After the event and what it says of itself comes its way through the page, from the inside to the outside: every node
   * that listens and the rule under which it does, 0 for none. The way is one message, so that the page's handlers run one
   * after the other and one of them can stop the rest, as in a browser. The details are `[key, modifiers]` for a key,
-  * `[button, modifiers, x, y]` for a mouse or a pointer, -1 for no button, and nothing else; the modifiers are a sum of [[Shift]], [[Ctrl]],
+  * `[button, modifiers, x, y]` for a mouse or a pointer, -1 for no button, `[top, left]` for a `scroll`, and
+  * nothing else; the modifiers are a sum of [[Shift]], [[Ctrl]],
   * [[Alt]] and [[Meta]].
   */
 private[ui] object Protocol {
 
   /** Player and server have to be of one version. */
-  final val Version = 2
+  final val Version = 3
 
   /** `[0, parent, before, node...]`: nodes that go into `parent`, in this order, before its child `before`, or at the end
     * for 0.
@@ -94,6 +98,25 @@ private[ui] object Protocol {
 
   /** `[14, address]`: the browser loads a file from there, and the page stays. */
   final val Download = 14
+
+  /** `[16, watch, kind, [node...], [number...]]`: the browser looks after something by itself at these nodes and tells of
+    * it, a kind of [[com.anjunar.scalaee.ui.browser.Watch]]; `[16, watch]`: it does so no longer. It ends as well when one
+    * of the nodes goes, and then the page begins it anew under the same number once they are all there again.
+    */
+  final val Watching = 16
+
+  /** `[17, node, command]` or `[17, node, command, number]`: the browser does something with the node, one of the commands
+    * below. After what the batch changes, in this order.
+    */
+  final val Command = 17
+
+  /** The commands: [[com.anjunar.scalaee.ui.browser.HostElement]] has them as methods. */
+  final val Focus       = 1
+  final val SelectText  = 2
+  final val ScrollTop   = 3
+  final val ScrollLeft  = 4
+  final val ScrollTopBy = 5
+  final val Reveal      = 6
 
   /** `[15, address, ways]`: the page is to be left for the one at this address, through the history if it was opened from
     * there. The browser says where it is then. The last operation of a batch.

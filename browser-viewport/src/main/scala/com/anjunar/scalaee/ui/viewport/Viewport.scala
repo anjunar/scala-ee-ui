@@ -7,7 +7,7 @@ import com.anjunar.scalaee.ui.dsl.DslLayer.{render, renderInto}
 import com.anjunar.scalaee.ui.html.StyleDsl.*
 import com.anjunar.scalaee.ui.html.Div
 import com.anjunar.scalaee.ui.html.Div.div
-import com.anjunar.scalaee.ui.browser.DomNodes
+import com.anjunar.scalaee.ui.browser.{DomNodes, HostElement, WindowPlace}
 import com.anjunar.scalaee.property.{ListProperty, Property, ReadOnlyProperty, Subscription, Subscriptions}
 import com.anjunar.scalaee.ui.html.ElementComponent
 import com.anjunar.scalaee.ui.statement.foreach
@@ -121,6 +121,8 @@ final class Viewport extends ElementComponent {
       case None =>
         conf.leftPx.set(cascade)
         conf.topPx.set(cascade)
+        // The browser that shows a page on a server puts the window where it belongs, and tells the place.
+        conf.place(cascade)
     }
   }
 
@@ -176,23 +178,8 @@ final class Viewport extends ElementComponent {
   private def visibleArea: Option[Viewport.VisibleArea] =
     DomNodes.option(host) match {
       case Some(element: dom.HTMLElement) =>
-        val rect         = element.getBoundingClientRect()
-        val clientLeft   = rect.left + element.clientLeft
-        val clientTop    = rect.top + element.clientTop
-        val root         = dom.document.documentElement
-        val visibleLeft  = math.max(0.0, clientLeft)
-        val visibleTop   = math.max(0.0, clientTop)
-        val visibleRight = math.min(root.clientWidth.toDouble, clientLeft + element.clientWidth)
-        val visibleBottom =
-          math.min(root.clientHeight.toDouble, clientTop + element.clientHeight)
-        Some(
-          Viewport.VisibleArea(
-            left = visibleLeft - clientLeft + element.scrollLeft,
-            top = visibleTop - clientTop + element.scrollTop,
-            width = math.max(0.0, visibleRight - visibleLeft),
-            height = math.max(0.0, visibleBottom - visibleTop)
-          )
-        )
+        val part = WindowPlace.visiblePart(element)
+        Some(Viewport.VisibleArea(left = part(0), top = part(1), width = part(2), height = part(3)))
       case _ => None
     }
 
@@ -320,7 +307,7 @@ object Viewport {
   private[viewport] val windowFadeOutMs = 300
   private val windowBaseOffsetPx        = 72.0
   private val windowStepPx              = 28.0
-  private val windowMarginPx            = 8.0
+  private val windowMarginPx            = WindowPlace.Margin
 
   private[viewport] final case class VisibleArea(
       left: Double,
@@ -334,20 +321,17 @@ object Viewport {
       */
     def place(offset: Double, size: Double, horizontal: Boolean): Double = {
       val (start, extent) = if (horizontal) (left, width) else (top, height)
-      val maxOffset       = math.max(windowMarginPx, extent - size - windowMarginPx)
-      start + math.min(offset, maxOffset)
+      WindowPlace.place(start, extent, offset, size)
     }
 
     def center(size: Double, horizontal: Boolean): Double = {
       val (start, extent) = if (horizontal) (left, width) else (top, height)
-      start + math.max(windowMarginPx, (extent - size) / 2)
+      WindowPlace.center(start, extent, size)
     }
 
     def clamp(position: Double, size: Double, horizontal: Boolean): Double = {
       val (start, extent) = if (horizontal) (left, width) else (top, height)
-      val minimum         = start + windowMarginPx
-      val maximum         = start + math.max(windowMarginPx, extent - size - windowMarginPx)
-      position.max(minimum).min(maximum)
+      WindowPlace.clamp(start, extent, position, size)
     }
   }
 
@@ -425,6 +409,9 @@ object Viewport {
   ) extends OwnedConf {
     private[viewport] var userPositioned: Boolean = false
 
+    /** Has a browser far away place the window, with this offset if it is not centered. */
+    private[viewport] var place: Double => Unit = _ => ()
+
     /** The removal a close scheduled for after the fade-out, until it ran or was cancelled. */
     private[viewport] var pendingRemoval: Subscription = Subscription.empty
     val widthProperty: Property[Double]              = Property(widthPx.toDouble)
@@ -461,7 +448,14 @@ object Viewport {
       val marginViewportPx: Double = 8.0,
       val flipY: Boolean = true,
       val zIndex: Int = 90000
-  ) extends OwnedConf
+  ) extends OwnedConf {
+
+    /** The anchor as any backend has it; a page on a server has no `anchor`. */
+    private[ui] var anchorHost: Option[HostElement] = None
+
+    /** Whether the overlay ends where its anchor does. */
+    private[ui] var alignsEnd: Boolean = false
+  }
 
   object WindowConf {
     def apply(

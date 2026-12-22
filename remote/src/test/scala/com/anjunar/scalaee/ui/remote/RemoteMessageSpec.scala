@@ -20,6 +20,13 @@ class RemoteMessageSpec extends AnyFlatSpec with Matchers {
     RemoteMessage.parse("[1,0,[]]").event shouldBe null
   }
 
+  it should "be read with what the browser measured" in {
+    val message = RemoteMessage.parse("[3,2,[],[[5,120.5,40],[7,1]]]")
+    message.reports.map(report => (report.watch, report.values)) shouldBe Vector((5, Vector(120.5, 40.0)), (7, Vector(1.0)))
+    message.event shouldBe null
+    message.address shouldBe null
+  }
+
   it should "be refused when no player sends it" in {
     Seq(
       "", "[", "null", "{}", "\"x\"", "[]", "[0]", "[1.5]", "[\"1\"]", "[1,0]", "[1,0,[],2]", "[1,0,null]", "[1,0,{}]",
@@ -28,6 +35,8 @@ class RemoteMessageSpec extends AnyFlatSpec with Matchers {
       "[1,0,[],\"click\"]", "[1,0,[],\"click\",[]]", "[1,0,[],\"click\",[],2]", "[1,0,[],\"click\",[],2,0,3]",
       "[1,0,[],\"\",[],2,0]", "[1,0,[],2,[],2,0]", "[1,0,[],\"click\",0,2,0]", "[1,0,[],\"click\",{},2,0]",
       "[1,0,[],\"click\",[null],2,0]", "[1,0,[],\"click\",[true],2,0]", "[1,0,[],\"click\",[[1]],2,0]",
+      "[1,0,[],[]]", "[1,0,[],[1]]", "[1,0,[],[[]]]", "[1,0,[],[[1]]]", "[1,0,[],[[0,1]]]", "[1,0,[],[[1.5,1]]]", "[1,0,[],[[1,\"1\"]]]",
+      "[1,0,[],[[1,null]]]", "[1,0,[],[[1,1]],2]", "[1,0,[],{}]",
       "[1,0,[],\"click\",[],0,0]", "[1,0,[],\"click\",[],2,-1]", "[1,0,[],\"click\",[],2,\"0\"]"
     ).foreach(text => withClue(text)(a[RemoteProtocolException] should be thrownBy RemoteMessage.parse(text)))
   }
