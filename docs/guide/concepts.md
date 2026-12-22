@@ -89,6 +89,10 @@ element, `prevent` and `stop` are `preventDefault()` and `stopPropagation()`. A 
 page's state. The handler reads `event.key`, `event.shift`, `event.button`, `event.value`, `event.checked` and the like;
 `event.raw` is the browser's own event, for code that runs in a browser only.
 
+A rule also says how often: `debounce(300.millis)` tells the last event after a pause, for a search while the user types,
+`throttle(100.millis)` one in each interval, and `oneAtATime` none before the last one is done, for a button that pays on a
+page on a server.
+
 The same can be written with `preventDefault()` in the handler as long as the page runs in the browser. On a page that
 runs on a server the browser has gone on when the handler hears of the event, so there the rule is the only way.
 

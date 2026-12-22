@@ -131,7 +131,7 @@ final class LivePageView(container: dom.Element) {
       val pace =
         if (rule.isDebounced) -rule.pace
         else if (rule.isThrottled) rule.pace
-        else if (Runs.contains(name)) RunPace
+        else if (isRun(name)) RunPace
         else 0
       happening.nn.add(pace, id, number)
     }
@@ -141,7 +141,7 @@ final class LivePageView(container: dom.Element) {
   private def settle(): Unit = if (happening != null) {
     val event = happening.nn
     happening = null
-    if (!isSuspended || Lasting.contains(event.name)) {
+    if (!isSuspended || isLasting(event.name)) {
       event.ways.foreach(way => if (way.pace != 0) wait(event, way))
       event.ways.foreach(way => if (way.pace == 0) {
         runs.foreach(_.go())
@@ -205,7 +205,7 @@ final class LivePageView(container: dom.Element) {
     val node  = way.stops(0)
     val known = runs.find(run => run.node == node && run.name == event.name && run.pace == way.pace)
     val run   = if (known.isEmpty) new Run(node, event.name, way.pace) else known.get
-    runs = runs.filter(other => !(other eq run)) ::: List(run)
+    runs = runs.filter(other => !(other eq run)) ::: run :: Nil
     run.take(event, way)
   }
 
@@ -225,10 +225,10 @@ final class LivePageView(container: dom.Element) {
     val message = js.Array[js.Any](sent, event.applied, fields, event.name, event.details)
     way.stops.foreach(number => { val _ = message.push(number) })
     val told = new Told(sent, js.JSON.stringify(message), way, event.element(container))
-    unanswered = unanswered ::: List(told)
+    unanswered = unanswered ::: told :: Nil
     if (event.applied == player.applied) unconfirmed = 0
     if (send != null) send.nn(told.message)
-    if (!Lasting.contains(event.name)) { val _ = later(ReactAfter)(if (told.number > answered) mark(told)) }
+    if (!isLasting(event.name)) { val _ = later(ReactAfter)(if (told.number > answered) mark(told)) }
   }
 
   private def mark(told: Told): Unit = {
@@ -257,13 +257,17 @@ object LivePageView {
   final val WaitingAttribute = "data-remote-waiting"
 
   /** What comes in runs of which only the last counts, whether its listener's rule says so or not. */
-  private val Runs: List[String] = List(
-    "input", "scroll", "wheel", "pointermove", "mousemove", "touchmove", "drag", "dragover", "resize", "selectionchange",
-    "timeupdate", "progress"
-  )
+  private def isRun(name: String): Boolean = name match {
+    case "input" | "scroll" | "wheel" | "pointermove" | "mousemove" | "touchmove" | "drag" | "dragover" | "resize" |
+        "selectionchange" | "timeupdate" | "progress" => true
+    case _ => false
+  }
 
   /** What tells how something is now, not that the user wants something done. */
-  private val Lasting: List[String] = Runs ::: List("change", "focus", "blur", "focusin", "focusout", "toggle", "select")
+  private def isLasting(name: String): Boolean = name match {
+    case "change" | "focus" | "blur" | "focusin" | "focusout" | "toggle" | "select" => true
+    case _                                                                          => isRun(name)
+  }
 
   /** Between two of a run, in milliseconds; on a slow connection the answer to the one before takes longer. */
   private final val RunPace = 50
@@ -286,7 +290,7 @@ object LivePageView {
     def add(pace: Int, node: Int, rule: Int): Unit = {
       val known = ways.find(_.pace == pace)
       val way   = if (known.isEmpty) new Way(pace) else known.get
-      if (known.isEmpty) ways = ways ::: List(way)
+      if (known.isEmpty) ways = ways ::: way :: Nil
       val _ = way.stops.push(node, rule)
     }
 
