@@ -8,6 +8,13 @@ Scala EE UI follows semantic versioning from 1.0.0 ([docs/compatibility.md](docs
   mounted on the JVM, each turn of the page writes what it changed as one small batch, and a player of 25 KB shows it in
   the browser. It goes on over another connection where it was, and nothing is lost or done twice. Scala EE Remote carries
   the messages (ARCHITECTURE 16.2, 16.4).
+- **A page on a server goes to addresses** (`scala-ee-ui-remote`): its router drives the browser's address, history and
+  scrolling, its `DocumentHead` the title and the head of the document, and it has the browser load a file
+  (`LivePage.download`). `PageFrame` says what becomes of it where the page is shown (ARCHITECTURE 16.5).
+- **`Router.back`, and routes that keep their page** (`scala-ee-ui-browser-router`): `Router.back(path)` leaves a form for
+  the list it was opened from, searched and scrolled as it was, or replaces it where it was opened from elsewhere.
+  `Route.lasting("/orders/*")(load)` loads one page for all addresses below it, which follows the address in
+  `UrlScope.changes` ([concepts](docs/guide/concepts.md)).
 - **Listeners say beforehand what they want** (`scala-ee-ui-browser`): `on("keydown", Keys("ArrowDown").plain
   .ignoreInside(EventRule.Fields).prevent) { … }`, `on("click", PrimaryClick.prevent) { … }`, a rule that follows a
   property, `declare("submit", EventRule.prevent)` without a handler, and `onWindow`. The browser prevents and stops at

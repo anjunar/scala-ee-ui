@@ -214,6 +214,12 @@ cannot be read (`/products/abc`) is answered as "not found" before a page loads 
 * `@At("/products/:id", inside = "products")` renders the page in the `routerOutlet()` of the page `products`.
 * `routerLink("https://...")` and routes with a path as text (`Route.view`) stay.
 
+**A form that is saved** goes back to the list with `Router.back(Pages(_.products()))`: through the browser's history if it
+was opened from there, so that the list is searched and scrolled as it was, and otherwise in place of the form.
+
+**A page that stays while the address changes**, for its tabs or for a part of the application that has its own router, is
+`Route.lasting("/orders/*")(load)`: loaded once, it reads the address in `UrlScope.current.get.changes`.
+
 ## Where the platforms differ
 
 * The widgets: `div`, `button`, `text` in the browser; `vbox`, `button`, `label` in JavaFX. The view is per platform,

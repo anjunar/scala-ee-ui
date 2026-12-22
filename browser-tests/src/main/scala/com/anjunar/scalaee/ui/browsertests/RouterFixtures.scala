@@ -81,4 +81,15 @@ object RouterFixtures {
   @JSExport def log(): js.Array[String] = events.toJSArray
 
   @JSExport def unmount(): Unit = hydration.abandon()
+
+  /** A list and an item of it, on the window's own history. */
+  @JSExport def open(target: dom.Element, address: String): Unit = {
+    val pages = Seq("/list", "/item").map(path => Route.view(path)(context => Future.successful(page(s"$path as ${context.url}"))))
+    router = new Router(pages, address)
+    val _ = UiBrowser.render(target)(router)
+  }
+
+  @JSExport def go(path: String): Unit = router.navigate(path)
+
+  @JSExport def leave(path: String): Unit = router.back(path)
 }
