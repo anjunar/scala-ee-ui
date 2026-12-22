@@ -75,6 +75,39 @@ same component is rendered to HTML with `UiServer.renderToString()(new Counter)`
 from 1.2 on, on the JVM and in its native image. For JavaFX the imports, the widgets and the mounting change
 (`FxRuntime.launch`); the state and the component's shape do not.
 
+## New in 1.2
+
+Not released yet; on `master`.
+
+The pages of an application can be a trait, and a link is a call of its page, which the compiler checks:
+
+```scala
+trait Pages:
+  @At("/")                        def tasks(filter: Filter = Filter()): Page
+  @At("/tasks/:id")               def task(id: UUID): Page
+  @At("/not-found", status = 404) def notFound: Page
+
+object Pages extends PageContract[Pages]
+
+routerLink(Pages(_.task(task.id.get))) { text(task.title) {} }   // /tasks/0193…
+```
+
+A server on the JVM renders the same pages, and `PageAnswers` sends along what its calls were answered, so that the browser asks
+for nothing twice. Or the page stays on the server: with **UI Remote** (`scala-ee-ui-remote`) its handlers run there, next to the
+database, and the browser shows it with a ready-made program of 7 KB, long tables included:
+
+```scala
+button("Add") {
+  onClick { _ =>
+    later:                                                       // after the handler, where waiting is allowed
+      database.session(Session.current.save(Task("Another")))
+  }
+}
+```
+
+[What 1.2 brings](https://github.com/anjunar/scala-ee-docs/blob/master/content/en/start/next.md) has the rest, and [UI Remote](https://github.com/anjunar/scala-ee-docs/blob/master/content/en/guides/ui/remote.md)
+a page of its own.
+
 ## Modules
 
 | Artifact | Platforms | Contents |
@@ -93,15 +126,15 @@ from 1.2 on, on the JVM and in its native image. For JavaFX the imports, the wid
 ## Documentation
 
 The family's documentation is one site, [docs.anjunar.com](https://docs.anjunar.com/en), which is itself written in
-Scala EE UI. It describes the 1.1 line, and the pages of the UI part run their examples.
+Scala EE UI. It describes the 1.1 line and marks what comes with 1.2, and the pages of the UI part run their examples.
 
 * [UI guide](https://docs.anjunar.com/en/guides/ui): components, state, elements, events, layout, statements, styles,
   then [forms](https://docs.anjunar.com/en/guides/ui/forms), the [router](https://docs.anjunar.com/en/guides/ui/router),
   [rendering on the server](https://docs.anjunar.com/en/guides/ui/rendering), tables and grids,
-  [calling the server](https://docs.anjunar.com/en/guides/ui/server-calls) and
-  [JavaFX](https://docs.anjunar.com/en/guides/ui/javafx).
+  [calling the server](https://docs.anjunar.com/en/guides/ui/server-calls),
+  [UI Remote](https://github.com/anjunar/scala-ee-docs/blob/master/content/en/guides/ui/remote.md) and [JavaFX](https://docs.anjunar.com/en/guides/ui/javafx).
 * [Moving from scalajs-ui 1.1](https://docs.anjunar.com/en/guides/ui/moving), and the rich text editor
-  [scalajs-ember 2.0](https://docs.anjunar.com/en/guides/ui/ember), which builds on UI.
+  [Ember](https://docs.anjunar.com/en/guides/ui/ember), which builds on UI.
 * [Quickstart](https://docs.anjunar.com/en/start/quickstart) and [tutorial](https://docs.anjunar.com/en/tutorial): a
   page with its server, from an empty directory to a complete application.
 * Reference: [modules](https://docs.anjunar.com/en/reference/modules).
