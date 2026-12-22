@@ -109,6 +109,10 @@ final class DomHostElement(private[ui] val node: dom.Element) extends HostElemen
     Subscription.onClose(node.removeEventListener(eventName, listener))
   }
 
+  override def focus(): Unit = {
+    val _ = node.asInstanceOf[js.Dynamic].applyDynamic("focus")()
+  }
+
   def renderHtml(): String = node.outerHTML
 
   private[ui] def newElement(tagName: String): HostElement =

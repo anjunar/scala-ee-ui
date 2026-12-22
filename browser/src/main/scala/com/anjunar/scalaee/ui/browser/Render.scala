@@ -1,5 +1,6 @@
 package com.anjunar.scalaee.ui.browser
 
+import com.anjunar.scalaee.property.Subscription
 import com.anjunar.scalaee.ui.component.{AbstractComponent, HostNode, PendingWork}
 import org.scalajs.dom
 
@@ -30,6 +31,23 @@ trait RenderRoot extends HtmlHost with PendingWork {
     * render without a window answers its own, as 1.x's test cursors did.
     */
   def browserUrl: Option[String] = if (isBrowser) RenderRoot.windowUrl() else None
+
+  /** The history of a browser that this process is not: that of a page that lives on a server (16.5). `null` where the
+    * tree is in its browser, or where it is rendered once and is gone.
+    */
+  private[ui] def remoteHistory: RemoteHistory | Null = null
+}
+
+/** The history of the browser that shows a tree of this server (16.5), as the router drives its own. */
+private[ui] trait RemoteHistory {
+  def push(url: String): Unit
+  def replace(url: String): Unit
+
+  /** Back and Forward: the browser is at the entry already, and `browserUrl` names it. */
+  def onPopState(listener: () => Unit): Subscription
+
+  /** To the element of that id, or to the top without one, once the browser shows what the tree is by then. */
+  def scrollTo(fragment: Option[String]): Unit
 }
 
 object RenderRoot {
@@ -113,6 +131,12 @@ private[ui] object RenderTree {
       }
     }
     null
+  }
+
+  /** The history of the browser that shows `component`'s tree, where that is another process. */
+  def remoteHistory(component: AbstractComponent): RemoteHistory | Null = {
+    val root = RenderTree.root(component)
+    if (root == null) null else root.remoteHistory
   }
 
   /** Whether `component` is in a browser render: the nearest node says so, the root where there is none. */

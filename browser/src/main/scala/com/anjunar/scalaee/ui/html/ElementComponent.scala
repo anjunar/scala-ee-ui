@@ -33,8 +33,8 @@ abstract class ElementComponent
 
   val tagName: String
 
-  private val baseClasses = mutable.ArrayBuffer.empty[String]
-  private val userClasses = mutable.ArrayBuffer.empty[String]
+  private val baseClasses = new mutable.ArrayBuffer[String](1)
+  private val userClasses = new mutable.ArrayBuffer[String](1)
   private var hostReady   = false
 
   def host: HostElement = _host match {
@@ -144,6 +144,24 @@ abstract class ElementComponent
 
   def onDisposable(eventName: String)(handler: UiEvent => Unit): Subscription =
     host.on(eventName)(event => dispatchEvent(handler(event)))
+
+  override def onInstead(eventName: String)(handler: UiEvent => Unit): Unit =
+    own(host.onInstead(eventName)(event => dispatchEvent(handler(event))))
+
+  override def onKeys(keys: Seq[String])(handler: UiEvent => Unit): Unit =
+    own(host.onKeys(keys)(event => dispatchEvent(handler(event))))
+
+  /** A click on a link that the application follows itself, see `HostElement.onFollow`. */
+  private[ui] def onFollow(handler: UiEvent => Unit): Unit =
+    own(host.onFollow(event => dispatchEvent(handler(event))))
+
+  /** Moves the keyboard focus to this element, once it is in a document that is shown: in a handler, or when the tree
+    * has been composed. Nothing happens in a page that a server renders once.
+    */
+  def focus(): Unit = {
+    UiThread.check("focus")(using this)
+    host.focus()
+  }
 
   private def dispatchEvent(body: => Unit): Unit =
     if (!isDisposed) environment.dispatch(body)

@@ -16,13 +16,25 @@ object Rendering {
     stream != null && stream.isOpen
   }
 
-  /** The URL the browser shows, path, query and fragment, as the render's root reports it; none on a server. */
-  def browserUrl(using component: AbstractComponent): Option[String] =
-    if (!isBrowser) None
-    else {
-      val root = RenderTree.root(component)
-      if (root == null) RenderRoot.windowUrl() else root.browserUrl
-    }
+  /** Whether the tree goes on living once it is shown: in a browser, or on a server for a browser that shows it (16).
+    * What a server renders once and forgets is not.
+    */
+  def isLive(using component: AbstractComponent): Boolean =
+    isBrowser || isRemote
+
+  /** Whether the tree lives on a server for a browser that shows it (16): nothing there can be measured. */
+  private[ui] def isRemote(using component: AbstractComponent): Boolean =
+    RenderTree.remoteHistory(component) != null
+
+  /** The URL the browser shows, path, query and fragment, as the render's root reports it; none for what a server
+    * renders once.
+    */
+  def browserUrl(using component: AbstractComponent): Option[String] = {
+    val root = RenderTree.root(component)
+    if (root != null) root.browserUrl
+    else if (isBrowser) RenderRoot.windowUrl()
+    else None
+  }
 
   def asyncContext(using component: AbstractComponent): Option[AsyncRenderContext] = {
     val root = RenderTree.root(component)

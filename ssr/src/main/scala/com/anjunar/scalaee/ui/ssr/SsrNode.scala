@@ -13,9 +13,9 @@ import scala.collection.mutable
   * A server node also answers whether another lies below it, which 1.x's mutation guard worked out
   * for it (UI2, D3).
   */
-private[ssr] trait SsrNode extends HtmlNode {
+private[ui] trait SsrNode extends HtmlNode {
   private[ssr] var siblingHint: Int                      = -1
-  private[ssr] var parentElement: Option[SsrHostElement] = None
+  private[ui] var parentElement: Option[SsrHostElement] = None
 
   final def underlying: Any    = this
   final def isBrowser: Boolean = false

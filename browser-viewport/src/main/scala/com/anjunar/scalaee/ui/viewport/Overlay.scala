@@ -32,7 +32,29 @@ final class Overlay private[viewport] (conf: Viewport.OverlayConf) extends Eleme
         case (Some(anchor), Some(element: dom.HTMLElement)) => own(followAnchor(element, anchor))
         case _                                               => ()
       }
+    } else if (Rendering.isRemote(using this)) conf.anchorComponent.foreach(anchor => own(placeAtAnchor(anchor)))
+
+  /** The place of an overlay whose page lives on a server (16.4), where nothing can be measured: the browser is told the
+    * rules of [[followAnchor]] in CSS and follows the anchor itself. The width is known to the browser alone.
+    */
+  private def placeAtAnchor(anchor: ElementComponent): Subscription = {
+    val name = s"--ui-${conf.id}"
+    anchor.setStyle("anchor-name", name)
+    setStyle("position", "fixed")
+    setStyle("position-anchor", name)
+    setStyle("left", s"calc(anchor(left) + ${conf.offsetXPx}px)")
+    setStyle("top", s"calc(anchor(bottom) + ${conf.offsetYPx}px)")
+    setStyle("right", "auto")
+    setStyle("bottom", "auto")
+    if (conf.flipY) setStyle("position-try-fallbacks", "flip-block")
+    conf.widthPx match {
+      case Some(width) => setStyle("width", s"${width}px")
+      case None        => setStyle("min-width", "anchor-size(width)")
     }
+    conf.minWidthPx.foreach(width => setStyle("min-width", s"${width}px"))
+    conf.maxHeightPx.foreach(height => setStyle("max-height", s"${height}px"))
+    Subscription.onClose { if (!anchor.isDisposed) anchor.removeStyle("anchor-name") }
+  }
 
   private def followAnchor(
       overlayElement: dom.HTMLElement,
@@ -173,11 +195,12 @@ object Overlay {
   ) extends AbstractCustomComponent {
     override def compose(): Unit = {
       // The anchor is the nearest element above the registration (1.x `Runtime.nearestPhysicalParent`).
-      val anchor = Iterator
+      val above = Iterator
         .iterate(parent)(_.flatMap(_.parent))
         .takeWhile(_.nonEmpty)
         .flatten
         .collectFirst { case element: ElementComponent => element }
+      val anchor = above
         .flatMap(element => DomNodes.option(element.host))
         .collect { case element: dom.HTMLElement => element }
       val initialWidth = widthPx.orElse(anchor.map(_.getBoundingClientRect().width)).getOrElse(0.0)
@@ -187,6 +210,7 @@ object Overlay {
         widthPx = widthPx,
         effectiveWidthProperty = Property(initialWidth)
       )
+      registration.anchorComponent = above
       Viewport.addOverlay(registration)(using this)
       own(Subscription.onClose(Viewport.closeOverlay(registration)))
     }

@@ -501,6 +501,57 @@ lazy val browserForms = projectMatrix
     settings = jsCompatibility ++ browserModule ++ Seq(platformSources("browser-forms", "scala-js"), platformTests("browser-forms", "scala-js"))
   )
 
+// Scala EE UI Remote (16): a page that lives on the server, and the browser only shows it. `remote-client` is the program
+// for the browser, the same for every application. It is not published: `remote` carries it as text, linked and
+// minified, so that an application on Remote needs no Scala.js of its own.
+lazy val remoteClient = projectMatrix
+  .in(file("remote-client"))
+  .withId("remote-client")
+  .settings(name := "scala-ee-ui-remote-client", publish / skip := true)
+  .jsPlatform(
+    scalaVersions = Seq(scalaV),
+    settings = Seq(
+      libraryDependencies             += "org.scala-js" %% "scalajs-dom" % scalajsDomV,
+      scalaJSUseMainModuleInitializer := true,
+      // 6 to 7 KB compressed instead of 16. Scala.js gives the Closure compiler up some day; whatever minifies then can stand here.
+      Compile / fullLinkJS / scalaJSLinkerConfig ~= closureCompiled
+    )
+  )
+@scala.annotation.nowarn("cat=deprecation")
+def closureCompiled(config: org.scalajs.linker.interface.StandardConfig): org.scalajs.linker.interface.StandardConfig =
+  config.withClosureCompiler(true)
+lazy val remoteClientJS = remoteClient.js(scalaV)
+
+/** The browser's program as a source of `remote`: a string that every platform has without reading a file. */
+lazy val withRemoteClient: Seq[Setting[?]] = Seq(
+  Compile / sourceGenerators += Def.task {
+    val _      = (remoteClientJS / Compile / fullLinkJS).value
+    val linked = (remoteClientJS / Compile / fullLinkJS / scalaJSLinkerOutputDirectory).value / "main.js"
+    RemoteClientSource.generate(linked, (Compile / sourceManaged).value)
+  }.taskValue
+)
+
+lazy val remote = projectMatrix
+  .in(file("remote"))
+  .withId("remote")
+  .dependsOn(ssr, browserTestkit % Test, browserForms % Test, browserRouter % Test, browserConformance % Test)
+  // The endpoint's callbacks are found through its description, as the container's beans are.
+  .enablePlugins(ScalaEeReflectionPlugin)
+  .settings(keepGeneratedTasty ++ withRemoteClient)
+  .settings(
+    name                := "scala-ee-ui-remote",
+    reflectionScope     := ReflectionScope.Annotated,
+    libraryDependencies += "com.anjunar" %% "scala-ee-websocket-api" % familyV
+  )
+  .jvmPlatform(scalaVersions = Seq(scalaV), settings = remoteCompatibility ++ browserTypes ++ browserModule :+ platformSources("remote", "scala-jvm"))
+  .jsPlatform(scalaVersions = Seq(scalaV), settings = remoteCompatibility ++ browserModule :+ platformSources("remote", "scala-js"))
+
+/** `remote` is new in 1.2: nothing of it was published before. */
+lazy val remoteCompatibility: Seq[Setting[?]] = jvmCompatibility ++ Seq(
+  mimaPreviousArtifacts                ~= (_.filterNot(isBefore12)),
+  TastyMima.tastyMiMaPreviousArtifacts ~= (_.filterNot(isBefore12))
+)
+
 // B-UI3 for the statements: S1's corpus on this kernel, its markup compared with 1.1.7's (markup/golden).
 lazy val markup = projectMatrix
   .in(file("markup"))
@@ -550,7 +601,7 @@ lazy val browserConformance = projectMatrix
 lazy val browserTests = projectMatrix
   .in(file("browser-tests"))
   .withId("browser-tests")
-  .dependsOn(ssr, sampleWeb, browserConformance, browserRouter, browserForms)
+  .dependsOn(ssr, sampleWeb, browserConformance, browserRouter, browserForms, remote, remoteClient)
   // The application module: Reflection gathers the descriptors of its dependencies here (the sample's form), and since
   // UI5 it assembles the container's deployment (the data page's beans), with the container's runtime on the class path
   // that Scala.js links.
@@ -916,7 +967,7 @@ lazy val publishedProjects = Seq(
   "core", "coreJS", "testkit", "testkitJS", "forms", "formsJS", "cdi", "cdiJS", "rest", "restJS",
   "browser", "browserJS", "ssr", "ssrJS", "browser-webauthn", "browser-webauthnJS", "browser-router", "browser-routerJS",
   "browser-viewport", "browser-viewportJS", "browser-controls", "browser-controlsJS", "browser-forms", "browser-formsJS",
-  "browser-testkit", "browser-testkitJS",
+  "browser-testkit", "browser-testkitJS", "remote", "remoteJS",
   "javafx", "javafx-controls", "javafx-richtext", "javafx-terminal",
   "rules"
 )
@@ -928,7 +979,7 @@ lazy val root = project
       browser.projectRefs ++ ssr.projectRefs ++ markup.projectRefs ++ sampleWeb.projectRefs ++ browserTests.projectRefs ++
       browserBench.projectRefs ++ sizePlain.projectRefs ++ sizeMapper.projectRefs ++ browserConformance.projectRefs ++ browserWebAuthn.projectRefs ++
       browserRouter.projectRefs ++ browserViewport.projectRefs ++ browserControls.projectRefs ++ forms.projectRefs ++
-      browserForms.projectRefs ++ browserTestkit.projectRefs ++ cdi.projectRefs ++ rest.projectRefs ++
+      browserForms.projectRefs ++ browserTestkit.projectRefs ++ remote.projectRefs ++ remoteClient.projectRefs ++ cdi.projectRefs ++ rest.projectRefs ++
       javafx.projectRefs ++ javafxControls.projectRefs ++ javafxRichtext.projectRefs ++ javafxTerminal.projectRefs ++ javafxBench.projectRefs ++
       sampleJavafx.projectRefs ++ site.projectRefs ++ siteStarter.projectRefs ++ siteSnippets.projectRefs :+ (rules: ProjectReference))*
   )

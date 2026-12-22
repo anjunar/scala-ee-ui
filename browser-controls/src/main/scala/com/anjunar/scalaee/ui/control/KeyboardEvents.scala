@@ -4,9 +4,9 @@ import com.anjunar.scalaee.ui.browser.UiEvent
 
 import scala.scalajs.js
 
-/** Reads keyboard events through their raw JavaScript shape rather than through
-  * `dom.KeyboardEvent`, so a control behaves the same under a DOM host and under a test host that
-  * hands in a plain object.
+/** Reads keyboard events through their details rather than through `dom.KeyboardEvent`, so a control
+  * behaves the same under a DOM host, on a server for a browser that shows its page, and under a test
+  * host that hands in a plain object.
   */
 private[control] object KeyboardEvents {
 
@@ -18,24 +18,21 @@ private[control] object KeyboardEvents {
       "[role=combobox], [role=listbox], [role=slider], [role=spinbutton], [role=menu], " +
       "[role=menubar], [role=tree], [role=grid], [role=tablist], [role=radiogroup]"
 
-  /** The pressed key, or None when the raw event carries no string `key`. */
+  /** The pressed key, or None when the event carries none. */
   def key(event: UiEvent): Option[String] =
-    raw(event).map(_.selectDynamic("key")).collect {
-      case value if js.typeOf(value) == "string" => value.asInstanceOf[String]
-    }
+    Some(event.details.key).filter(_.nonEmpty)
 
   /** Whether Shift was held, e.g. to move a calendar by a year instead of a month. */
   def shift(event: UiEvent): Boolean =
-    raw(event).exists(flag(_, "shiftKey"))
+    event.details.shift
 
   /** False for a key press that belongs to someone else: already handled, part of an IME
     * composition, or carrying Ctrl, Meta or Alt.
     */
-  def isPlain(event: UiEvent): Boolean =
-    raw(event).exists { keyboard =>
-      !Seq("defaultPrevented", "isComposing", "ctrlKey", "metaKey", "altKey")
-        .exists(flag(keyboard, _))
-    }
+  def isPlain(event: UiEvent): Boolean = {
+    val pressed = event.details
+    pressed.key.nonEmpty && !pressed.handled && !pressed.composing && !pressed.ctrl && !pressed.meta && !pressed.alt
+  }
 
   /** False when the key press comes from an element inside the listening element that handles arrow
     * and Home/End keys on its own (text entry, selects, ARIA widgets with a keyboard model). The
@@ -58,9 +55,4 @@ private[control] object KeyboardEvents {
       case raw: js.Object => Some(raw.asInstanceOf[js.Dynamic])
       case _              => None
     }
-
-  private def flag(keyboard: js.Dynamic, name: String): Boolean = {
-    val value = keyboard.selectDynamic(name)
-    js.typeOf(value) == "boolean" && value.asInstanceOf[Boolean]
-  }
 }

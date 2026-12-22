@@ -1,6 +1,7 @@
 package com.anjunar.scalaee.ui.router
 
 import com.anjunar.scalaee.property.Subscription
+import com.anjunar.scalaee.ui.browser.RemoteHistory
 import org.scalajs.dom
 
 import scala.scalajs.js
@@ -29,6 +30,17 @@ private[router] trait RouterHistory {
 }
 
 private[router] object RouterHistory {
+
+  /** The history of a browser that shows a page of this server (16.5): what the router does goes there with the tree's
+    * changes, and the scroll position after them.
+    */
+  final class Remote(remote: RemoteHistory) extends RouterHistory {
+    override def pushState(url: String): Unit                      = remote.push(url)
+    override def replaceState(url: String): Unit                   = remote.replace(url)
+    override def onPopState(listener: () => Unit): Subscription    = remote.onPopState(listener)
+    override def afterPaint(body: () => Unit): Unit                = body()
+    override def scrollTo(fragment: Option[String]): Boolean       = { remote.scrollTo(fragment); true }
+  }
 
   /** `window.history`, `popstate`, and the window's scroll position. */
   object Browser extends RouterHistory {

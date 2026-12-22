@@ -4,10 +4,13 @@ import com.anjunar.scalaee.property.Subscription
 import com.anjunar.scalaee.ui.component.HostNode
 import com.anjunar.scalaee.ui.html.HeadSink
 
+import scala.scalajs.js
+
 // The browser's node abstraction (ARCHITECTURE 12.1): scalajs-ui 1.1.7's `ui.core.render` nodes on the core's
 // `HostNode`. Two implementations exist, the DOM's here and the string backend's in scala-ee-ui-ssr. Where 1.x's
 // render package knew both (the textarea's content, the mutation guard, the head sink), the nodes answer for
-// themselves (UI2, D3).
+// themselves (UI2, D3). Since 1.2 there is a third, in scala-ee-ui-remote: a string backend's node whose changes go to a
+// browser as messages (16).
 
 /** A node of either backend; 1.x's `HostNode`. */
 trait HtmlNode extends HostNode {
@@ -53,6 +56,34 @@ trait HostElement extends HtmlNode, NodeParent {
   def on(eventName: String)(handler: UiEvent => Unit): Subscription = Subscription.empty
   def onClick(handler: UiEvent => Unit): Subscription               = on("click")(handler)
 
+  /** `on` for a handler that keeps the browser from what it would do itself. The default is prevented before `handler`
+    * runs, and by the browser where the handler is on a server and could only say so too late (16.4).
+    */
+  def onInstead(eventName: String)(handler: UiEvent => Unit): Subscription =
+    on(eventName) { event =>
+      event.preventDefault()
+      handler(event)
+    }
+
+  /** `on("keydown")` for the keys of these names alone (`EventDetails.chord`), in place of what the browser does with them.
+    * A key that is part of a composition is none of them.
+    */
+  def onKeys(keys: Seq[String])(handler: UiEvent => Unit): Subscription =
+    on("keydown") { event =>
+      if (EventDetails.isOneOf(keys, event.details)) {
+        event.preventDefault()
+        handler(event)
+      }
+    }
+
+  /** `on("click")` for a link that the application follows itself, unless it leads elsewhere or the click asks for
+    * another window: the handler prevents the default where it does. A remote browser decides the same by itself.
+    */
+  private[ui] def onFollow(handler: UiEvent => Unit): Subscription = on("click")(handler)
+
+  /** Moves the keyboard focus here, in a document that is shown. */
+  def focus(): Unit = ()
+
   /** The single value of a `<textarea>` (1.x `TextAreaContent.attach`). */
   private[ui] def attachTextAreaContent(initial: String, hydrating: Boolean): TextAreaContent
 
@@ -87,9 +118,108 @@ trait CommentNode extends HtmlNode {
 }
 
 trait UiEvent {
+
+  /** The browser's event where the handler runs in the browser. On a server (16) it is `details`. */
   def raw: Any
+
+  /** Keeps the browser from its default action. A handler on a server is too late for that: it is declared there, with
+    * `EventDsl.on(eventName, preventDefault = true)`.
+    */
   def preventDefault(): Unit
   def stopPropagation(): Unit
+
+  /** What was pressed and where, the same wherever the handler runs. */
+  def details: EventDetails = EventDetails.of(raw)
+}
+
+/** What an event says about keys and pointer, without the browser's own type (16.4): what a handler reads that has to run
+  * on a server as well.
+  *
+  * @param key
+  *   the pressed key as `KeyboardEvent.key` names it, empty for other events
+  * @param data
+  *   the `detail` of a custom event as JSON, empty for other events: what a custom element tells
+  * @param handled
+  *   whether somebody has already prevented the default
+  */
+final class EventDetails private[ui] (
+    val key: String = "",
+    val code: String = "",
+    val button: Int = 0,
+    val x: Double = 0,
+    val y: Double = 0,
+    val alt: Boolean = false,
+    val ctrl: Boolean = false,
+    val meta: Boolean = false,
+    val shift: Boolean = false,
+    val repeat: Boolean = false,
+    val composing: Boolean = false,
+    val handled: Boolean = false,
+    val data: String = ""
+) {
+
+  /** Without a modifier that gives a key or a click another meaning. */
+  def isPlain: Boolean = !alt && !ctrl && !meta && !shift
+
+  /** The pressed key with what was held with it, as `EventDsl.onKey` names it: `Enter`, `Shift+Tab`, `Ctrl+s`,
+    * `Ctrl+Alt+Meta+Delete`, `Space` for a blank. Shift is not named for a key that writes something, whose `key` is
+    * another one with it: `A`, `?`, `Ctrl+S`.
+    */
+  def chord: String =
+    if (key.isEmpty) ""
+    else
+      s"${if (ctrl) "Ctrl+" else ""}${if (alt) "Alt+" else ""}${if (meta) "Meta+" else ""}${if (shift && key.length > 1) "Shift+" else ""}" +
+        (if (key == " ") "Space" else key)
+}
+
+object EventDetails {
+
+  val empty: EventDetails = new EventDetails()
+
+  private[ui] def isOneOf(keys: Seq[String], pressed: EventDetails): Boolean =
+    !pressed.composing && keys.contains(pressed.chord)
+
+  /** Reads the properties of a browser's event, or of a plain object that a test hands in; nothing of anything else. */
+  def of(raw: Any): EventDetails =
+    raw match {
+      case details: EventDetails => details
+      case event: js.Object      =>
+        val source = event.asInstanceOf[js.Dynamic]
+
+        def flag(name: String): Boolean = {
+          val value = source.selectDynamic(name)
+          js.typeOf(value) == "boolean" && value.asInstanceOf[Boolean]
+        }
+        def text(name: String): String = {
+          val value = source.selectDynamic(name)
+          if (js.typeOf(value) == "string") value.asInstanceOf[String] else ""
+        }
+        def number(name: String): Double = {
+          val value = source.selectDynamic(name)
+          if (js.typeOf(value) == "number") value.asInstanceOf[Double] else 0
+        }
+        def data: String = {
+          val value = source.selectDynamic("detail")
+          if (js.typeOf(value) == "object" && value != null) js.JSON.stringify(value) else ""
+        }
+
+        new EventDetails(
+          key = text("key"),
+          code = text("code"),
+          button = number("button").toInt,
+          x = number("clientX"),
+          y = number("clientY"),
+          alt = flag("altKey"),
+          ctrl = flag("ctrlKey"),
+          meta = flag("metaKey"),
+          shift = flag("shiftKey"),
+          repeat = flag("repeat"),
+          composing = flag("isComposing"),
+          handled = flag("defaultPrevented"),
+          data = data
+        )
+      case _ => empty
+    }
 }
 
 final class HostWriteBlocked extends IllegalStateException("The host is protected from UI mutations.")

@@ -15,7 +15,7 @@ abstract class AbstractComponent:
   private[ui] var _mountHost: ChildHost | Null        = null
   private[ui] var _detachedFlag: Boolean              = false
   private[ui] val _children                           = mutable.ArrayDeque.empty[AbstractComponent]
-  private[ui] val _detached                           = mutable.ArrayBuffer.empty[AbstractComponent]
+  private[ui] val _detached                           = new mutable.ArrayBuffer[AbstractComponent](1)
   private[ui] var _contextValues: Map[Context[?], AnyRef] = Map.empty
   private[ui] var _environment: UiEnvironment | Null  = null
   private[ui] var _rootHost: ChildHost | Null         = null

@@ -316,7 +316,8 @@ private final class PageMacro[C: Type](using quotes: Quotes) {
 
   def table: Expr[PageTable[C]] = {
     val isPage   = (method: Symbol) => method.annotations.exists(_.tpe <:< TypeRepr.of[At])
-    val methods  = contract.typeSymbol.methodMembers
+    // The compiler lists members in an order of its own, which differs from one compilation to the next.
+    val methods  = contract.typeSymbol.methodMembers.sortBy(method => (method.pos.fold(0)(_.start), method.name))
     val declared = methods.filter(isPage).map(read)
 
     if (declared.isEmpty)

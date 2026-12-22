@@ -14,15 +14,18 @@ import com.anjunar.scalaee.ui.html.HeadSink
 
 import scala.collection.mutable
 
-final class SsrHostElement(val tagName: String) extends HostElement, SsrNode {
+/** An element of a server render. scala-ee-ui-remote builds its living trees on it (16.2): there a subclass notes what
+  * changes; everywhere else this class is what is made.
+  */
+class SsrHostElement(val tagName: String) extends HostElement, SsrNode {
   // The root's host has no name and is never written itself (renderChildrenHtml).
   if (tagName.nonEmpty) Checks.tagName(tagName)
 
-  private val attrs      = mutable.LinkedHashMap.empty[String, String]
-  private val styles     = mutable.LinkedHashMap.empty[String, String]
-  private val children   = mutable.ArrayBuffer.empty[SsrNode]
-  private val properties = mutable.LinkedHashMap.empty[String, Any]
-  private[ssr] var textAreaContent: Option[TextAreaContent] = None
+  private val attrs      = new FewEntries[String]
+  private val styles     = new FewEntries[String]
+  private val children   = new mutable.ArrayBuffer[SsrNode](1)
+  private val properties = new FewEntries[Any]
+  private[ui] var textAreaContent: Option[TextAreaContent] = None
 
   def setAttribute(name: String, value: String): Unit = {
     if (attrs.get(name).contains(value)) return
@@ -193,8 +196,12 @@ final class SsrHostElement(val tagName: String) extends HostElement, SsrNode {
     }
   }
 
-  /** The children as they stand, for a probe that reads the tree back (Tier 1, 18.3). */
-  private[ssr] def childNodes: collection.IndexedSeq[SsrNode] = children
+  /** The children as they stand, for a probe that reads the tree back (Tier 1, 18.3), and for a living tree (16.2). */
+  private[ui] def childNodes: collection.IndexedSeq[SsrNode] = children
+
+  /** The attributes and the inline styles as they stand, in the order they were first set in. */
+  private[ui] def attributePairs: Iterator[(String, String)] = attrs.iterator
+  private[ui] def stylePairs: Iterator[(String, String)]     = styles.iterator
 
   /** The children's HTML without this element's own tags. Used for the SSR root: [[SsrRoot]]
     * holds a nameless host so that a component reconciled away at the very top of the tree -- a

@@ -1,6 +1,6 @@
 package com.anjunar.scalaee.ui.router
 
-import com.anjunar.scalaee.ui.browser.{AdoptsHydratedContent, Engine, Rendering, UrlScope}
+import com.anjunar.scalaee.ui.browser.{AdoptsHydratedContent, Engine, RemoteHistory, RenderTree, Rendering, UrlScope}
 import com.anjunar.scalaee.ui.component.{AbstractComponent, AbstractCustomComponent, Runtime}
 import com.anjunar.scalaee.ui.context.Context
 import com.anjunar.scalaee.ui.dsl.DslLayer
@@ -19,7 +19,7 @@ class Router private[router] (
     routes: Seq[Route],
     initialUrl: String,
     config: RouterConfig,
-    history: RouterHistory
+    ownHistory: RouterHistory
 )(using ec: ExecutionContext)
     extends AbstractCustomComponent {
 
@@ -34,6 +34,7 @@ class Router private[router] (
   private var routeAbortController  = Option.empty[dom.AbortController]
   private var asyncCursorContext    = Option.empty[AsyncRenderContext]
   private var browserEnabled        = false
+  private var history               = ownHistory
   private var currentBrowserUrl     = () => initialUrl
   private var initialized           = false
   private var pendingScroll         = Option.empty[(String, Option[String])]
@@ -109,7 +110,12 @@ class Router private[router] (
 
     val hydrating = Rendering.isHydrating(using this)
     asyncCursorContext = Rendering.asyncContext(using this)
-    browserEnabled = Rendering.isBrowser(using this)
+    // A page that lives on a server has a browser as well, if not in this process (16.5).
+    browserEnabled = Rendering.isLive(using this)
+    RenderTree.remoteHistory(this) match {
+      case remote: RemoteHistory => history = new RouterHistory.Remote(remote)
+      case null                  => ()
+    }
     currentBrowserUrl = () => Rendering.browserUrl(using this).getOrElse(initialUrl)
 
     own(Subscription.onClose {
@@ -242,7 +248,7 @@ class Router private[router] (
   private def resolveCurrentRoute(hydrating: Boolean): Unit = {
     renderToken += 1
     routeAbortController.foreach(_.abort())
-    routeAbortController = Option.when(browserEnabled)(new dom.AbortController())
+    routeAbortController = Option.when(Rendering.isBrowser(using this))(new dom.AbortController())
 
     val token = renderToken
     val state = stateProperty.get
@@ -416,9 +422,8 @@ class Router private[router] (
           // loop, so this is where it ends.
           renderToken += 1
           pendingLoads = 0
-          responseStatusProperty.set(failure.status)
-          componentProperty.set(config.fallback(failure))
-          finishPage(renderToken)
+          report(error, context.state)
+          fallBack(failure, renderToken)
 
         case None =>
           renderFailure(RouteFailure.LoadFailed(error, context), hydrating)
@@ -463,12 +468,25 @@ class Router private[router] (
           asyncCursorContext
         )
 
-      case None =>
-        responseStatusProperty.set(failure.status)
-        componentProperty.set(config.fallback(failure))
-        finishPage(token)
+      case None => fallBack(failure, token)
     }
   }
+
+  /** The fallback tells the visitor nothing of why a page failed, so the error goes to the page's error handler. An
+    * application that names an error route has the error in its [[RouteContext.failure]].
+    */
+  private def fallBack(failure: RouteFailure, token: Int): Unit = {
+    failure match {
+      case RouteFailure.LoadFailed(error, context) => report(error, context.state)
+      case _: RouteFailure.NotMatched              => ()
+    }
+    responseStatusProperty.set(failure.status)
+    componentProperty.set(config.fallback(failure))
+    finishPage(token)
+  }
+
+  private def report(error: Throwable, state: RouterState): Unit =
+    environment.errors.handle(error, s"route ${state.path}")
 
   /** The route chain [[RouterConfig.onFailure]] points at, if it points anywhere.
     *

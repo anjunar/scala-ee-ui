@@ -8,7 +8,7 @@ import com.anjunar.scalaee.ui.component.AbstractComponent
 import com.anjunar.scalaee.ui.html.ClassDsl.{addClass, classIf, classes}
 import com.anjunar.scalaee.ui.dsl.DslLayer
 import com.anjunar.scalaee.ui.dsl.DslLayer.render
-import com.anjunar.scalaee.ui.html.EventDsl.{on, onClick}
+import com.anjunar.scalaee.ui.html.EventDsl.{on, onClick, onKey}
 import com.anjunar.scalaee.ui.html.StyleDsl.*
 import com.anjunar.scalaee.ui.statement.when
 import com.anjunar.scalaee.ui.html.Div.div
@@ -19,8 +19,7 @@ import com.anjunar.scalaee.property.path.PropertyPath
 import com.anjunar.scalaee.reflection.TypeToken
 import com.anjunar.scalaee.ui.viewport.Overlay
 import com.anjunar.scalaee.ui.viewport.Overlay.*
-import org.scalajs.dom
-import com.anjunar.scalaee.ui.browser.{Css, Engine, UiEvent}
+import com.anjunar.scalaee.ui.browser.{Css, Engine, Rendering, UiEvent}
 
 final class ComboBox[T] private (
     val name: String,
@@ -90,7 +89,8 @@ final class ComboBox[T] private (
       onClick(_ => toggle())
       on("focus")(_ => focusedProperty.set(true))
       on("blur")(_ => focusedProperty.set(false))
-      on("keydown")(handleKeyDown)
+      if (Rendering.isRemote) onKey("ArrowDown", "ArrowUp", "Enter", "Space", "Escape")(handleKeyDown)
+      else on("keydown")(handleKeyDown)
 
       div {
         classes = Seq("ui-combo-box__value")
@@ -126,48 +126,8 @@ final class ComboBox[T] private (
               flexDirection = "column"
             }
 
-            tableView[T](ComboBox.this.itemsProperty) {
-              classes = Seq("ui-combo-box__table")
-
-              TableView.showHeader = false
-              TableView.showFooter = false
-              TableView.scrolling = true
-
-              TableView.rowHeight = math.max(1.0, rowHeightProperty.get)
-              TableView.tablePrefWidth =
-                Overlay.effectiveWidth.map(width => math.max(0.0, width - 2.0))
-              style {
-                height = "auto"
-                minHeight = "0"
-                flex = "1 1 auto"
-              }
-
-              column[T, Any]("") {
-                TableColumn.prefWidth =
-                  Overlay.effectiveWidth.map(width => math.max(0.0, width - 4.0))
-                TableColumn.cell { item =>
-                  val selected = selectedProperty(item)
-                  div {
-                    classes = Seq("ui-combo-box__item")
-                    classIf("is-selected", selected)
-                    onClick { event =>
-                      event.stopPropagation()
-                      selectItem(item)
-                    }
-
-                    itemRendererProperty.get match {
-                      case Some(renderer) =>
-                        renderer(item, selected)
-                      case None =>
-                        div {
-                          classes = Seq("ui-combo-box__item-text")
-                          text(converterProperty.get(item)) {}
-                        }
-                    }
-                  }
-                }
-              }
-            }
+            // Which rows a table shows depends on its size, which a page that lives on a server does not know.
+            if (Rendering.isRemote) allItems() else itemTable()
 
             footerRendererProperty.get.foreach { renderer =>
               div {
@@ -181,6 +141,74 @@ final class ComboBox[T] private (
 
       observeChecks()
       Fields.register(this, standalone)
+    }
+  }
+
+  private def itemTable()(using Overlay): Unit = {
+    val _ = tableView[T](itemsProperty) {
+      classes = Seq("ui-combo-box__table")
+
+      TableView.showHeader = false
+      TableView.showFooter = false
+      TableView.scrolling = true
+
+      TableView.rowHeight = math.max(1.0, rowHeightProperty.get)
+      TableView.tablePrefWidth =
+        Overlay.effectiveWidth.map(width => math.max(0.0, width - 2.0))
+      style {
+        height = "auto"
+        minHeight = "0"
+        flex = "1 1 auto"
+      }
+
+      column[T, Any]("") {
+        TableColumn.prefWidth =
+          Overlay.effectiveWidth.map(width => math.max(0.0, width - 4.0))
+        TableColumn.cell(itemCell)
+      }
+    }
+  }
+
+  /** The items as plain elements, all of them. */
+  private def allItems()(using AbstractComponent): Unit = {
+    val _ = div {
+      classes = Seq("ui-combo-box__table")
+      style {
+        minHeight = "0"
+        flex = "1 1 auto"
+        overflow = "auto"
+      }
+      foreach(itemsProperty) { item =>
+        div {
+          style {
+            display = "flex"
+            minHeight = Css.px(math.max(1.0, rowHeightProperty.get))
+          }
+          itemCell(item)
+        }
+      }
+    }
+  }
+
+  private def itemCell(item: T)(using AbstractComponent): Unit = {
+    val selected = selectedProperty(item)
+    val _ = div {
+      classes = Seq("ui-combo-box__item")
+      classIf("is-selected", selected)
+      onClick { event =>
+        event.stopPropagation()
+        selectItem(item)
+      }
+
+      itemRendererProperty.get match {
+        case Some(renderer) =>
+          renderer(item, selected)
+        case None =>
+          div {
+            classes = Seq("ui-combo-box__item-text")
+            text(converterProperty.get(item)) {}
+          }
+      }
     }
   }
 
@@ -253,23 +281,20 @@ final class ComboBox[T] private (
   }
 
   private def handleKeyDown(event: UiEvent): Unit =
-    event.raw match {
-      case keyboard: dom.KeyboardEvent if editableProperty.get =>
-        keyboard.key match {
-          case "ArrowDown" | "ArrowUp" =>
-            event.preventDefault()
-            openProperty.set(true)
-          case "Enter" | " " =>
-            event.preventDefault()
-            toggle()
-          case "Escape" if openProperty.get =>
-            event.preventDefault()
-            openProperty.set(false)
-          case _ => ()
-        }
-      case _ if !editableProperty.get => openProperty.set(false)
-      case _                          => ()
-    }
+    if (!editableProperty.get) openProperty.set(false)
+    else
+      event.details.key match {
+        case "ArrowDown" | "ArrowUp" =>
+          event.preventDefault()
+          openProperty.set(true)
+        case "Enter" | " " =>
+          event.preventDefault()
+          toggle()
+        case "Escape" if openProperty.get =>
+          event.preventDefault()
+          openProperty.set(false)
+        case _ => ()
+      }
 }
 
 object ComboBox {
