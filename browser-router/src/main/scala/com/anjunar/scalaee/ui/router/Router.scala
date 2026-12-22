@@ -144,6 +144,10 @@ class Router private[router] (
   def appPathFor(path: String): String =
     appPathFor(path, None)
 
+  /** The page's address as the browser shows it, with base path and language. */
+  def hrefFor(to: PageAddress): String =
+    hrefFor(to.url)
+
   /** `hrefFor` for a link that gives its own tree's runtime, which is the router's own before it is mounted. */
   private[router] def hrefFor(path: String, asking: Option[I18nRuntime]): String = {
     val runtime = i18n(asking)
@@ -181,6 +185,13 @@ class Router private[router] (
     if (!loadingProperty.get) schedulePendingScroll()
   }
 
+  /** Goes to a page of the application, see [[PageContract]]. */
+  def navigate(to: PageAddress): Unit =
+    navigate(to.url)
+
+  def navigate(to: PageAddress, replace: Boolean): Unit =
+    navigate(to.url, replace)
+
   /** Adopts the entry the browser moved to on Back/Forward.
     *
     * The entry is the browser's: its URL is read, never written back, and its scroll position is
@@ -210,6 +221,10 @@ class Router private[router] (
       Some(locale),
       config
     )
+
+  /** The page's address in another language, with its query and fragment. */
+  def localizedPath(to: PageAddress, locale: I18nLocale): String =
+    localizedPath(to.path, locale) + to.suffix
 
   private def initializeStateIfNeeded(): Unit =
     if (!initialized) {
@@ -489,7 +504,9 @@ class Router private[router] (
       RouterUrlResolver.resolve(url, config, I18nRuntime.current(using this), preferredLocale)
 
     val matches =
-      RouteMatcher.resolve(routes, resolved.path)
+      Some(RouteMatcher.resolve(routes, resolved.path))
+        .filter(PageContract.areReadable(_, resolved.queryParams))
+        .getOrElse(Nil)
 
     RouterState(
       path = resolved.path,
@@ -608,6 +625,13 @@ object Router {
 
   def replace(path: String)(using component: AbstractComponent): Unit =
     requireCurrent.navigate(path, replace = true)
+
+  /** Goes to a page of the application, see [[PageContract]]: `Router.navigate(Pages(_.post(slug)))`. */
+  def navigate(to: PageAddress)(using component: AbstractComponent): Unit =
+    requireCurrent.navigate(to)
+
+  def replace(to: PageAddress)(using component: AbstractComponent): Unit =
+    requireCurrent.navigate(to, replace = true)
 
   /** Renders the next match in a nested route chain.
     *

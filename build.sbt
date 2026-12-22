@@ -373,7 +373,11 @@ lazy val browserRouter = projectMatrix
   .in(file("browser-router"))
   .withId("browser-router")
   .dependsOn(browser, ssr % Test, browserTestkit % "test->compile;test->test")
-  .settings(name := "scala-ee-ui-browser-router")
+  .settings(
+    name := "scala-ee-ui-browser-router",
+    // The macros of the page contracts (12.7) are checked where the suites use them.
+    Test / scalacOptions += "-Xcheck-macros"
+  )
   .jvmPlatform(scalaVersions = Seq(scalaV), settings = browserJvm ++ browserModule)
   .jsPlatform(scalaVersions = Seq(scalaV), settings = jsCompatibility ++ browserModule :+ platformTests("browser-router", "scala-js"))
 

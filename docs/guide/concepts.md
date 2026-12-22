@@ -122,6 +122,56 @@ browser finds the data the server used and requests nothing again.
 On the JVM a server renders pages on many threads, each page's tree in turns of its own: `environment.executionContext`,
 given to the page, keeps its futures in them ([getting started](getting-started.md)).
 
+## Pages and links (browser)
+
+The router renders the page of the current address. From 1.2 on the pages can be a trait, as a REST service is one: a
+method per page, with what its address carries as parameters.
+
+```scala
+import com.anjunar.scalaee.ui.router.{At, Page, PageContract, QueryValue}
+
+final case class Search(q: String = "", page: Int = 1) derives QueryValue
+
+trait Pages:
+  @At("/")                        def products(search: Search = Search()): Page
+  @At("/products/:id")            def product(id: Int): Page
+  @At("/not-found", status = 404) def notFound: Page
+
+object Pages extends PageContract[Pages]
+```
+
+One class makes the pages. A method answers the component once its data is there, and has the `RouteContext` (language,
+abort signal, failure) at hand:
+
+```scala
+final class ShopPages(api: Api)(using ExecutionContext) extends Pages:
+  def products(search: Search): Page = api.find(search.q, search.page).map(new ProductsPage(_, search))
+  def product(id: Int): Page         = api.read(id).map(new ProductPage(_))
+  def notFound: Page                 = Future.successful(new NotFoundPage(summon[RouteContext].browserPath))
+
+val config = RouterConfig(onFailure = { case _: RouteFailure.NotMatched => Some(Pages(_.notFound).path); case _ => None })
+val router = new Router(Pages.routes(new ShopPages(api)), url, config)
+```
+
+A link is a call of its page, and so is a navigation:
+
+```scala
+routerLink(Pages(_.product(42))) { text("Read on") {} }                  // /products/42
+routerLink(Pages(_.products(search.copy(page = 2)))) { text("Next") {} }  // /?q=tea&page=2
+Router.navigate(Pages(_.products()))                                      // /
+```
+
+Take a page out of the trait, or change what it needs, and every link to it is a compile error. An address whose values
+cannot be read (`/products/abc`) is answered as "not found" before a page loads anything.
+
+* Path and query: a parameter named in the path is a segment, `*path` at the end is the rest of the path, every other
+  parameter is the query's. An `Option` may be missing, a `Seq` repeats, a parameter with a default stays out of the
+  address when a link leaves it out.
+* Types: `String`, `Int`, `Long`, `Boolean` and `UUID`; an enum `derives PathValue`, a case class `derives QueryValue`;
+  any other type takes a given `PathValue.of(write)(read)` in its companion or the contract's.
+* `@At("/products/:id", inside = "products")` renders the page in the `routerOutlet()` of the page `products`.
+* `routerLink("https://...")` and routes with a path as text (`Route.view`) stay.
+
 ## Where the platforms differ
 
 * The widgets: `div`, `button`, `text` in the browser; `vbox`, `button`, `label` in JavaFX. The view is per platform,

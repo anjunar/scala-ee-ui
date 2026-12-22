@@ -4,6 +4,13 @@ Scala EE UI follows semantic versioning from 1.0.0 ([docs/compatibility.md](docs
 
 ## Unreleased
 
+- **Pages as a contract, links as calls** (`scala-ee-ui-browser-router`): the pages of an application are a trait,
+  `@At("/posts/:slug") def post(slug: String): Page`, with `object Pages extends PageContract[Pages]`. A link is a call
+  of its page, `routerLink(Pages(_.post(slug)))`, also in `navigate`, `replace`, `hrefFor` and `localizedPath`; the
+  router's table comes from an implementation, `Pages.routes(new BlogPages(api))`, whose methods get the typed values of
+  the address. A link to a page that is not there, a missing or wrong value and a page without an implementation do not
+  compile. `PathValue` and `QueryValue` say how a type stands in an address, an enum and a case class derive them. Routes
+  and links as text stay ([concepts](docs/guide/concepts.md), ARCHITECTURE 12.7).
 - **Pages rendered on the JVM**: the browser's modules (`scala-ee-ui-browser`, `-ssr`, `-browser-router`, `-viewport`,
   `-controls`, `-forms`, `-webauthn`, `-testkit`) are built for the JVM too. A server on the JVM, or its GraalVM native
   image, renders the pages itself, many at once, with the markup that Node.js writes, and the browser hydrates it. A

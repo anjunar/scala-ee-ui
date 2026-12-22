@@ -12,8 +12,9 @@ import org.scalajs.dom
   *
   * Error pages are routes, not lambdas: [[onFailure]] names the path the router forwards to, and
   * whatever route matches it renders -- with its own loader, its own outlets and its own
-  * [[Route.status]]. [[fallback]] is only the terminal case for applications that configure no
-  * error route and for an error route that fails itself.
+  * [[Route.status]]. A page of a [[PageContract]] is named by its address, `Some(Pages(_.notFound).path)`.
+  * [[fallback]] is only the terminal case for applications that configure no error route and for an
+  * error route that fails itself.
   *
   * Loader failures still fail SSR by default. Applications that can render a complete error page
   * set `renderErrorsOnServer`; the router then exposes the error route's status through

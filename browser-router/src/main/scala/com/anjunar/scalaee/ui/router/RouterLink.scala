@@ -58,6 +58,17 @@ object RouterLink {
     }
   }
 
+  /** A link to a page of the application, see [[PageContract]]: `routerLink(Pages(_.post(slug))) { … }`. */
+  def routerLink(to: PageAddress)(
+      body: Anchor ?=> Unit
+  )(using AbstractComponent): Anchor =
+    routerLink(to.url)(body)
+
+  def routerLink(to: PageAddress, activeClass: String)(
+      body: Anchor ?=> Unit
+  )(using AbstractComponent): Anchor =
+    routerLink(to.url, activeClass)(body)
+
   private def installNavigation(link: Anchor, navigate: String => Unit): Unit =
     link.onClickHandler { event =>
       val destination = link.href
