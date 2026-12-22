@@ -5,7 +5,8 @@
 #
 # Checked: the published libraries, their JVM rows with MiMa and TASTy-MiMa (core, testkit, forms, cdi, rest, the four
 # JavaFX modules, and from the baseline 1.2.0 on, their first release for the JVM, the eight browser modules) and their
-# Scala.js rows with TASTy-MiMa (core, testkit, forms, cdi, rest and the eight browser modules). The rule set
+# Scala.js rows with TASTy-MiMa (core, testkit, forms, cdi, rest and the eight browser modules). Both rows of remote from
+# the baseline 1.3.0 on, its first release. The rule set
 # scala-ee-ui-rules is no API (build.sbt, "The API check of the family").
 #
 # 1. Each baseline is built from the tag v<version>. Without the tag:
@@ -125,7 +126,8 @@ for b in "${baselines[@]}"; do
     git archive --format=tar "$commit" | tar -x -C "$work"
   fi
   printf 'ThisBuild / version := "%s"\n' "$b" > "$work/version.sbt"
-  # The published artifacts of build.sbt's publishedProjects: nine JVM rows, thirteen Scala.js rows and the rule set.
+  # The published artifacts of build.sbt's publishedProjects in 1.0: nine JVM rows, thirteen Scala.js rows and the rule
+  # set. Later releases have more.
   expected=23
   if ( cd "$work" && SBT_LOCAL_CACHE="$dir/cache-baseline-$b-$stamp" $SBT publishAllLocal ) > "$dir/baseline-$b-publish.log" 2>&1; then
     jars="$(find "$ivy/local/com.anjunar" -path "*/com.anjunar/scala-ee-ui-*/$b/jars/*.jar" ! -name '*-sources.jar' ! -name '*-javadoc.jar' | wc -l | tr -d ' ')"
@@ -144,6 +146,11 @@ if above "$newest" 1.1.99; then
 fi
 js=(coreJS testkitJS formsJS cdiJS restJS browserJS ssrJS browser-webauthnJS browser-routerJS browser-viewportJS
     browser-controlsJS browser-formsJS browser-testkitJS)
+# Remote's backend is there since 1.3.
+if above "$newest" 1.2.99; then
+  jvm+=(remote)
+  js+=(remoteJS)
+fi
 checks=()
 for p in "${jvm[@]}"; do checks+=("$p/mimaReportBinaryIssues"); done
 for p in "${jvm[@]}" "${js[@]}"; do checks+=("$p/tastyMiMaReportIssues"); done

@@ -35,7 +35,8 @@
 //               (fastLinkJS into target/browser-tests)
 // browser-bench B-UI4 and B-U5: U0's browser programs and its form on this kernel, linked into
 //               u0/bench/target/browser-20 for u0/bench/tools/browser.mjs (label 20)
-// browser-conformance  Tier 1 (18.1): the test kit's scenarios on the string, DOM and hydrating backends, a probe each
+// browser-conformance  Tier 1 (18.1): the test kit's scenarios on the string, DOM and hydrating backends and on a page
+//               that a player shows, a probe each
 //
 // Scala EE Property: the JVM and Scala.js rows from Maven Central. Its Scala Native rows are not
 // published (Property's Q-P14, Q-P57; XR-UI1), so this build's Native rows compile Property's core sources from the
@@ -51,9 +52,10 @@
 //                page is made of knows Remote or holds a reactive value in an object (12.5)
 //   sampleCheck  22.4: the sample's check program on the JVM and on Node.js
 //   markupCheck  B-UI3: the corpus's markup on this kernel against markup/golden/markup-1.1.7.txt, on Node.js and the
-//                JVM, whose markup has to be the same
+//                JVM, whose markup has to be the same; then the same trees recorded and played (16.2)
 //   markupBench  A-UI4: S1's server-render benchmark on this kernel, on Node.js and the JVM
-//   tier1Check   Tier 1 for the browser's string backend on Node.js and the JVM; fails on a line with FAIL
+//   tier1Check   Tier 1 for the browser's string backend, and for a page on a server that its player shows on string nodes,
+//                on Node.js and the JVM; fails on a line with FAIL
 //   rulesCheck   UI8: the rule set ScalaEeUi over its fixtures, compared with the expected files
 //   siteCheck    UI8: the site's Scala suite and link, its starter linked, its JavaFX snippet compiled; then site/test
 // The API check (18, docs/compatibility.md), from Git Bash: scripts/verify-compatibility.sh, MiMa and TASTy-MiMa of the
@@ -1209,7 +1211,7 @@ lazy val root = project
       runs.foreach { case (name, text) =>
         IO.write(outDir / s"tier1-$name.log", text)
         text.linesIterator.filter(_.contains("FAIL")).foreach(l => log.error(s"$name: $l"))
-        text.linesIterator.filter(l => l.startsWith("# ") || l.endsWith(" failed")).grouped(2).foreach { l =>
+        text.linesIterator.filter(l => l.startsWith("# Tier 1") || l.endsWith(" failed")).grouped(2).foreach { l =>
           log.info(s"$name: ${l.mkString(", ")} (log in target/tier1)")
         }
       }

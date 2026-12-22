@@ -4,6 +4,12 @@ Scala EE UI follows semantic versioning from 1.0.0 ([docs/compatibility.md](docs
 
 ## Unreleased
 
+- **A page that runs on a server** (`scala-ee-ui-remote`, new, the first part of Scala EE Remote): the same components are
+  mounted on the JVM, each turn of the page writes what it changed as one small batch, and a player of 16 KB shows it in
+  the browser. What carries the messages is not part of it yet (ARCHITECTURE 16.2).
+- **Lists turn their pages without a browser**: a `tableView`, `virtualList` or `dataGrid` on a page that a browser
+  shows and a server runs loads and shows the page asked for, by the pager, by `pageIndexProperty` and by
+  `pageSizeProperty`. `Rendering.isLive` tells a component whether its handlers run, `isBrowser` whether there is a DOM.
 - **The answers a page was rendered from travel with it** (`scala-ee-ui-rest`): `PageAnswers`, a filter of the JAX-RS
   client, keeps what the calls of a server render were answered, `embedIn` puts it into the document, and in the browser
   `PageAnswers.inPage()` answers the same calls from there while the page is taken over. No request goes out twice, and
