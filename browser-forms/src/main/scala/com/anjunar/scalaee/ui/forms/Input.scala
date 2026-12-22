@@ -58,6 +58,8 @@ class Input(val name: String, val standalone: Boolean = false)
     }
   }
 
+  override def isSecret: Boolean = super.isSecret || Input.isSecret(attribute("type"), attribute("autocomplete"))
+
   override protected def setPlaceholder(text: String): Unit =
     setAttribute("placeholder", Option(text).getOrElse(""))
 
@@ -72,6 +74,14 @@ class Input(val name: String, val standalone: Boolean = false)
 
 object Input {
   export Editable.{editable, editable_=, editableProperty}
+
+  /** What a browser keeps for itself, too: passwords, codes that are good for once, and a card's data. */
+  private def isSecret(kind: Option[String], autocomplete: Option[String]): Boolean =
+    kind.exists(_.equalsIgnoreCase("password")) ||
+      autocomplete.exists { text =>
+        val token = text.trim.toLowerCase
+        token == "one-time-code" || token.endsWith("-password") || token.startsWith("cc-")
+      }
 
   private[forms] val stringToken: TypeToken[String] = summon[TypeToken[String]]
 

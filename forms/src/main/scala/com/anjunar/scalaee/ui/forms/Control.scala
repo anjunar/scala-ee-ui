@@ -3,6 +3,7 @@ package com.anjunar.scalaee.ui.forms
 import com.anjunar.scalaee.property.{ListProperty, Property, ReadOnlyListProperty, ReadOnlyProperty, Subscription, Tracking, computed}
 import com.anjunar.scalaee.reflection.TypeToken
 import com.anjunar.scalaee.ui.component.{AbstractComponent, ValueControl}
+import com.anjunar.scalaee.ui.context.Context
 import com.anjunar.scalaee.ui.i18n.{I18n, I18nLocale, I18nRuntime, LocaleFallback, RuntimeMessage}
 import com.anjunar.scalaee.validation.Violation
 
@@ -65,6 +66,11 @@ trait Control[V] extends Editable { self: AbstractComponent =>
   final val invalidProperty: ReadOnlyProperty[Boolean] = computed { messages().nonEmpty }
 
   def invalid: ReadOnlyProperty[Boolean] = invalidProperty
+
+  /** Whether the value stays in the page: it is not in what a page keeps of its forms for the one that follows (12.9). So
+    * is a field for a password or a card's number by itself; any other says so with `Control.secret()`.
+    */
+  def isSecret: Boolean = self._contextValues.contains(Control.secrecy)
 
   def setDirty(value: Boolean): Unit = dirtyProperty.set(value)
 
@@ -164,6 +170,12 @@ trait Control[V] extends Editable { self: AbstractComponent =>
 }
 
 object Control {
+
+  private val secrecy: Context[Boolean] = Context.create[Boolean]("Control.secret")
+
+  /** Keeps the value of the control in whose block it is written in the page (`Control.isSecret`). */
+  def secret()(using control: Control[?]): Unit =
+    secrecy.provide(true)(using control.asInstanceOf[AbstractComponent])
 
   private[forms] def runtime(component: AbstractComponent): I18nRuntime =
     if (component.isBound) component.environment.i18n else I18nRuntime.Identity
