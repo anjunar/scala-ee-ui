@@ -1,7 +1,7 @@
 package com.anjunar.scalaee.ui.remote
 
 import com.anjunar.scalaee.property.Subscription
-import com.anjunar.scalaee.ui.browser.{HostElement, HtmlNode, TextAreaContent, TextNode, UiEvent}
+import com.anjunar.scalaee.ui.browser.{EventRule, HostElement, HtmlNode, TextAreaContent, TextNode, UiEvent}
 
 /** Plays batches in the browser (ARCHITECTURE 16.2): the recorder's operations on the nodes of the element that shows the
   * page. The nodes are the DOM backend's, with its rules for a move, for the focus and for the text of a `<textarea>`; on
@@ -11,13 +11,15 @@ import com.anjunar.scalaee.ui.browser.{HostElement, HtmlNode, TextAreaContent, T
   * each other, `play` throws, and the page has to be loaded again.
   *
   * @param onEvent
-  *   what happened at a node the page listens to: its number, the event's name and the event
+  *   what happened at a node the page listens to: its number, that of the rule, the event's name and the event
   */
-private[ui] final class Player(container: HostElement, onEvent: (Int, String, UiEvent) => Unit) {
+private[ui] final class Player(container: HostElement, onEvent: (Int, Int, String, UiEvent) => Unit) {
   private val nodes     = new Numbered[HtmlNode]
   private val listeners = new Numbered[Player.Listening]
   private val texts     = new Numbered[TextAreaContent]
-  private val edited    = new Numbered[Player.Edits]
+  private val fields    = new Numbered[Player.Field]
+  private val rules     = new Numbered[EventRule]
+  private var changed   = List.empty[Player.Field] // the last first
   private var played    = 0
 
   nodes.put(Protocol.Root, container)
@@ -44,12 +46,64 @@ private[ui] final class Player(container: HostElement, onEvent: (Int, String, Ui
     Player.int(parts(1))
   }
 
-  /** The user changed the field `id`: what the server says about an older value is void from now on. */
-  def edit(id: Int): Unit = edited.put(id, new Player.Edits(edits(id) + 1))
+  /** The user changed the field `id`: what the server says about an older value is void from now on, and the next message
+    * has to tell what it holds. A radio button that was chosen takes the choice from the others of its group, of which
+    * the browser says nothing.
+    */
+  def edit(id: Int): Unit = {
+    val field = fields.get(id)
+    if (field != null && !field.nn.isFile) {
+      edit(field.nn)
+      if (field.nn.isRadio && field.nn.group.nonEmpty)
+        fields.foreach(other => if (!(other eq field) && other.isRadio && other.isGroupedWith(field.nn)) edit(other))
+    }
+  }
 
-  def edits(id: Int): Int = {
-    val count = edited.get(id)
-    if (count == null) 0 else count.nn.count
+  private def edit(field: Player.Field): Unit = {
+    field.edits += 1
+    if (!field.isChanged) {
+      field.isChanged = true
+      changed ::= field
+    }
+  }
+
+  /** The fields of `form` hold again what they held at first, and no event says so for each. */
+  def resetForm(form: Any): Unit = fields.foreach(field => if (field.form == form && !field.isFile) edit(field))
+
+  /** Whether the user has changed a field that no message has told yet. */
+  def hasEdits: Boolean = changed.nonEmpty
+
+  /** Gives `tell` the fields that the user has changed since the last call: the number, the count of the edits, and what
+    * the field holds now.
+    */
+  def takeEdits(tell: (Int, Int, String | Boolean) => Unit): Unit = {
+    val told = changed.reverse
+    changed = Nil
+    told.foreach { field =>
+      field.isChanged = false
+      if (fields.get(field.id) eq field) tell(field.id, field.edits, valueOf(field))
+    }
+  }
+
+  private def valueOf(field: Player.Field): String | Boolean = {
+    val content = texts.get(field.id)
+    if (field.isCheckable) field.element.property[Any]("checked").contains(true)
+    else if (content != null) content.nn.value
+    else field.element.property[Any]("value") match {
+      case Some(text: String) => text
+      case _                  => ""
+    }
+  }
+
+  private def edits(id: Int): Int = {
+    val field = fields.get(id)
+    if (field == null) 0 else field.nn.edits
+  }
+
+  /** The rules under which the page listens to `event` at the node `id`, in the order in which it began to, by number. */
+  private[remote] def rulesAt(id: Int, event: String): List[(Int, EventRule)] = {
+    val listening = listeners.get(id)
+    if (listening == null) Nil else listening.nn.rulesOf(event).map(number => number -> rule(number))
   }
 
   def node(id: Int): HtmlNode = {
@@ -61,7 +115,8 @@ private[ui] final class Player(container: HostElement, onEvent: (Int, String, Ui
   /** What the `<textarea>` `id` holds, or `null` for any other node. */
   def textOf(id: Int): TextAreaContent | Null = texts.get(id)
 
-  private def element(id: Any): HostElement = node(Player.int(id)).asInstanceOf[HostElement]
+  private def element(id: Int): HostElement = node(id).asInstanceOf[HostElement]
+  private def element(id: Any): HostElement = element(Player.int(id))
 
   private def before(id: Any): Option[HtmlNode] = {
     val number = Player.int(id)
@@ -97,10 +152,15 @@ private[ui] final class Player(container: HostElement, onEvent: (Int, String, Ui
     case Protocol.Style =>
       val name = op(2).asInstanceOf[String]
       if (op(3) == null) element(op(1)).removeStyle(name) else element(op(1)).setStyle(name, op(3).asInstanceOf[String])
-    case Protocol.Listen   => listen(Player.int(op(1)), element(op(1)), op(2).asInstanceOf[String])
+    case Protocol.Listen   => listen(Player.int(op(1)), op(2).asInstanceOf[String], ruleOf(op))
     case Protocol.Unlisten =>
       val listening = listeners.get(Player.int(op(1)))
-      if (listening != null) listening.nn.stop(op(2).asInstanceOf[String])
+      if (listening != null) listening.nn.stop(op(2).asInstanceOf[String], ruleOf(op))
+    case Protocol.Rule     =>
+      var keys  = List.empty[String]
+      var index = op.length - 1
+      while (index >= 4) { keys ::= op(index).asInstanceOf[String]; index -= 1 }
+      rules.put(Player.int(op(1)), new EventRule(keys, op(3).asInstanceOf[String], Player.int(op(2))))
     case Protocol.Forget =>
       var index = 1
       while (index < op.length) {
@@ -112,6 +172,14 @@ private[ui] final class Player(container: HostElement, onEvent: (Int, String, Ui
     case other => throw new IllegalStateException(s"There is no operation $other.")
   }
 
+  private def ruleOf(op: Wire.Values): Int = if (op.length > 3) Player.int(op(3)) else 0
+
+  private def rule(number: Int): EventRule = {
+    val rule = if (number == 0) EventRule.any else rules.get(number)
+    if (rule == null) throw new IllegalStateException(s"The page has no rule $number.")
+    rule.nn
+  }
+
   private def build(value: Any): HtmlNode =
     if (!Wire.isValues(value)) node(Player.int(value))
     else {
@@ -121,14 +189,16 @@ private[ui] final class Player(container: HostElement, onEvent: (Int, String, Ui
         case tag: String => buildElement(id, tag, parts)
         case kind        =>
           val text = parts(2).asInstanceOf[String]
-          if (Player.int(kind) == 0) container.newText(text) else container.newComment(text)
+          val node = if (Player.int(kind) == 0) container.newText(text) else container.newComment(text)
+          nodes.put(id, node)
+          node
       }
-      nodes.put(id, built)
       built
     }
 
   private def buildElement(id: Int, tag: String, parts: Wire.Values): HostElement = {
     val element = container.newElement(tag)
+    nodes.put(id, element)
     pairs(parts, 2)((name, value) => element.setAttribute(name, value.asInstanceOf[String]))
     pairs(parts, 4)((name, value) => element.setStyle(name, value.asInstanceOf[String]))
     var index = 6
@@ -138,12 +208,23 @@ private[ui] final class Player(container: HostElement, onEvent: (Int, String, Ui
     }
     // After the children: a select's value names one of its options.
     pairs(parts, 3)((name, value) => property(id, element, name, value))
+    if (Protocol.isField(tag)) {
+      val field = new Player.Field(id, element)
+      fields.put(id, field)
+      // Before the page's own listeners: these find the edit counted. `change` alone comes from what fills in forms by
+      // itself, and for the rest follows an `input`.
+      field.watch(element.on("input")(_ => { edit(id); field.shown = valueOf(field) }))
+      field.watch(element.on("change")(_ => if (field.shown != valueOf(field)) { edit(id); field.shown = valueOf(field) }))
+    }
     if (parts.length > 5 && Wire.isValues(parts(5))) {
       val events = Wire.values(parts(5))
       index = 0
       while (index < events.length) {
-        listen(id, element, events(index).asInstanceOf[String])
+        val event = events(index).asInstanceOf[String]
         index += 1
+        val number = if (index < events.length && !events(index).isInstanceOf[String]) Player.int(events(index)) else 0
+        if (number > 0) index += 1
+        listen(id, event, number)
       }
     }
     element
@@ -173,19 +254,27 @@ private[ui] final class Player(container: HostElement, onEvent: (Int, String, Ui
     else element.setProperty(name, value)
   }
 
-  private def listen(id: Int, element: HostElement, event: String): Unit = {
+  private def listen(id: Int, event: String, number: Int): Unit = {
     var listening = listeners.get(id)
     if (listening == null) {
       listening = new Player.Listening
       listeners.put(id, listening.nn)
     }
-    listening.nn.start(event)(element.on(event)(received => onEvent(id, event, received)))
+    val rule                    = this.rule(number)
+    val tell: UiEvent => Unit   = if (rule.isSilent) _ => () else received => onEvent(id, number, event, received)
+    listening.nn.start(event, number)(
+      if (id == Protocol.Window) container.onWindow(event, rule)(tell) else element(id).on(event, rule)(tell)
+    )
   }
 
   private def forget(id: Int): Unit = {
     nodes.remove(id)
     texts.remove(id)
-    edited.remove(id)
+    val field = fields.get(id)
+    if (field != null) {
+      field.nn.forget()
+      fields.remove(id)
+    }
     val listening = listeners.get(id)
     if (listening != null) {
       listening.nn.stopAll()
@@ -195,24 +284,50 @@ private[ui] final class Player(container: HostElement, onEvent: (Int, String, Ui
 }
 
 private object Player {
-  final class Edits(val count: Int)
 
-  /** The events of a node that the page listens to. */
+  /** A field, and what the user did to it. */
+  final class Field(val id: Int, val element: HostElement) {
+    var edits: Int                      = 0
+    var isChanged: Boolean              = false // since the last message
+    var shown: String | Boolean | Null  = null
+    private var watching                = List.empty[Subscription]
+
+    private def kind: String = if (element.tagName == "input") element.attribute("type").getOrElse("").toLowerCase else ""
+
+    def isRadio: Boolean     = kind == "radio"
+    def isCheckable: Boolean = { val kind = this.kind; kind == "radio" || kind == "checkbox" }
+    def isFile: Boolean      = kind == "file" // goes another way
+    def group: String        = element.attribute("name").getOrElse("")
+    def form: Any            = element.property[Any]("form").orNull
+
+    def isGroupedWith(other: Field): Boolean = group == other.group && form == other.form
+
+    def watch(subscription: Subscription): Unit = watching ::= subscription
+    def forget(): Unit                          = watching.foreach(_.close())
+  }
+
+  /** The events of a node that the page listens to, each with the number of its rule. */
   final class Listening {
-    private var events = List.empty[(String, Subscription)]
+    private var entries = List.empty[Entry]
 
-    def start(event: String)(subscribe: => Subscription): Unit =
-      if (!events.exists(_._1 == event)) events ::= (event -> subscribe)
+    def start(event: String, rule: Int)(subscribe: => Subscription): Unit =
+      if (!entries.exists(_.is(event, rule))) entries ::= new Entry(event, rule, subscribe)
 
-    def stop(event: String): Unit = {
-      events.foreach(entry => if (entry._1 == event) entry._2.close())
-      events = events.filter(_._1 != event)
+    def stop(event: String, rule: Int): Unit = {
+      entries.foreach(entry => if (entry.is(event, rule)) entry.subscription.close())
+      entries = entries.filter(!_.is(event, rule))
     }
 
     def stopAll(): Unit = {
-      events.foreach(_._2.close())
-      events = Nil
+      entries.foreach(_.subscription.close())
+      entries = Nil
     }
+
+    def rulesOf(event: String): List[Int] = entries.reverse.filter(_.event == event).map(_.rule)
+  }
+
+  private final class Entry(val event: String, val rule: Int, val subscription: Subscription) {
+    def is(event: String, rule: Int): Boolean = this.event == event && this.rule == rule
   }
 
   def int(value: Any): Int = value.asInstanceOf[Double].toInt

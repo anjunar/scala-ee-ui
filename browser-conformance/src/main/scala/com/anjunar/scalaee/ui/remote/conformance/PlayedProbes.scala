@@ -1,7 +1,7 @@
 package com.anjunar.scalaee.ui.remote.conformance
 
 import com.anjunar.scalaee.ui.browser.conformance.*
-import com.anjunar.scalaee.ui.browser.{DomHostElement, HostElement, RenderRoot}
+import com.anjunar.scalaee.ui.browser.{HostElement, RenderRoot}
 import com.anjunar.scalaee.ui.component.{AbstractComponent, HostNode}
 import com.anjunar.scalaee.ui.remote.*
 import com.anjunar.scalaee.ui.ssr.SsrHostElement
@@ -15,18 +15,16 @@ import org.scalajs.dom
 abstract class PlayedProbe extends BrowserProbe:
   private var tree: RemoteTree | Null = null
   private var page: Player | Null     = null
-  private var sent                    = 0
 
-  /** An empty element of the backend that shows the page, and how its nodes are read. */
-  protected def container(): HostElement
+  /** The player of an empty browser, and how its nodes are read. */
+  protected def empty(): Player
   protected def shown: NodeReader
 
   protected final def player: Player = page.nn
 
   protected def renderRoot(): AbstractComponent & RenderRoot =
-    sent = 0
     tree = new RemoteTree(new JournalErrors)
-    page = new Player(container(), (id, event, _) => happened(id, event))
+    page = empty()
     tree.nn.root
 
   protected final def play(): Unit =
@@ -34,18 +32,8 @@ abstract class PlayedProbe extends BrowserProbe:
     if batch != null then
       val _ = player.play(batch.nn)
 
-  /** The browser's part: what a field holds now goes with its event. */
-  protected final def happened(id: Int, event: String): Unit =
-    val out = new java.lang.StringBuilder
-    sent += 1
-    out.append('[').append(sent).append(',').append(player.applied).append(",[")
-    if event == "input" then
-      player.edit(id)
-      out.append(id).append(',').append(player.edits(id)).append(',')
-      Json.string(player.node(id).asInstanceOf[HostElement].property[String]("value").getOrElse(""), out)
-    out.append("],").append(id).append(',')
-    Json.string(event, out)
-    tree.nn.receive(RemoteMessage.parse(out.append(']').toString))
+  /** The browser's part: its message comes to the page. */
+  protected final def receive(message: String): Unit = tree.nn.receive(RemoteMessage.parse(message))
 
   /** The number of the element that shows `component`, once the browser has it. */
   protected final def idOf(component: AbstractComponent): Int =
@@ -70,14 +58,31 @@ abstract class PlayedProbe extends BrowserProbe:
   */
 object PlayedStringProbe extends PlayedProbe:
   def name: String                       = "played-string"
-  protected def container(): HostElement = new SsrHostElement("div")
   protected def shown: NodeReader        = StringReader
+  private var sent                       = 0
+
+  protected def empty(): Player =
+    sent = 0
+    new Player(new SsrHostElement("div"), (_, _, _, _) => ())
+
+  private def happened(id: Int, event: String): Unit =
+    val out = new java.lang.StringBuilder
+    sent += 1
+    out.append('[').append(sent).append(',').append(player.applied).append(",[")
+    player.takeEdits { (field, edits, value) =>
+      out.append(field).append(',').append(edits).append(',')
+      Json.string(value.toString, out)
+    }
+    out.append("],")
+    Json.string(event, out)
+    receive(out.append(",[],").append(id).append(",0]").toString)
 
   protected def click(button: ProbeButton): Unit = happened(idOf(button), "click")
 
   protected def type_(field: Field, text: String): Unit =
     val id = idOf(field)
     player.node(id).asInstanceOf[HostElement].setProperty("value", text)
+    player.edit(id)
     happened(id, "input")
 
 /** On the DOM, with the browser's own events. */
@@ -86,20 +91,24 @@ object PlayedDomProbe extends PlayedProbe:
   protected def shown: NodeReader = DomReader
 
   private var section: dom.Element | Null = null
+  private var reporter: Reporter | Null   = null
 
-  protected def container(): HostElement =
+  protected def empty(): Player =
     if section != null then section.nn.remove()
     section = dom.document.createElement("section")
     dom.document.body.appendChild(section.nn)
-    new DomHostElement(section.nn)
+    reporter = new Reporter(section.nn, receive)
+    reporter.nn.player
 
   private def native(component: AbstractComponent): dom.Node =
     player.node(idOf(component)).underlying.asInstanceOf[dom.Node]
 
   protected def click(button: ProbeButton): Unit =
     native(button).asInstanceOf[dom.html.Element].click()
+    reporter.nn.flush()
 
   protected def type_(field: Field, text: String): Unit =
     val input = native(field).asInstanceOf[dom.html.Input]
     input.value = text
     input.dispatchEvent(new dom.Event("input"))
+    reporter.nn.flush()

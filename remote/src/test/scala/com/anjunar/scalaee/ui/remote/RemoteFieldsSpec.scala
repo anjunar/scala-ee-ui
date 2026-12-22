@@ -7,7 +7,6 @@ import com.anjunar.scalaee.ui.forms.SelectInput.selectInput
 import com.anjunar.scalaee.ui.forms.TextAreaInput.textAreaInput
 import com.anjunar.scalaee.ui.forms.{CheckboxInput, Input, SelectInput, SelectOption, TextAreaInput}
 import com.anjunar.scalaee.ui.component.AbstractComponent
-import com.anjunar.scalaee.ui.dsl.DslLayer
 import com.anjunar.scalaee.ui.html.Button.button
 import com.anjunar.scalaee.ui.html.OptionElement.option
 import com.anjunar.scalaee.ui.html.TextArea.textArea
@@ -20,11 +19,7 @@ import org.scalatest.matchers.should.Matchers
 /** What a user fills in: the mirror and the browser hold the same afterwards (ARCHITECTURE 16.2). */
 class RemoteFieldsSpec extends AnyFlatSpec with Matchers {
 
-  /** An element of a suite. */
-  private final class Tag(val tagName: String)(body: Tag ?=> Unit) extends ElementComponent {
-    override def compose(): Unit = DslLayer.render(this)(body(using this))
-  }
-  private def tag(name: String)(body: Tag ?=> Unit)(using AbstractComponent): Tag = DslLayer.child(new Tag(name)(body)) {}
+  import Tag.tag
 
   private def alike(page: PlayedPage, field: ElementComponent, name: String, value: Any): Unit = {
     field.property[Any](name) shouldBe Some(value)
@@ -89,11 +84,13 @@ class RemoteFieldsSpec extends AnyFlatSpec with Matchers {
     var name: Input = null
     page.open(new Page({ name = input("name", standalone = true) {} }))
     page.edit(name, "a")
-    val id = page.edited(name, "ab") // on its way
+    val id = page.idOf(name)
+    page.edited(name, "ab")
+    val typed = page.browser.message(name, "input").nn // on its way
     page.turn(name.value.set("from the page"))
     page.batches.last shouldBe s"""[${page.player.applied},1,[5,$id,"value","from the page",1]]"""
     page.shown(name).property[String]("value") shouldBe Some("ab")
-    page.send(id, "input", List((id, "ab")))
+    page.receive(typed)
     name.value.get shouldBe "ab"
     alike(page, name, "value", "ab")
     // What the page says now, it says about this value.
@@ -175,7 +172,7 @@ class RemoteFieldsSpec extends AnyFlatSpec with Matchers {
       disabled = clickable { summon[Tag].setAttribute("disabled", "") }
       when(shown) { gone = clickable {} }
     }))
-    Seq(inLegend, inFieldset, disabled, gone).foreach(page.click)
+    Seq(inLegend, inFieldset, disabled, gone).foreach(page.click(_))
     clicks shouldBe 3
     page.turn(fieldset.setProperty("disabled", true))
     page.click(inFieldset)
@@ -185,11 +182,11 @@ class RemoteFieldsSpec extends AnyFlatSpec with Matchers {
     page.click(inLegend)
     clicks shouldBe 4
 
-    val id = page.idOf(gone)
+    val late = page.browser.message(gone, "click", 0, 0, 1, 2).nn
     page.turn(shown.set(false))
-    page.send(id, "click", Nil)
-    page.send(id + 1000, "click", Nil)
-    page.send(page.idOf(inLegend), "mouseover", Nil)
+    page.receive(late)
+    page.receive(page.browser.raw(Nil, "click", Vector.empty, 4711, 0))
+    page.receive(page.browser.raw(Nil, "mouseover", Vector.empty, page.idOf(inLegend), 0))
     clicks shouldBe 4
     // Each was answered all the same: the browser waits for it.
     page.batches.last shouldBe s"[${page.batches.length},${4 + 3 + 3}]"

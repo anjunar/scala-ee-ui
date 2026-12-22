@@ -18,6 +18,7 @@
 // remote/       scala-ee-ui-remote (1.3): Remote's backend (16.2): the mirror of a page that runs on the server, the
 //               recorder that writes its batches, the player that shows them in a browser, and a page's turns on the JVM.
 //               No module a page is made of knows it (B-UI10)
+// remote-suites the forms' suites once more on Remote's backend, with the browser's part played (16.3)
 // browser-webauthn  scala-ee-ui-browser-webauthn: 1.1.7's WebAuthn module, the passkey ceremony and its JSON
 // browser-router    scala-ee-ui-browser-router: 1.1.7's router, its links and outlets, on the browser module
 // browser-viewport  scala-ee-ui-browser-viewport: 1.1.7's viewport, its windows, overlays and notifications
@@ -424,7 +425,7 @@ lazy val browserControls = projectMatrix
 lazy val remote = projectMatrix
   .in(file("remote"))
   .withId("remote")
-  .dependsOn(browser, ssr % Test, browserControls % Test, browserForms % Test)
+  .dependsOn(browser, ssr % Test, browserControls % Test, browserForms % Test, browserRouter % Test)
   .settings(name := "scala-ee-ui-remote")
   .jvmPlatform(
     scalaVersions = Seq(scalaV),
@@ -530,6 +531,17 @@ lazy val browserForms = projectMatrix
     scalaVersions = Seq(scalaV),
     settings = jsCompatibility ++ browserModule ++ Seq(platformSources("browser-forms", "scala-js"), platformTests("browser-forms", "scala-js"))
   )
+
+// The suites of the browser's modules once more, with the page on a server (16.3): the forms' since UI's 1.3. Apart from
+// `remote`, because their models need Reflection's plug-in, which the published module does without.
+lazy val remoteSuites = projectMatrix
+  .in(file("remote-suites"))
+  .withId("remote-suites")
+  .dependsOn(remote % "test->test", browserForms % "test->test")
+  .enablePlugins(ScalaEeReflectionPlugin)
+  .settings(name := "scala-ee-ui-remote-suites", publish / skip := true, reflectionScope := ReflectionScope.Annotated)
+  .jvmPlatform(scalaVersions = Seq(scalaV), settings = browserModule)
+  .jsPlatform(scalaVersions = Seq(scalaV), settings = browserModule)
 
 // B-UI3 for the statements: S1's corpus on this kernel, its markup compared with 1.1.7's (markup/golden).
 lazy val markup = projectMatrix
@@ -976,7 +988,7 @@ lazy val root = project
       browser.projectRefs ++ ssr.projectRefs ++ markup.projectRefs ++ sampleWeb.projectRefs ++ browserTests.projectRefs ++
       browserBench.projectRefs ++ sizePlain.projectRefs ++ sizeMapper.projectRefs ++ sizePlayer.projectRefs ++ browserConformance.projectRefs ++ browserWebAuthn.projectRefs ++
       browserRouter.projectRefs ++ browserViewport.projectRefs ++ browserControls.projectRefs ++ forms.projectRefs ++
-      browserForms.projectRefs ++ browserTestkit.projectRefs ++ remote.projectRefs ++ cdi.projectRefs ++ rest.projectRefs ++
+      browserForms.projectRefs ++ browserTestkit.projectRefs ++ remote.projectRefs ++ remoteSuites.projectRefs ++ cdi.projectRefs ++ rest.projectRefs ++
       javafx.projectRefs ++ javafxControls.projectRefs ++ javafxRichtext.projectRefs ++ javafxTerminal.projectRefs ++ javafxBench.projectRefs ++
       sampleJavafx.projectRefs ++ site.projectRefs ++ siteStarter.projectRefs ++ siteSnippets.projectRefs :+ (rules: ProjectReference))*
   )

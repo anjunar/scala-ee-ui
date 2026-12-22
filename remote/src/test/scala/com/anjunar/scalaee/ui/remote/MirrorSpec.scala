@@ -1,7 +1,7 @@
 package com.anjunar.scalaee.ui.remote
 
-import com.anjunar.scalaee.property.Subscription
-import com.anjunar.scalaee.ui.browser.HtmlText
+import com.anjunar.scalaee.property.{Property, Subscription}
+import com.anjunar.scalaee.ui.browser.{EventRule, HtmlText, Keys}
 import com.anjunar.scalaee.ui.ssr.SsrHostElement
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -16,7 +16,7 @@ class MirrorSpec extends AnyFlatSpec with Matchers {
     val recorder = new Recorder(anchors)
     val root     = recorder.container
     val screen   = new SsrHostElement("div")
-    val player   = new Player(screen, (_, _, _) => ())
+    val player   = new Player(screen, (_, _, _, _) => ())
 
     def batch(): String | Null = recorder.batch(0)
     def play(): String = {
@@ -39,7 +39,7 @@ class MirrorSpec extends AnyFlatSpec with Matchers {
     row.setProperty("hidden", true)
     row.insertBefore(pair.text("one \"1\"\n"), None)
     row.on("click")(_ => ())
-    pair.play() shouldBe """[1,0,[0,1,0,[2,"li",["class","b"],["hidden",true],["color","red"],["click"],[3,0,"one \"1\"\n"]]]]"""
+    pair.play() shouldBe """[1,0,[0,1,0,[3,"li",["class","b"],["hidden",true],["color","red"],["click"],[4,0,"one \"1\"\n"]]]]"""
     pair.play() shouldBe ""
   }
 
@@ -58,7 +58,7 @@ class MirrorSpec extends AnyFlatSpec with Matchers {
     val passing = pair.element("b")
     pair.root.insertBefore(passing, None)
     pair.root.removeChild(passing)
-    pair.play() shouldBe """[2,0,[3,3,"c"],[4,2,"title",null]]"""
+    pair.play() shouldBe """[2,0,[3,4,"c"],[4,3,"title",null]]"""
 
     pair.root.insertBefore(passing, Some(box))
     pair.root.removeChild(passing)
@@ -76,13 +76,13 @@ class MirrorSpec extends AnyFlatSpec with Matchers {
     pair.play()
     // The first goes to the end: one move, whatever the length of the list.
     pair.root.insertBefore(rows(0), None)
-    pair.play() shouldBe "[2,0,[1,1,0,2]]"
+    pair.play() shouldBe "[2,0,[1,1,0,3]]"
     // Two change places.
     pair.root.insertBefore(rows(4), Some(rows(1)))
-    pair.play() shouldBe "[3,0,[1,1,3,6]]"
+    pair.play() shouldBe "[3,0,[1,1,4,7]]"
     pair.root.removeChild(rows(2))
     pair.root.removeChild(rows(3))
-    pair.play() shouldBe "[4,0,[2,1,4,5],[9,4,5]]"
+    pair.play() shouldBe "[4,0,[2,1,5,6],[9,5,6]]"
     pair.html shouldBe """<i id="4"></i><i id="1"></i><i id="5"></i><i id="0"></i>"""
   }
 
@@ -91,18 +91,18 @@ class MirrorSpec extends AnyFlatSpec with Matchers {
     val field = pair.element("input")
     pair.root.insertBefore(field, None)
     pair.play()
-    field.id shouldBe 2
-    pair.player.edit(2)
+    field.id shouldBe 3
+    pair.player.edit(3)
     field.edits = 1
-    field.reported("value", "typed")
+    field.report("typed") shouldBe true
     pair.root.removeChild(field)
     pair.play()
     pair.player.size shouldBe 1
-    pair.recorder.element(2) shouldBe null
+    pair.recorder.element(3) shouldBe null
     pair.root.insertBefore(field, None)
-    pair.play() shouldBe """[3,0,[0,1,0,[3,"input",0,["value","typed"]]]]"""
+    pair.play() shouldBe """[3,0,[0,1,0,[4,"input",0,["value","typed"]]]]"""
     field.edits shouldBe 0
-    pair.recorder.element(3) shouldBe field
+    pair.recorder.element(4) shouldBe field
   }
 
   "What the DOM refuses" should "be refused in the page, and not in the browser" in {
@@ -115,7 +115,7 @@ class MirrorSpec extends AnyFlatSpec with Matchers {
     box.setStyle("color", "red;background:url(x)")
     an[IllegalArgumentException] should be thrownBy box.insertBefore(box, None)
     an[IllegalArgumentException] should be thrownBy box.insertBefore(pair.text("x"), Some(pair.text("y")))
-    pair.play() shouldBe """[1,0,[0,1,0,[2,"p"]]]"""
+    pair.play() shouldBe """[1,0,[0,1,0,[3,"p"]]]"""
   }
 
   "The comments of virtual components" should "stay in the page unless they are asked for" in {
@@ -127,8 +127,8 @@ class MirrorSpec extends AnyFlatSpec with Matchers {
       pair.root.insertBefore(pair.text("a"), None)
       pair.root.insertBefore(pair.root.newComment("ui:x:end"), None)
     }
-    without.play() shouldBe """[1,0,[0,1,0,[2,0,"a"]]]"""
-    withAll.play() shouldBe """[1,0,[0,1,0,[2,1,"ui:x:start"],[3,0,"a"],[4,1,"ui:x:end"]]]"""
+    without.play() shouldBe """[1,0,[0,1,0,[3,0,"a"]]]"""
+    withAll.play() shouldBe """[1,0,[0,1,0,[3,1,"ui:x:start"],[4,0,"a"],[5,1,"ui:x:end"]]]"""
   }
 
   "The parts of a tree" should "change places, the outer one into the inner" in {
@@ -169,6 +169,9 @@ class MirrorSpec extends AnyFlatSpec with Matchers {
       val pair   = new Pair(anchors = seed % 2 == 0)
       val pool   = mutable.ArrayBuffer[RemoteNode](pair.root)
       val ears   = mutable.ArrayBuffer.empty[Subscription]
+      val rules  = Vector(EventRule.any, EventRule.never, EventRule.stop, Keys("a").plain, Keys("a", "b").prevent)
+      val rule   = Property(rules(0)) // that of some of the listeners
+      def aRule(): EventRule = rules(random.nextInt(rules.length))
       var names  = 0
 
       def anElement(): RemoteElement = {
@@ -185,7 +188,7 @@ class MirrorSpec extends AnyFlatSpec with Matchers {
       }
       def step(): Unit = {
         names += 1
-        random.nextInt(12) match {
+        random.nextInt(14) match {
           case 0 | 1 =>
             val node = random.nextInt(5) match {
               case 0 => pair.root.newComment(s"c$names").asInstanceOf[RemoteNode]
@@ -210,7 +213,11 @@ class MirrorSpec extends AnyFlatSpec with Matchers {
             val element = anElement()
             if (!(element eq pair.root))
               if (random.nextBoolean()) element.setAttribute("a", names.toString) else element.removeAttribute("a")
-          case 10 => ears += anElement().on(Seq("x", "y")(random.nextInt(2)))(_ => ())
+          case 10 => ears += anElement().on(Seq("x", "y")(random.nextInt(2)), aRule())(_ => ())
+          case 11 =>
+            val name = Seq("x", "y")(random.nextInt(2))
+            ears += (if (random.nextInt(3) == 0) anElement().onWindow(name, rule)(_ => ()) else anElement().on(name, rule)(_ => ()))
+          case 12 => rule.set(aRule())
           case _  => if (ears.nonEmpty) ears.remove(random.nextInt(ears.length)).close()
         }
       }
@@ -222,6 +229,24 @@ class MirrorSpec extends AnyFlatSpec with Matchers {
           val inner = (0 until element.count).map(index => show(element.children(index), anchors)).mkString
           if (element eq pair.root) inner
           else s"<${element.tagName}${element.attribute("a").fold("")(a => s""" a="$a"""")}>$inner</${element.tagName}>"
+      }
+      def listening(element: RemoteElement): Set[(String, EventRule)] = {
+        val found   = Set.newBuilder[(String, EventRule)]
+        var current = element.listeners
+        while (current != null) {
+          if (!current.nn.rule.isNever) found += current.nn.event -> current.nn.rule
+          current = current.nn.next
+        }
+        found.result()
+      }
+      def compareListeners(element: RemoteElement): Unit = {
+        val shown = Seq("x", "y").flatMap(name => pair.player.rulesAt(element.id, name).map(name -> _._2))
+        shown.toSet shouldBe listening(element)
+        shown should have size listening(element).size
+        (0 until element.count).foreach(index => element.children(index) match {
+          case child: RemoteElement => compareListeners(child)
+          case _                    => ()
+        })
       }
       def countIn(node: RemoteNode): Int = node match {
         case element: RemoteElement => 1 + (0 until element.count).map(index => countIn(element.children(index))).sum
@@ -235,6 +260,8 @@ class MirrorSpec extends AnyFlatSpec with Matchers {
         withClue(s"seed $seed, round $round, batch $batch: ") {
           pair.html shouldBe show(pair.root, seed % 2 == 0)
           pair.player.size shouldBe countIn(pair.root)
+          compareListeners(pair.root)
+          compareListeners(pair.recorder.window)
         }
       }
     }

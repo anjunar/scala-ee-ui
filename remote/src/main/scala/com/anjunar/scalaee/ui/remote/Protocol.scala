@@ -9,14 +9,21 @@ package com.anjunar.scalaee.ui.remote
   *
   * A node travels as `[id, 0, text]` for a text, `[id, 1, label]` for a comment, or
   * `[id, tag, attributes, properties, styles, events, children...]` for an element: a list is flat, a name followed by
-  * its value, 0 stands for an empty list, and what is empty at the end is left out. A number alone is a node that the
-  * browser has already. The server names the nodes; it never gives a number twice in the life of a page.
+  * its value, 0 stands for an empty list, and what is empty at the end is left out. In the list of events the number of a
+  * rule may follow the name. A number alone is a node that the browser has already. The server names the nodes; it never
+  * gives a number twice in the life of a page.
   *
-  * '''To the server''', a message per event: `[number, applied, [field, edits, value...], node, event, details...]`. The
-  * messages are numbered from 1 without a gap; `applied` is the number of the last batch the browser had played when the
-  * event happened. The fields come before the event: what the user has changed since the last message, each with the
-  * count of the user's edits of that field and its value, a text or for a checkbox a boolean. A message without an event
-  * ends with the fields.
+  * '''To the server''', a message per event: `[number, applied, [field, edits, value...], event, [details...], node, rule,
+  * node, rule...]`. The messages are numbered from 1 without a gap; `applied` is the number of the last batch the browser
+  * had played when the event happened. The fields come before the event: what the user has changed since the last message,
+  * each with the count of the user's edits of that field and its value, a text or for a checkbox and a radio button a
+  * boolean. A message without an event ends with the fields.
+  *
+  * After the event and what it says of itself comes its way through the page, from the inside to the outside: every node
+  * that listens and the rule under which it does, 0 for none. The way is one message, so that the page's handlers run one
+  * after the other and one of them can stop the rest, as in a browser. The details are `[key, modifiers]` for a key,
+  * `[button, modifiers, x, y]` for a mouse or a pointer, and nothing else; the modifiers are a sum of [[Shift]], [[Ctrl]],
+  * [[Alt]] and [[Meta]].
   */
 private[ui] object Protocol {
 
@@ -48,10 +55,10 @@ private[ui] object Protocol {
   /** `[6, node, name, value]`, `null` to remove the style. */
   final val Style = 6
 
-  /** `[7, node, event]`: the page listens to this event of the node. */
+  /** `[7, node, event]`, or `[7, node, event, rule]`: the page listens to this event of the node. */
   final val Listen = 7
 
-  /** `[8, node, event]`: it does so no longer. */
+  /** `[8, node, event]`, or `[8, node, event, rule]`: it does so no longer. */
   final val Unlisten = 8
 
   /** `[9, first, last, first, last...]`: the numbers of nodes that are gone, from the first to the last of each pair. The
@@ -59,12 +66,29 @@ private[ui] object Protocol {
     */
   final val Forget = 9
 
+  /** `[10, rule, flags, ignored, key...]`: what the listeners under the rule of this number want, an `EventRule`. The
+    * first operations of a batch that has it; a rule keeps its number as long as the page lives.
+    */
+  final val Rule = 10
+
   /** The element that holds the page, which the browser has before the first batch. */
   final val Root = 1
+
+  /** The browser's window, which is a node as far as it can be listened to. */
+  final val Window = 2
+
+  final val Shift = 1
+  final val Ctrl  = 2
+  final val Alt   = 4
+  final val Meta  = 8
 
   /** Whether the user changes this property of a field as well as the page. */
   private[remote] def isInput(property: String): Boolean =
     property == "value" || property == "checked" || property == "selectedIndex"
+
+  /** Whether a user can change what this element holds, a control of a form. */
+  private[remote] def isField(tagName: String): Boolean =
+    tagName == "input" || tagName == "select" || tagName == "textarea"
 }
 
 /** A message that no player sends: it is not JSON, has another form, or names what cannot be. It has changed nothing. */

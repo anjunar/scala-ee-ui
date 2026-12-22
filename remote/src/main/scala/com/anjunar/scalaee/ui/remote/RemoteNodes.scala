@@ -1,8 +1,9 @@
 package com.anjunar.scalaee.ui.remote
 
-import com.anjunar.scalaee.property.Subscription
+import com.anjunar.scalaee.property.{ReadOnlyProperty, Subscription}
 import com.anjunar.scalaee.ui.browser.{
   CommentNode,
+  EventRule,
   HostChecks,
   HostElement,
   HostMutationGuard,
@@ -59,8 +60,41 @@ private[ui] final class RemoteText(recorder: Recorder, private var value: String
 private[ui] final class RemoteComment(val text: String) extends CommentNode, RemoteNode
 
 /** A listener that the tree has at an element, and the next one of the element. */
-private[remote] final class Listener(val event: String, val handler: UiEvent => Unit) {
-  var next: Listener | Null = null
+private[remote] final class Listener(val event: String, var rule: EventRule, val handler: UiEvent => Unit) {
+  var next: Listener | Null                  = null
+  private var former: Listener.Former | Null = null
+
+  /** Takes another rule, which the browser has from the batch `batch` on. */
+  def become(next: EventRule, batch: Int): Unit = {
+    // Of the rules of one turn the browser has had the first only.
+    if (former == null || former.nn.until < batch) former = new Listener.Former(rule, batch, former)
+    rule = next
+  }
+
+  /** The rule the browser had when `applied` was the last batch it had played: a listener whose rule follows the page's
+    * state hears what the user did under the old one.
+    */
+  def ruleAt(applied: Int): EventRule = {
+    var found   = rule
+    var current = former
+    while (current != null && current.nn.until > applied) {
+      found = current.nn.rule
+      current = current.nn.before
+    }
+    if (former != null && former.nn.until <= applied) former = null
+    found
+  }
+}
+
+private object Listener {
+
+  /** A rule the browser had until the batch `until`, and the one before it. While the browser says nothing, these add up;
+    * a page that changes a rule again and again must not grow by it, and forgets the oldest.
+    */
+  final class Former(val rule: EventRule, val until: Int, older: Former | Null) {
+    private val count: Int    = if (older == null) 1 else if (older.nn.count == 8) 1 else older.nn.count + 1
+    val before: Former | Null = if (count == 1) null else older
+  }
 }
 
 private[ui] final class RemoteElement(recorder: Recorder, val tagName: String) extends HostElement, RemoteNode {
@@ -110,11 +144,21 @@ private[ui] final class RemoteElement(recorder: Recorder, val tagName: String) e
     }
   }
 
-  def property[T](name: String): Option[T] = Option(Pairs.get(properties, name)).asInstanceOf[Option[T]]
+  def property[T](name: String): Option[T] = {
+    val value = Pairs.get(properties, name)
+    Option(if (value == null && isField) initially(name) else value).asInstanceOf[Option[T]]
+  }
 
-  /** What the user did to the field: the browser shows it already, so nothing goes back. */
-  private[remote] def reported(name: String, value: AnyRef): Unit =
-    properties = Pairs.put(properties, name, value)
+  /** What a field holds before the page or the user has said it: what the markup says. */
+  private def initially(name: String): AnyRef | Null = name match {
+    case "checked" if Pairs.get(attributes, "checked") != null => Boolean.box(true)
+    case "value" if tagName == "input"                         => Pairs.get(attributes, "value")
+    case "value" if tagName == "select"                        =>
+      val open   = options.filter(_.isChoosable).toList
+      val chosen = open.filter(_.isOn("selected", "selected"))
+      if (chosen.nonEmpty) chosen.last.optionValue else open.headOption.map(_.optionValue).orNull
+    case _ => null
+  }
 
   /** As `style.setProperty`: a name or a value that is not one declaration's is ignored, and what was set stays. */
   def setStyle(name: String, value: String): Unit =
@@ -219,9 +263,11 @@ private[ui] final class RemoteElement(recorder: Recorder, val tagName: String) e
 
   // --- events --------------------------------------------------------------------------------------------------------
 
-  override def on(eventName: String)(handler: UiEvent => Unit): Subscription = {
-    val listener = new Listener(eventName, handler)
-    val first    = !listensTo(eventName)
+  override def on(eventName: String)(handler: UiEvent => Unit): Subscription = on(eventName, EventRule.any)(handler)
+
+  override def on(eventName: String, rule: EventRule | ReadOnlyProperty[EventRule])(handler: UiEvent => Unit): Subscription = {
+    val listener = new Listener(eventName, sentRule(eventName, EventRule.now(rule)), handler)
+    val known    = listensTo(eventName, listener.rule)
     // In the order they were added, as a browser calls them.
     if (listeners == null) listeners = listener
     else {
@@ -229,9 +275,28 @@ private[ui] final class RemoteElement(recorder: Recorder, val tagName: String) e
       while (last.next != null) last = last.next.nn
       last.next = listener
     }
-    if (first) recorder.changed(this, Protocol.Listen, eventName)
-    Subscription.onClose(unlisten(listener))
+    if (!known) recorder.listening(this, eventName, listener.rule)
+    rule match {
+      case _: EventRule                  => Subscription.onClose(unlisten(listener))
+      case changing: ReadOnlyProperty[?] =>
+        val following = changing.asInstanceOf[ReadOnlyProperty[EventRule]].observe { next =>
+          val before = listener.rule
+          val now    = sentRule(eventName, next)
+          if (now != before) {
+            listener.become(now, recorder.lastBatch + 1)
+            recorder.listening(this, eventName, before)
+            recorder.listening(this, eventName, now)
+          }
+        }
+        Subscription.onClose { following.close(); unlisten(listener) }
+    }
   }
+
+  override def onWindow(eventName: String, rule: EventRule | ReadOnlyProperty[EventRule])(handler: UiEvent => Unit): Subscription =
+    recorder.window.on(eventName, rule)(handler)
+
+  /** A form that is sent would load another page in place of this one: the browser never does. */
+  private def sentRule(event: String, rule: EventRule): EventRule = if (event == "submit") rule.prevent else rule
 
   private def unlisten(listener: Listener): Unit = {
     var previous: Listener | Null = null
@@ -239,31 +304,36 @@ private[ui] final class RemoteElement(recorder: Recorder, val tagName: String) e
     while (current != null && !(current eq listener)) { previous = current; current = current.nn.next }
     if (current != null) {
       if (previous == null) listeners = listener.next else previous.nn.next = listener.next
-      if (!listensTo(listener.event)) recorder.changed(this, Protocol.Listen, listener.event)
+      if (!listensTo(listener.event, listener.rule)) recorder.listening(this, listener.event, listener.rule)
     }
   }
 
-  private[remote] def listensTo(event: String): Boolean = {
+  private[remote] def listensTo(event: String, rule: EventRule): Boolean = {
     var current = listeners
-    while (current != null && current.nn.event != event) current = current.nn.next
+    while (current != null && !(current.nn.event == event && current.nn.rule == rule)) current = current.nn.next
     current != null
   }
 
-  /** The handlers of `event` as they are now: one that takes itself or another away does not disturb the round. */
-  private[remote] def handlersOf(event: String): List[UiEvent => Unit] = {
-    val found   = List.newBuilder[UiEvent => Unit]
+  /** The handlers that hear `event` when the browser tells it under `rules` and had played the batch `applied`; as they
+    * are now, so that one that takes itself or another away does not disturb the round.
+    */
+  private[remote] def heard(event: String, rules: List[EventRule], applied: Int): List[RemoteElement.Heard] = {
+    val found   = List.newBuilder[RemoteElement.Heard]
     var current = listeners
     while (current != null) {
-      if (current.nn.event == event) found += current.nn.handler
-      current = current.nn.next
+      val listener = current.nn
+      if (listener.event == event) {
+        val rule = listener.ruleAt(applied)
+        if (rules.contains(rule)) found += new RemoteElement.Heard(rule, listener.handler)
+      }
+      current = listener.next
     }
     found.result()
   }
 
   // --- what a user can do ----------------------------------------------------------------------------------------------
 
-  /** Whether a user can change what this element holds, a control of a form. */
-  private[remote] def isField: Boolean = tagName == "input" || tagName == "select" || tagName == "textarea"
+  private[remote] def isField: Boolean = Protocol.isField(tagName)
 
   private def isOn(name: String, attributeName: String): Boolean =
     property[Any](name).fold(Pairs.get(attributes, attributeName) != null)(_ == true)
@@ -287,26 +357,62 @@ private[ui] final class RemoteElement(recorder: Recorder, val tagName: String) e
     }
 
   /** Whether the user can change the field, which can be read only as well. */
-  private[remote] def isEditable: Boolean =
-    isField && isUsable && (tagName == "select" || isCheckable || !isOn("readOnly", "readonly"))
+  private def isEditable: Boolean =
+    isUsable && (tagName == "select" || isCheckable || !RemoteElement.Untouched(kind) && !isOn("readOnly", "readonly"))
+
+  private def kind: String =
+    if (tagName != "input") ""
+    else property[Any]("type").getOrElse(Pairs.get(attributes, "type")) match {
+      case kind: String => kind.toLowerCase
+      case _            => ""
+    }
 
   /** Whether the user checks this field and types nothing into it. */
-  private[remote] def isCheckable: Boolean =
-    tagName == "input" && {
-      val kind = property[Any]("type").getOrElse(Pairs.get(attributes, "type"))
-      kind == "checkbox" || kind == "radio"
+  private def isCheckable: Boolean = { val kind = this.kind; kind == "checkbox" || kind == "radio" }
+
+  /** Takes what the user did to the field, which the browser shows already, so that nothing goes back. Whether it can be:
+    * not in a field that the user cannot change, and in a `<select>` only an option that is there to be chosen.
+    */
+  private[remote] def report(value: String | Boolean): Boolean = isEditable && (value match {
+    case checked: Boolean =>
+      isCheckable && { properties = Pairs.put(properties, "checked", Boolean.box(checked)); true }
+    case text: String if tagName == "select" =>
+      val index = options.indexWhere(option => option.isChoosable && option.optionValue == text)
+      if (index >= 0) {
+        properties = Pairs.put(properties, "value", text)
+        if (Pairs.get(properties, "selectedIndex") != null)
+          properties = Pairs.put(properties, "selectedIndex", Double.box(index.toDouble))
+      }
+      index >= 0
+    case text: String =>
+      !isCheckable && { properties = Pairs.put(properties, "value", text); true }
+  })
+
+  /** Tells the browser once more what the field holds: the user did something to it that the page does not take. */
+  private[remote] def repeat(): Unit =
+    RemoteElement.Inputs.foreach(name => if (Pairs.get(properties, name) != null) recorder.changed(this, Protocol.Property, name))
+
+  private def elements: Iterator[RemoteElement] = children.iterator.take(count).collect { case element: RemoteElement => element }
+
+  /** The options of a `<select>`, in its groups too. */
+  private def options: Iterator[RemoteElement] =
+    elements.flatMap(child => if (child.tagName == "optgroup") child.elements else Iterator.single(child)).filter(_.tagName == "option")
+
+  private def isChoosable: Boolean =
+    !isOn("disabled", "disabled") &&
+      !(parentElement != null && parentElement.nn.tagName == "optgroup" && parentElement.nn.isOn("disabled", "disabled"))
+
+  /** What a `<select>` holds while this option is chosen: without a value of its own its text, with the spaces a reader
+    * sees.
+    */
+  private def optionValue: String =
+    property[Any]("value").getOrElse(Pairs.get(attributes, "value")) match {
+      case value: String => value
+      case _             =>
+        children.iterator.take(count).collect { case text: RemoteText => text.getText }.mkString.trim.split("[ \t\n\f\r]+").mkString(" ")
     }
 
-  private def firstLegend: RemoteElement | Null = {
-    var index = 0
-    while (index < count) {
-      children(index) match {
-        case element: RemoteElement if element.tagName == "legend" => return element
-        case _                                                     => index += 1
-      }
-    }
-    null
-  }
+  private def firstLegend: RemoteElement | Null = elements.find(_.tagName == "legend").orNull
 
   // --- the rest --------------------------------------------------------------------------------------------------------
 
@@ -329,6 +435,15 @@ private[ui] final class RemoteElement(recorder: Recorder, val tagName: String) e
 
 private[remote] object RemoteElement {
   val NoChildren: Array[RemoteNode] = new Array[RemoteNode](0)
+
+  /** A handler that hears of an event, and the rule under which it does. */
+  final class Heard(val rule: EventRule, val handler: UiEvent => Unit)
+
+  /** What a field holds, by the names of its properties. */
+  private val Inputs: List[String] = List("value", "checked", "selectedIndex")
+
+  /** The kinds of `<input>` whose value is no user's: a file goes another way. */
+  private val Untouched: Set[String] = Set("hidden", "button", "submit", "reset", "image", "file")
 
   /** What a property can hold on the wire; every number is a `Double`, as in the browser. */
   private def wireValue(tagName: String, name: String, value: Any): AnyRef | Null = value match {

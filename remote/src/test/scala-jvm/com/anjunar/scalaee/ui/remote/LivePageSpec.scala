@@ -61,10 +61,10 @@ class LivePageSpec extends AnyFlatSpec with Matchers {
       }
     }))
 
-    def click(target: Button): Unit = page.receive(browser.message(browser.idOf(target), "click"))
-    def fill(value: String): Unit = {
-      val id = browser.edited(name, value)
-      page.receive(browser.message(id, "input", List((id, value))))
+    def click(target: Button): Unit = page.receive(browser.message(target, "click", 0, 0, 1, 2).nn)
+    def fill(value: String): Unit   = {
+      browser.edited(name, value)
+      page.receive(browser.message(name, "input").nn)
     }
     def turnTo(index: Int): Unit = page.environment.dispatcher.turn { table.pageSizeProperty.set(10); table.pageIndexProperty.set(index) }
 

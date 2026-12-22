@@ -60,7 +60,7 @@ final class PlayedStage(anchors: Boolean, container: () => HostElement, read: Ho
   def open(async: Option[AsyncRenderContext]): Screen = {
     val tree    = new RemoteTree((error, where) => throw new IllegalStateException(where, error), anchors, async)
     val element = container()
-    val player  = new Player(element, (_, _, _) => ())
+    val player  = new Player(element, (_, _, _, _) => ())
     new Screen(tree.root) {
       def collectHtml(): String = {
         val batch = tree.batch()

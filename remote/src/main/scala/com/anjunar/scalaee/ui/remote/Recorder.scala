@@ -1,5 +1,7 @@
 package com.anjunar.scalaee.ui.remote
 
+import com.anjunar.scalaee.ui.browser.EventRule
+
 import scala.collection.mutable
 
 /** What the tree changed since the last batch, and the batch (ARCHITECTURE 16.2).
@@ -17,7 +19,7 @@ import scala.collection.mutable
   *   place is named by the node that follows; the comparison of the markup does.
   */
 private[ui] final class Recorder(anchors: Boolean) {
-  private var lastId   = Protocol.Root
+  private var lastId   = Protocol.Window
   private var batches  = 0
   private var answered = 0
 
@@ -34,8 +36,42 @@ private[ui] final class Recorder(anchors: Boolean) {
     element
   }
 
+  /** The browser's window, for its listeners. */
+  val window: RemoteElement = {
+    val element = new RemoteElement(this, "window")
+    element.id = Protocol.Window
+    element
+  }
+
+  // The rules that the browser has, by their numbers from 1 on, and those that go with the next batch.
+  private var rules    = Vector.empty[EventRule]
+  private val newRules = new java.lang.StringBuilder
+
+  /** The rule with this number, or `null` if there is none; 0 is the one that wants everything. */
+  private[remote] def rule(number: Int): EventRule | Null =
+    if (number == 0) EventRule.any else if (number <= rules.length) rules(number - 1) else null
+
+  private def numberOf(rule: EventRule): Int =
+    if (rule == EventRule.any) 0
+    else {
+      val known = rules.indexOf(rule)
+      if (known >= 0) known + 1
+      else {
+        rules :+= rule
+        newRules.append(",[").append(Protocol.Rule).append(',').append(rules.length).append(',').append(rule.flags).append(',')
+        Json.string(rule.ignored, newRules)
+        rule.keys.foreach { key => newRules.append(','); Json.string(key, newRules) }
+        newRules.append(']')
+        rules.length
+      }
+    }
+
   private[remote] def changed(node: RemoteNode, kind: Int, name: String): Unit =
     if (node.id != 0) { val _ = changes.add(Recorder.Change(node, kind, name)) }
+
+  /** That `node` listens to `event` under this rule, or does so no longer. */
+  private[remote] def listening(node: RemoteElement, event: String, rule: EventRule): Unit =
+    if (node.id != 0 && !rule.isNever) { val _ = changes.add(Recorder.Change(node, Protocol.Listen, event, rule)) }
 
   private[remote] def restructured(parent: RemoteElement): Unit = { val _ = parents += parent }
 
@@ -53,7 +89,7 @@ private[ui] final class Recorder(anchors: Boolean) {
     if (current == null) -1 else levels
   }
 
-  private def isInPage(node: RemoteNode): Boolean = depth(node) >= 0
+  private def isInPage(node: RemoteNode): Boolean = (node eq window) || depth(node) >= 0
 
   /** The batch that brings the browser to where the mirror is and answers its message `answer`, or `null` when there is
     * nothing to say.
@@ -98,6 +134,10 @@ private[ui] final class Recorder(anchors: Boolean) {
     }
     last.foreach(change => write(change, out))
     writeGone(gone, out)
+    if (newRules.length > 0) {
+      out.insert(start, newRules)
+      newRules.setLength(0)
+    }
 
     if (out.length == start && answer == answered) null
     else {
@@ -280,18 +320,24 @@ private[ui] final class Recorder(anchors: Boolean) {
     if (element.listeners == null) { val _ = out.append(",0") }
     else {
       var current = element.listeners
-      var written = List.empty[String]
+      var written = List.empty[Listener]
       while (current != null) {
-        val event = current.nn.event
-        if (!written.contains(event)) {
+        val listener = current.nn
+        if (!listener.rule.isNever && !written.exists(other => other.event == listener.event && other.rule == listener.rule)) {
           out.append(if (written.isEmpty) ",[" else ",")
-          Json.string(event, out)
-          written ::= event
+          writeListening(listener.event, listener.rule, out)
+          written ::= listener
         }
-        current = current.nn.next
+        current = listener.next
       }
-      val _ = out.append(']')
+      val _ = out.append(if (written.isEmpty) ",0" else "]")
     }
+
+  private def writeListening(event: String, rule: EventRule, out: java.lang.StringBuilder): Unit = {
+    Json.string(event, out)
+    val number = numberOf(rule)
+    if (number > 0) { val _ = out.append(',').append(number) }
+  }
 
   private def write(change: Recorder.Change, out: java.lang.StringBuilder): Unit = {
     val name = change.name
@@ -301,8 +347,12 @@ private[ui] final class Recorder(anchors: Boolean) {
         Json.string(text.getText, out)
       case element: RemoteElement if change.kind == Protocol.Listen =>
         register(element)
-        open(if (element.listensTo(name)) Protocol.Listen else Protocol.Unlisten, element.id, out).append(',')
-        Json.string(name, out)
+        val rule    = change.rule.nn
+        val listens = element.listensTo(name, rule)
+        // A rule that came and went within the turn the browser never had.
+        if (!listens && rule != EventRule.any && !rules.contains(rule)) return
+        open(if (listens) Protocol.Listen else Protocol.Unlisten, element.id, out).append(',')
+        writeListening(name, rule, out)
       case element: RemoteElement =>
         open(change.kind, element.id, out).append(',')
         Json.string(name, out)
@@ -324,7 +374,7 @@ private[ui] final class Recorder(anchors: Boolean) {
 private object Recorder {
 
   /** That `name` of `node` changed; what it is now stands in the node. */
-  private final case class Change(node: RemoteNode, kind: Int, name: String)
+  private final case class Change(node: RemoteNode, kind: Int, name: String, rule: EventRule | Null = null)
 
   /** That the children of `parent` changed: what the browser has, and how deep in the page the element is. */
   private final class Children(val parent: RemoteElement, val before: Array[RemoteNode], val depth: Int)

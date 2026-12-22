@@ -1,6 +1,6 @@
 package com.anjunar.scalaee.ui.remote
 
-import com.anjunar.scalaee.ui.browser.{AsyncRenderContext, Engine, HydrationSession, NodeParent, RenderRoot, UiEvent}
+import com.anjunar.scalaee.ui.browser.{AsyncRenderContext, Engine, EventRule, HydrationSession, NodeParent, RenderRoot, UiEvent}
 import com.anjunar.scalaee.ui.component.{AbstractComponent, HostNode, UiErrorHandler}
 
 import scala.util.control.NonFatal
@@ -16,17 +16,58 @@ private[ui] final class RemoteRoot(recorder: Recorder, val asyncContext: Option[
   override private[ui] def createHostNode(): HostNode | Null = recorder.container
 }
 
-/** What the browser told of an event: the `raw` of a handler's `UiEvent` in a remote page. */
-private[ui] final class RemoteEvent(val name: String, val details: Vector[Any])
+/** What the browser told of an event: the `raw` of the handlers' `UiEvent`s in a remote page. */
+private[ui] final class RemoteEvent(val name: String, val details: Vector[Any]) {
+  private[remote] var isPrevented = false
+  private[remote] var isStopped   = false
 
-private final class RemoteUiEvent(val raw: RemoteEvent) extends UiEvent {
+  private[remote] def number(index: Int, default: Double): Double = details.lift(index) match {
+    case Some(value: Double) => value
+    case _                   => default
+  }
 
-  /** The browser has gone on long ago. The player prevents by itself what it knows to be the page's. */
+  private[remote] def has(modifier: Int): Boolean = (number(1, 0).toInt & modifier) != 0
+}
+
+/** The event for a handler at `listener`. */
+private[remote] class RemoteUiEvent(val raw: RemoteEvent, listener: RemoteElement) extends UiEvent {
+
+  /** The browser has gone on long ago: only the listener's rule prevents. */
   def preventDefault(): Unit =
-    if (raw.name != "submit" && raw.name != "click")
-      Engine.warning(s"A remote page's handler of '${raw.name}' cannot prevent what the browser does.")
+    if (!raw.isPrevented) {
+      raw.isPrevented = true
+      Engine.warning(
+        s"A handler of '${raw.name}' called preventDefault(), which comes too late in a page that runs on a server. " +
+          s"""Say it with the listener: on("${raw.name}", EventRule.prevent) { ... }."""
+      )
+    }
 
-  def stopPropagation(): Unit = ()
+  def stopPropagation(): Unit = raw.isStopped = true
+
+  override def key: String = raw.details.headOption match {
+    case Some(name: String) => name
+    case _                  => ""
+  }
+  override def shift: Boolean = raw.has(Protocol.Shift)
+  override def ctrl: Boolean  = raw.has(Protocol.Ctrl)
+  override def alt: Boolean   = raw.has(Protocol.Alt)
+  override def meta: Boolean  = raw.has(Protocol.Meta)
+  override def button: Int    = raw.number(0, -1).toInt
+  override def x: Double      = raw.number(2, 0)
+  override def y: Double      = raw.number(3, 0)
+
+  override def value: String = if (!listener.isField) "" else listener.property[Any]("value") match {
+    case Some(text: String) => text
+    case _                  => ""
+  }
+  override def checked: Boolean     = listener.property[Any]("checked").contains(true)
+  override def isPrevented: Boolean = raw.isPrevented
+
+  // The browser has looked at these, or it would not have told of the event.
+  override private[ui] def isComposing: Boolean                = false
+  override private[ui] def isRepeated: Boolean                 = false
+  override private[ui] def isOnListener: Boolean               = true
+  override private[ui] def isInside(selector: String): Boolean = false
 }
 
 /** A page's mirror and its end of the wire, without its turns: whoever holds it calls it in the page's turn, `batch` at
@@ -60,29 +101,51 @@ private[ui] final class RemoteTree(
     if (message.number == received + 1) {
       received = message.number
       message.fields.foreach(report)
-      if (message.event != null) fire(message.node, new RemoteEvent(message.event.nn, message.details))
+      if (message.event != null) fire(message, new RemoteEvent(message.event.nn, message.details))
     }
   }
 
   // What is not in the tree any more, or cannot be used, is passed over: the user acted before the browser knew.
 
   private def report(field: RemoteMessage.Field): Unit = {
-    val element = recorder.element(field.node)
-    if (element != null && element.nn.isEditable && field.edits > element.nn.edits) field.value match {
-      case checked: Boolean if element.nn.isCheckable =>
-        element.nn.edits = field.edits
-        element.nn.reported("checked", Boolean.box(checked))
-      case text: String if !element.nn.isCheckable =>
-        element.nn.edits = field.edits
-        element.nn.reported("value", text)
-      case _ => ()
+    val found = recorder.element(field.node)
+    if (found != null && found.nn.isField && field.edits > found.nn.edits) {
+      val element = found.nn
+      element.edits = field.edits
+      if (!element.report(field.value)) element.repeat()
     }
   }
 
-  private def fire(id: Int, event: RemoteEvent): Unit = {
-    val element = recorder.element(id)
-    if (element != null && element.nn.isUsable) element.nn.handlersOf(event.name).foreach { handler =>
-      try handler(new RemoteUiEvent(event))
+  // The way is the one the event found, as in a browser: an element that a handler takes out of the page keeps its number
+  // until the turn ends, and hears of the event if it listens still. A control that is disabled swallows what is done to
+  // it, which is asked before the first handler can change that.
+  private def fire(message: RemoteMessage, event: RemoteEvent): Unit =
+    if (message.path.forall(stop => { val element = recorder.element(stop.node); element == null || element.nn.isUsable }))
+      pass(message, event)
+
+  private def pass(message: RemoteMessage, event: RemoteEvent): Unit = {
+    val path  = message.path
+    var index = 0
+    while (index < path.length && !event.isStopped) {
+      val node  = path(index).node
+      var rules = List.empty[EventRule]
+      while (index < path.length && path(index).node == node) {
+        val rule = recorder.rule(path(index).rule)
+        if (rule != null) rules ::= rule.nn
+        index += 1
+      }
+      val element = recorder.element(node)
+      if (element != null) element.nn.heard(event.name, rules, message.applied).foreach(call(element.nn, event, _))
+    }
+  }
+
+  private def call(element: RemoteElement, event: RemoteEvent, heard: RemoteElement.Heard): Unit = {
+    val told = new RemoteUiEvent(event, element)
+    // The browser has looked already; whoever sends something else is no browser.
+    if (heard.rule.admits(told)) {
+      if (heard.rule.prevents) event.isPrevented = true
+      if (heard.rule.stops) event.isStopped = true
+      try heard.handler(told)
       catch { case NonFatal(error) => errors.handle(error, s"on ${event.name}") }
     }
   }

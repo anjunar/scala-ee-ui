@@ -19,4 +19,5 @@ private[remote] final class Numbered[A <: AnyRef] {
   def put(id: Int, value: A): Unit = { val _ = entries.put(id, value) }
   def remove(id: Int): Unit        = { val _ = entries.remove(id) }
   def size: Int                    = entries.size
+  def foreach(each: A => Unit): Unit = entries.values.forEach(value => each(value))
 }

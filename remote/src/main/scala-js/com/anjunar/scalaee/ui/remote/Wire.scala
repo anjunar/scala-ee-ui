@@ -20,6 +20,7 @@ private class NativeMap[A] extends js.Object {
   def set(key: Int, value: A): js.Any  = js.native
   def delete(key: Int): Boolean        = js.native
   val size: Int                        = js.native
+  def forEach(each: js.Function1[A, Unit]): Unit = js.native
 }
 
 /** What has a number. */
@@ -33,4 +34,5 @@ private[remote] final class Numbered[A <: AnyRef] {
   def put(id: Int, value: A): Unit = { val _ = entries.set(id, value) }
   def remove(id: Int): Unit        = { val _ = entries.delete(id) }
   def size: Int                    = entries.size
+  def foreach(each: A => Unit): Unit = entries.forEach(value => each(value))
 }

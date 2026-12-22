@@ -10,13 +10,13 @@ import org.scalatest.matchers.should.Matchers
 class RemoteMessageSpec extends AnyFlatSpec with Matchers {
 
   "A message" should "be read with its fields, its event and the event's details" in {
-    val message = RemoteMessage.parse("""[3,2,[5,1,"a",6,4,true],7,"keydown","Enter",1,null]""")
+    val message = RemoteMessage.parse("""[3,2,[5,1,"a",6,4,true],"keydown",["Enter",1],7,2,4,0]""")
     message.number shouldBe 3
     message.applied shouldBe 2
     message.fields.map(field => (field.node, field.edits, field.value)) shouldBe Vector((5, 1, "a"), (6, 4, true))
-    message.node shouldBe 7
     message.event shouldBe "keydown"
-    message.details shouldBe Vector("Enter", 1.0, null)
+    message.details shouldBe Vector("Enter", 1.0)
+    message.path.map(stop => (stop.node, stop.rule)) shouldBe Vector((7, 2), (4, 0))
     RemoteMessage.parse("[1,0,[]]").event shouldBe null
   }
 
@@ -25,7 +25,10 @@ class RemoteMessageSpec extends AnyFlatSpec with Matchers {
       "", "[", "null", "{}", "\"x\"", "[]", "[1]", "[1,0]", "[1,0,[],2]", "[1,0,null]", "[1,0,{}]",
       "[0,0,[]]", "[1,-1,[]]", "[1.5,0,[]]", "[1e30,0,[]]", "[\"1\",0,[]]", "[true,0,[]]",
       "[1,0,[2]]", "[1,0,[2,1]]", "[1,0,[2,0,\"a\"]]", "[1,0,[0,1,\"a\"]]", "[1,0,[2,1,3]]", "[1,0,[2,1,null]]", "[1,0,[2,1,[]]]",
-      "[1,0,[],0,\"click\"]", "[1,0,[],2,3]", "[1,0,[],2,\"\"]", "[1,0,[],2,\"click\",{}]", "[1,0,[],2,\"click\",[1]]"
+      "[1,0,[],\"click\"]", "[1,0,[],\"click\",[]]", "[1,0,[],\"click\",[],2]", "[1,0,[],\"click\",[],2,0,3]",
+      "[1,0,[],\"\",[],2,0]", "[1,0,[],2,[],2,0]", "[1,0,[],\"click\",0,2,0]", "[1,0,[],\"click\",{},2,0]",
+      "[1,0,[],\"click\",[null],2,0]", "[1,0,[],\"click\",[true],2,0]", "[1,0,[],\"click\",[[1]],2,0]",
+      "[1,0,[],\"click\",[],0,0]", "[1,0,[],\"click\",[],2,-1]", "[1,0,[],\"click\",[],2,\"0\"]"
     ).foreach(text => withClue(text)(a[RemoteProtocolException] should be thrownBy RemoteMessage.parse(text)))
   }
 
@@ -37,17 +40,18 @@ class RemoteMessageSpec extends AnyFlatSpec with Matchers {
       text(count.map(_.toString)) {}
       button = Button.button("+") { summon[Button].onClickHandler(_ => count.set(count.get + 1)) }
     }))
-    val id: Int = page.idOf(button)
+    def clicked(number: Int, applied: Int): String =
+      s"""[$number,$applied,[],"click",[0,0,1,2],${page.idOf(button)},0]"""
   }
 
   "A message's number" should "count once, and leave none out" in {
     val counter = new Counter
     import counter.*
-    page.receive(s"""[1,1,[],$id,"click"]""")
-    page.receive(s"""[1,1,[],$id,"click"]""")
+    page.receive(clicked(1, 1))
+    page.receive(clicked(1, 1))
     count.get shouldBe 1
-    a[RemoteProtocolException] should be thrownBy page.receive(s"""[3,1,[],$id,"click"]""")
-    page.receive(s"""[2,2,[],$id,"click"]""")
+    a[RemoteProtocolException] should be thrownBy page.receive(clicked(3, 1))
+    page.receive(clicked(2, 2))
     count.get shouldBe 2
     page.html should startWith("<main>2")
   }
@@ -55,9 +59,9 @@ class RemoteMessageSpec extends AnyFlatSpec with Matchers {
   it should "not name a batch that was never sent" in {
     val counter = new Counter
     import counter.*
-    a[RemoteProtocolException] should be thrownBy page.receive(s"""[1,2,[],$id,"click"]""")
+    a[RemoteProtocolException] should be thrownBy page.receive(clicked(1, 2))
     count.get shouldBe 0
-    page.receive(s"""[1,1,[],$id,"click"]""")
+    page.receive(clicked(1, 1))
     count.get shouldBe 1
   }
 
