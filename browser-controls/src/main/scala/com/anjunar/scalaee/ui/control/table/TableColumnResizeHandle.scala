@@ -1,6 +1,6 @@
 package com.anjunar.scalaee.ui.control.table
 
-import com.anjunar.scalaee.ui.browser.Rendering
+import com.anjunar.scalaee.ui.browser.{Engine, Rendering}
 import com.anjunar.scalaee.ui.html.ElementComponent
 import com.anjunar.scalaee.ui.component.AbstractComponent
 import com.anjunar.scalaee.ui.dsl.DslLayer
@@ -46,14 +46,14 @@ private[table] final class TableColumnResizeHandle[S](
     )
     own(
       column.widthProperty.observe(width =>
-        if (isBound) setAttribute("aria-valuenow", width.toString)
+        if (isBound) setAttribute("aria-valuenow", Engine.number(width))
       )
     )
     def updateBounds(): Unit = {
       if (isBound) {
         val spec = column.widthSpec(column.prefWidth)
-        setAttribute("aria-valuemin", spec.minimum.toString)
-        setAttribute("aria-valuemax", spec.maximum.toString)
+        setAttribute("aria-valuemin", Engine.number(spec.minimum))
+        setAttribute("aria-valuemax", Engine.number(spec.maximum))
       }
     }
     own(column.minWidthProperty.observe(_ => updateBounds()))

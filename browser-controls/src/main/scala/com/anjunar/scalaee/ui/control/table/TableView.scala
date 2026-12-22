@@ -1,7 +1,7 @@
 package com.anjunar.scalaee.ui.control.table
 
 import com.anjunar.scalaee.ui.control.data.ListDataSource
-import com.anjunar.scalaee.ui.browser.Rendering
+import com.anjunar.scalaee.ui.browser.{Css, Rendering}
 import com.anjunar.scalaee.ui.control.virtualized.{CollectionDisplayMode, CrawlableCollection, FixedRowGeometry, ItemGeometry, MeasuredRowGeometry, VirtualizedCollection}
 import com.anjunar.scalaee.ui.component.AbstractComponent
 import com.anjunar.scalaee.ui.control.data.{RemoteListChange, RemoteSort}
@@ -21,7 +21,6 @@ import org.scalajs.dom
 
 import scala.collection.mutable
 import scala.scalajs.js
-import scala.scalajs.js.JSConverters.*
 
 final class TableView[S] private (
     source: ListDataSource[S],
@@ -249,7 +248,7 @@ final class TableView[S] private (
         own(renderedWidthsProperty.observe { widths =>
           if (isBound) {
             val width =
-              s"${widths.lift(getVisibleLeafIndex(column)).getOrElse(typedColumn.prefWidth)}px"
+              Css.px(widths.lift(getVisibleLeafIndex(column)).getOrElse(typedColumn.prefWidth))
             setStyle("width", width)
             setStyle("min-width", width)
           }
@@ -1172,13 +1171,13 @@ final class TableView[S] private (
       }
 
       own(prefWidthProperty.observe {
-        case Some(value) => setStyle("width", s"${value}px")
+        case Some(value) => setStyle("width", Css.px(value))
         case None        => ()
       })
 
       own(fixedHeightProperty.observe {
         case Some(value) =>
-          val cssHeight = s"${math.max(0.0, value)}px"
+          val cssHeight = Css.px(math.max(0.0, value))
           setStyle("height", cssHeight)
           setStyle("min-height", cssHeight)
           setStyle("max-height", cssHeight)
@@ -1197,7 +1196,7 @@ final class TableView[S] private (
             overflow = "hidden"
             width = "100%"
             flex = "0 0 auto"
-            height = computed(s"${headerRowCountProperty() * math.max(30.0, rowHeightProperty())}px")
+            height = computed(Css.px(headerRowCountProperty() * math.max(30.0, rowHeightProperty())))
           }
 
           div {
@@ -1206,10 +1205,10 @@ final class TableView[S] private (
             content.setAttribute("role", "rowgroup")
             style {
               display = "grid"
-              width = totalColumnWidthProperty.map(value => s"${value}px")
-              minWidth = totalColumnWidthProperty.map(value => s"${value}px")
+              width = totalColumnWidthProperty.map(value => Css.px(value))
+              minWidth = totalColumnWidthProperty.map(value => Css.px(value))
               height = "100%"
-              transform = physicalScrollLeftProperty.map(value => s"translateX(-${value}px)")
+              transform = physicalScrollLeftProperty.map(value => s"translateX(-${Css.px(value)})")
             }
             own(
               directionProperty.observe(direction =>
@@ -1220,7 +1219,7 @@ final class TableView[S] private (
               renderedWidthsProperty.observe(widths =>
                 content.setStyle(
                   "grid-template-columns",
-                  widths.map(value => s"${value}px").mkString(" ")
+                  widths.map(value => Css.px(value)).mkString(" ")
                 )
               )
             )
@@ -1228,7 +1227,7 @@ final class TableView[S] private (
               headerRowCountProperty.observe(rows =>
                 content.setStyle(
                   "grid-template-rows",
-                  s"repeat($rows, ${math.max(30.0, rowHeightProperty.get)}px)"
+                  s"repeat($rows, ${Css.px(math.max(30.0, rowHeightProperty.get))})"
                 )
               )
             )
@@ -1236,7 +1235,7 @@ final class TableView[S] private (
               rowHeightProperty.observe(value =>
                 content.setStyle(
                   "grid-template-rows",
-                  s"repeat(${headerRowCountProperty.get}, ${math.max(30.0, value)}px)"
+                  s"repeat(${headerRowCountProperty.get}, ${Css.px(math.max(30.0, value))})"
                 )
               )
             )
@@ -1301,8 +1300,8 @@ final class TableView[S] private (
             val content = summon[Div]
             classes = Seq("ui-table-content")
             style {
-              width = totalColumnWidthProperty.map(value => s"${value}px")
-              minWidth = totalColumnWidthProperty.map(value => s"${value}px")
+              width = totalColumnWidthProperty.map(value => Css.px(value))
+              minWidth = totalColumnWidthProperty.map(value => Css.px(value))
             }
             own(
               directionProperty.observe(direction =>
@@ -1318,9 +1317,9 @@ final class TableView[S] private (
             contentHeaderComponent = div {
               classes = Seq("ui-table-content-header")
               style {
-                width = totalColumnWidthProperty.map(value => s"${value}px")
-                minWidth = totalColumnWidthProperty.map(value => s"${value}px")
-                minHeight = itemStateRevisionProperty.map(_ => s"${declaredContentHeaderHeight}px")
+                width = totalColumnWidthProperty.map(value => Css.px(value))
+                minWidth = totalColumnWidthProperty.map(value => Css.px(value))
+                minHeight = itemStateRevisionProperty.map(_ => Css.px(declaredContentHeaderHeight))
                 boxSizing = "border-box"
               }
               contentHeaderBody.foreach { body => body }
@@ -1330,8 +1329,8 @@ final class TableView[S] private (
               classes = Seq("ui-table-rows-surface")
               style {
                 position = "relative"
-                width = totalColumnWidthProperty.map(value => s"${value}px")
-                minWidth = totalColumnWidthProperty.map(value => s"${value}px")
+                width = totalColumnWidthProperty.map(value => Css.px(value))
+                minWidth = totalColumnWidthProperty.map(value => Css.px(value))
                 if (browserRendering) height = contentHeightProperty
               }
 
@@ -1341,12 +1340,12 @@ final class TableView[S] private (
                   style {
                     position = "absolute"
                     top = itemStateRevisionProperty.map(_ =>
-                      s"${rowTopInSurface(rowDefinition.index)}px"
+                      Css.px(rowTopInSurface(rowDefinition.index))
                     )
                     left = "0"
-                    width = totalColumnWidthProperty.map(value => s"${value}px")
-                    height = computed(if (variableRowHeightProperty()) "auto" else s"${rowHeightProperty()}px")
-                    minHeight = rowHeightProperty.map(value => s"${math.max(1.0, value)}px")
+                    width = totalColumnWidthProperty.map(value => Css.px(value))
+                    height = computed(if (variableRowHeightProperty()) "auto" else Css.px(rowHeightProperty()))
+                    minHeight = rowHeightProperty.map(value => Css.px(math.max(1.0, value)))
                     display = "flex"
                   }
 
@@ -1566,7 +1565,7 @@ final class TableView[S] private (
   }
 
   private def contentHeightProperty: ReadOnlyProperty[String] =
-    itemStateRevisionProperty.map(_ => s"${rowsSurfaceHeight}px")
+    itemStateRevisionProperty.map(_ => Css.px(rowsSurfaceHeight))
 
   private def declaredContentHeaderHeight: Double =
     if (contentHeaderBody.nonEmpty && headerRowsProperty.get > 0)

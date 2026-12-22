@@ -10,17 +10,17 @@ import com.anjunar.scalaee.ui.html.ClassDsl.addClass
 import com.anjunar.scalaee.ui.dsl.DslLayer
 import com.anjunar.scalaee.ui.html.Div.div
 import com.anjunar.scalaee.ui.html.TextComponent.text
-import com.anjunar.scalaee.ui.browser.{RequestContext, RequestHeaders}
+import com.anjunar.scalaee.ui.browser.{RequestContext, RequestHeaders, UriComponent}
 import com.anjunar.scalaee.property.{Subscription, ListProperty}
+import com.anjunar.scalaee.ui.browser.testkit.UiSuite
 import com.anjunar.scalaee.ui.control.data.ListDataSource
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import scala.concurrent.ExecutionContext.Implicits.global
 import scala.concurrent.Future
-import scala.scalajs.js
 
-class VirtualListViewSpec extends AnyFlatSpec with Matchers {
+class VirtualListViewSpec extends AnyFlatSpec with UiSuite with Matchers {
 
   "VirtualListView SSR" should "render only the estimated local viewport" in {
     val items = ListProperty[String]((0 until 30).map(index => s"Item $index")*)
@@ -109,7 +109,7 @@ class VirtualListViewSpec extends AnyFlatSpec with Matchers {
   it should "render its component-local crawl window from a cookie" in {
     val html = UiServer.renderToString()(new CrawlTestRoot(
           cookieHeader = Some(
-            s"ui-crawl-members-list=${js.URIUtils.encodeURIComponent("5:4:")}"
+            s"ui-crawl-members-list=${UriComponent.encode("5:4:")}"
           )
         ) {
           override protected def content(using AbstractComponent): Unit =

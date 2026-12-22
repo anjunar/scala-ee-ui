@@ -1,6 +1,7 @@
 package com.anjunar.scalaee.ui.ssr
 
 import com.anjunar.scalaee.property.{Equality, Property}
+import com.anjunar.scalaee.ui.browser.testkit.UiSuite
 import com.anjunar.scalaee.ui.browser.{HostMutationGuard, HostWriteBlocked, HydrationBoundary}
 import com.anjunar.scalaee.ui.component.{AbstractComponent, Runtime}
 import com.anjunar.scalaee.ui.context.Context
@@ -10,7 +11,7 @@ import com.anjunar.scalaee.ui.statement.{foreach, KeyedChildren}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-class HostEditingSpec extends AnyFlatSpec with Matchers {
+class HostEditingSpec extends AnyFlatSpec with UiSuite with Matchers {
   private class Box(val tagName: String = "div") extends ElementComponent
   private class Label(value: String, val key: String = "") extends Box("p") {
     val text                     = new TextComponent(value)

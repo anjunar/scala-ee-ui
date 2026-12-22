@@ -1,6 +1,7 @@
 package com.anjunar.scalaee.ui.ssr
 
 import com.anjunar.scalaee.property.{ListProperty, Property, Subscription}
+import com.anjunar.scalaee.ui.browser.testkit.UiSuite
 import com.anjunar.scalaee.ui.component.Runtime
 import com.anjunar.scalaee.ui.dsl.DslLayer
 import com.anjunar.scalaee.ui.html.{ElementComponent, TextComponent}
@@ -13,7 +14,7 @@ import org.scalatest.matchers.should.Matchers
   * through the resolved cursor once hydration completed": there is no cursor (E-UI6), and a late insert after a
   * hydration is the Playwright suite's "the late content is hydrated and runs too".
   */
-class RuntimeLifecycleSpec extends AnyFlatSpec with Matchers {
+class RuntimeLifecycleSpec extends AnyFlatSpec with UiSuite with Matchers {
 
   "dynamic mount points" should "insert after an initially hydrated-style composition" in {
     val active = Property(true)

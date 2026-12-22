@@ -5,7 +5,7 @@ import com.anjunar.scalaee.ui.html.ElementComponent
 import com.anjunar.scalaee.ui.control.datagrid.DataGrid
 import com.anjunar.scalaee.ui.control.datagrid.DataGrid.*
 import com.anjunar.scalaee.ui.component.{AbstractComponent, Runtime}
-import com.anjunar.scalaee.ui.browser.UrlScope
+import com.anjunar.scalaee.ui.browser.{UriComponent, UrlScope}
 import com.anjunar.scalaee.ui.control.data.{RemoteListProperty, RemoteLoader, RemotePage}
 import com.anjunar.scalaee.ui.html.ClassDsl.addClass
 import com.anjunar.scalaee.ui.dsl.DslLayer
@@ -13,15 +13,15 @@ import com.anjunar.scalaee.ui.html.Div.div
 import com.anjunar.scalaee.ui.html.TextComponent.text
 import com.anjunar.scalaee.ui.browser.{RequestContext, RequestHeaders}
 import com.anjunar.scalaee.property.{ReadOnlyListProperty, Subscription, ListProperty}
+import com.anjunar.scalaee.ui.browser.testkit.UiSuite
 import com.anjunar.scalaee.ui.control.data.ListDataSource
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import scala.concurrent.ExecutionContext.Implicits.global
 import scala.concurrent.Future
-import scala.scalajs.js
 
-class DataGridSpec extends AnyFlatSpec with Matchers {
+class DataGridSpec extends AnyFlatSpec with UiSuite with Matchers {
 
   "DataGrid SSR" should "render only the visible local grid cells" in {
     val html = renderGrid((0 until 30).map(index => s"Item $index")) {
@@ -87,7 +87,7 @@ class DataGridSpec extends AnyFlatSpec with Matchers {
     val members = (0 until 20).map(index => s"Member $index")
     val html    = UiServer.renderToString()(new CrawlTestRoot(
           cookieHeader = Some(
-            s"ui-crawl-members-grid=${js.URIUtils.encodeURIComponent("5:4:")}"
+            s"ui-crawl-members-grid=${UriComponent.encode("5:4:")}"
           )
         ) {
           override protected def content(using AbstractComponent): Unit =

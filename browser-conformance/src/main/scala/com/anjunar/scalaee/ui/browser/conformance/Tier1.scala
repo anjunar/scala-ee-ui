@@ -6,7 +6,7 @@ import com.anjunar.scalaee.ui.testkit.conformance.{Conformance, Scenarios}
 import scala.scalajs.js.annotation.JSExportTopLevel
 
 /** Tier 1 for the browser (18.1): the portable scenarios on one of its backends, as a log with a line per scenario and
-  * per check and a last line with the counts. `tier1Check` runs the string backend on Node.js; the Playwright suite runs
+  * per check and a last line with the counts. `tier1Check` runs the string backend on Node.js and on the JVM; the Playwright suite runs
   * the DOM and the hydrating backend in Chromium and Firefox.
   */
 object Tier1:
@@ -25,6 +25,6 @@ object Tier1:
     c.line(s"== ${c.checks} checks, ${c.failures} failed")
     out.result()
 
-/** The string backend on Node.js. */
+/** The string backend on Node.js and on the JVM. */
 object Tier1Main:
   def main(args: Array[String]): Unit = print(Tier1.run("string"))

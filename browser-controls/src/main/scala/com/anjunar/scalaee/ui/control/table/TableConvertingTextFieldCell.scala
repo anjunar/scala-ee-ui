@@ -7,15 +7,15 @@ import com.anjunar.scalaee.ui.dsl.DslLayer
 import com.anjunar.scalaee.ui.html.EventDsl.on
 import com.anjunar.scalaee.ui.html.TextComponent.text
 import com.anjunar.scalaee.property.Property
+import com.anjunar.scalaee.ui.browser.Engine
 import com.anjunar.scalaee.ui.statement.dynamic
 
-import scala.scalajs.js
 import scala.util.control.NonFatal
 
 /** A typed text editor whose parser may reject conversion or domain validation. */
 final class TableConvertingTextFieldCell[S, T](
     val parser: String => Either[String, T],
-    val formatter: T => String = (value: T) => Option(value).fold("")(_.toString),
+    val formatter: T => String = (value: T) => Option(value).fold("")(Engine.text),
     val blurPolicy: TableTextFieldCell.BlurPolicy = TableTextFieldCell.BlurPolicy.Keep
 ) extends TableCell[S, T] {
 

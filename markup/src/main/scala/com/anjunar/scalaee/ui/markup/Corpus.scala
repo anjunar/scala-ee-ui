@@ -30,7 +30,6 @@ import com.anjunar.scalaee.ui.ssr.SsrRoot
 import com.anjunar.scalaee.ui.statement.{dynamic, foreach, foreachIndexed, when, Foreach}
 
 import scala.concurrent.{ExecutionContext, Future}
-import scala.scalajs.js
 
 /** B-UI3 for the statements (UI2, step 4): S1's corpus of trees and mutations (A-UI3), on the 2.0 kernel. Every step
   * prints the server render's markup; the lines are compared with 1.1.7's (`markup/golden/markup-1.1.7.txt`, printed by
@@ -269,7 +268,7 @@ object Corpus {
   }
 }
 
-/** A-UI4 on Node.js: the server render's backend, so only the kernel's own work differs. S1's benchmark. */
+/** A-UI4 on Node.js and the JVM: the server render's backend, so only the kernel's own work differs. S1's benchmark. */
 object Bench {
   private val n = 10000
 
@@ -338,22 +337,5 @@ object Bench {
     println(
       s"BENCH|${Compat.name}|buffer|insert at 0 ${median(b.map(_._1)) / edits} ns, remove at 0 ${median(b.map(_._2)) / edits} ns per edit (three nodes in ${3 * n})"
     )
-  }
-}
-
-object Main
- {
-  def main(args: Array[String]): Unit = {
-    given ExecutionContext = scala.scalajs.concurrent.JSExecutionContext.queue
-    Corpus.sync()
-    Corpus
-      .async()
-      .map { _ =>
-        println("CMP|done")
-        // A Scala.js main receives no arguments: the command line is Node's own.
-        if (js.Dynamic.global.process.argv.asInstanceOf[js.Array[String]].contains("bench")) Bench.run()
-      }
-      .failed
-      .foreach(error => println(s"CMP|FAILED|$error"))
   }
 }

@@ -8,12 +8,13 @@ import com.anjunar.scalaee.ui.component.{AbstractComponent, Runtime}
 import com.anjunar.scalaee.ui.dsl.DslLayer
 import com.anjunar.scalaee.ui.browser.{HostMutationGuard, HostWriteBlocked}
 import com.anjunar.scalaee.property.ListProperty
+import com.anjunar.scalaee.ui.browser.testkit.UiSuite
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import scala.collection.mutable.ArrayBuffer
 import scala.scalajs.js
 
-class TableColumnReorderSpec extends AnyFlatSpec with Matchers {
+class TableColumnReorderSpec extends AnyFlatSpec with UiSuite with Matchers {
   "Column projection" should "retain cells, ownership and requested widths across permutations" in {
     var table: TableView[String] = null
     val created                  = ArrayBuffer.empty[TableCell[String, String]]

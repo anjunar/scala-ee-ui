@@ -18,6 +18,8 @@ import com.anjunar.scalaee.ui.statement.dynamic
 import com.anjunar.scalaee.ui.statement.foreachIndexed
 import com.anjunar.scalaee.ui.text.TextValue
 
+import java.util.concurrent.atomic.AtomicLong
+
 final class Tabs(
     initialSelectedIndex: Int = 0,
     initialRenderMode: RenderMode = RenderMode.ActiveOnly,
@@ -180,14 +182,13 @@ object Tabs {
     case KeepMountedHidden
   }
 
-  private var idSequence = 0L
+  private val idSequence = new AtomicLong()
 
   /** A page-unique id prefix. The document check only runs against a real DOM host; a test host has
     * no document to collide in.
     */
   private def nextIdPrefix(host: HostElement): String = {
-    idSequence += 1
-    val prefix = s"ui-tabs-$idSequence-"
+    val prefix = s"ui-tabs-${idSequence.incrementAndGet()}-"
     val taken  = DomNodes.option(host).exists(_.ownerDocument.querySelector(s"[id^='$prefix']") != null)
     if (taken) nextIdPrefix(host) else prefix
   }

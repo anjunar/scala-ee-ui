@@ -15,7 +15,7 @@ import com.anjunar.scalaee.ui.text.TextValue
 import org.scalajs.dom
 
 import scala.compiletime.uninitialized
-import scala.scalajs.js.timers.{clearTimeout, setTimeout}
+import scala.concurrent.duration.DurationInt
 import org.scalajs.dom.{HTMLElement as DomHTMLElement}
 
 final class Viewport extends ElementComponent {
@@ -269,7 +269,7 @@ final class Viewport extends ElementComponent {
   private def schedule(delayMs: Int)(action: => Unit): Subscription = {
     var pending      = true
     var cancellation = Subscription.empty
-    val handle       = setTimeout(math.max(0, delayMs)) {
+    val timer        = environment.dispatcher.schedule(math.max(0, delayMs).millis) {
       if (pending) {
         pending = false
         scheduledActions -= cancellation
@@ -279,7 +279,7 @@ final class Viewport extends ElementComponent {
     cancellation = Subscription.onClose {
       if (pending) {
         pending = false
-        clearTimeout(handle)
+        timer.close()
         scheduledActions -= cancellation
       }
     }

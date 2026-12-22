@@ -1,7 +1,7 @@
 package com.anjunar.scalaee.ui.control
 
 import com.anjunar.scalaee.ui.control.data.ListDataSource
-import com.anjunar.scalaee.ui.browser.testkit.{TestElement, TestRoot}
+import com.anjunar.scalaee.ui.browser.testkit.{TestElement, TestRoot, UiSuite}
 import com.anjunar.scalaee.ui.ssr.{SsrRoot, UiServer}
 import com.anjunar.scalaee.ui.html.ElementComponent
 import com.anjunar.scalaee.ui.browser.Rendering
@@ -22,9 +22,10 @@ import scala.scalajs.js
   * usable once hydration has completed: an anchor without href has no activation behavior, so a
   * pager that drops its href after hydration cannot be operated from the keyboard.
   */
-class PagingFooterSpec extends AnyFlatSpec with Matchers {
+class PagingFooterSpec extends AnyFlatSpec with UiSuite with Matchers {
 
   "The paging footer" should "keep an enabled link activatable after hydration" in {
+    onJavaScriptOnly()
     val hosts  = mutable.ArrayBuffer.empty[TestElement]
     val cursor = new TestRoot(onCreate = hosts += _, deferredHydration = true)
     var probe: PagingFooterProbe = null

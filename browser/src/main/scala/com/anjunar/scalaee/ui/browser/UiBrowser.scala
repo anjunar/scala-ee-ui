@@ -1,44 +1,17 @@
 package com.anjunar.scalaee.ui.browser
 
-import com.anjunar.scalaee.property.Subscription
-import com.anjunar.scalaee.ui.component.{AbstractComponent, Runtime, UiDispatcher, UiEnvironment, UiErrorHandler}
+import com.anjunar.scalaee.ui.component.{AbstractComponent, Runtime, UiEnvironment, UiErrorHandler}
 import com.anjunar.scalaee.ui.i18n.I18nRuntime
 import org.scalajs.dom
 
-import scala.concurrent.duration.FiniteDuration
 import scala.concurrent.{ExecutionContext, Future}
-import scala.scalajs.LinkingInfo
-import scala.scalajs.concurrent.QueueExecutionContext
-import scala.scalajs.js
-import scala.scalajs.js.timers
 
-/** The UI thread of a JavaScript engine (10.1): the event loop of a browser or of Node.js. There is one thread, so every
-  * caller is on it; tasks and the continuations of futures run as promise jobs, timers through the engine's timers.
+/** Failures of asynchronous callbacks go to the console, as an uncaught error in a listener does; on the JVM to the log
+  * `com.anjunar.scalaee.ui`.
   */
-object EventLoopDispatcher extends UiDispatcher {
-  private val queue: ExecutionContext = QueueExecutionContext()
-
-  def isUiThread: Boolean = true
-
-  def execute(task: () => Unit): Unit = queue.execute(() => task())
-
-  def schedule(delay: FiniteDuration)(task: => Unit): Subscription = {
-    val handle = timers.setTimeout(delay)(task)
-    Subscription.onClose(timers.clearTimeout(handle))
-  }
-
-  def interval(period: FiniteDuration)(task: => Unit): Subscription = {
-    val handle = timers.setInterval(period)(task)
-    Subscription.onClose(timers.clearInterval(handle))
-  }
-
-  def executionContext: ExecutionContext = queue
-}
-
-/** Failures of asynchronous callbacks go to the console, as an uncaught error in a listener does. */
 object ConsoleErrorHandler extends UiErrorHandler {
   def handle(error: Throwable, where: String): Unit =
-    dom.console.error(s"[$where] $error")
+    Engine.error(s"[$where]", error)
 }
 
 /** Mounting a tree in a browser or on Node.js (12.1): a client render into an element, the hydration of server markup,
@@ -46,9 +19,11 @@ object ConsoleErrorHandler extends UiErrorHandler {
   */
 object UiBrowser {
 
-  /** The environment of a tree on the event loop. */
+  /** The environment of a tree on the event loop; on the JVM of one tree, in turns of its own, or in
+    * those of the tree whose turn this is called in (12.5).
+    */
   def environment(i18n: I18nRuntime = I18nRuntime.Identity): UiEnvironment =
-    new UiEnvironment(EventLoopDispatcher, ConsoleErrorHandler, i18n)
+    new UiEnvironment(Engine.dispatcher(), ConsoleErrorHandler, i18n)
 
   /** Renders `component` into `container` on the client (1.x `Runtime.mount(component, DomCursor.root(container))`). */
   def render[A <: AbstractComponent](
@@ -117,14 +92,14 @@ object UiBrowser {
       // A failed attempt may have installed listeners and async continuations before the mismatch became visible.
       // Close that tree in every build mode before deciding whether to rethrow or recover.
       attempt.foreach(_.abandon())
-      if (LinkingInfo.developmentMode) Future.failed(error)
+      if (Engine.developmentMode) Future.failed(error)
       else {
-        dom.console.warn(s"Hydration failed; falling back to client rendering: ${error.getMessage}")
+        Engine.warning(s"Hydration failed; falling back to client rendering: ${error.getMessage}")
         fallback
       }
     }
   }
 
   /** Whether code runs where a `window` exists. */
-  def hasWindow: Boolean = js.typeOf(js.Dynamic.global.selectDynamic("window")) != "undefined"
+  def hasWindow: Boolean = Engine.hasWindow
 }

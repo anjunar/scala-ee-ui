@@ -1,5 +1,6 @@
 package com.anjunar.scalaee.ui.viewport
 
+import com.anjunar.scalaee.ui.browser.testkit.UiSuite
 import com.anjunar.scalaee.ui.component.{AbstractComponent, Runtime}
 import com.anjunar.scalaee.ui.html.ElementComponent
 import com.anjunar.scalaee.ui.dsl.DslLayer.render
@@ -10,7 +11,7 @@ import com.anjunar.scalaee.ui.html.TextComponent.text
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-class ViewportStateSpec extends AnyFlatSpec with Matchers {
+class ViewportStateSpec extends AnyFlatSpec with UiSuite with Matchers {
 
   "Viewport state" should "be isolated per mounted Viewport" in {
     val cursorA             = new SsrRoot()

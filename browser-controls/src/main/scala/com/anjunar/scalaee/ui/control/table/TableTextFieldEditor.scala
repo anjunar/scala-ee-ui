@@ -11,7 +11,7 @@ import com.anjunar.scalaee.ui.html.TextComponent.text
 import com.anjunar.scalaee.property.{Property, Subscription}
 import com.anjunar.scalaee.ui.statement.dynamic
 
-import scala.scalajs.js
+import java.util.concurrent.atomic.AtomicLong
 import scala.util.control.NonFatal
 private final class TableTextFieldEditor[S, T](
     val cell: TableCell[S, T],
@@ -102,11 +102,10 @@ private final class TableTextFieldEditor[S, T](
 }
 
 private object TableTextFieldEditor {
-  private var sequence = 0L
+  private val sequence = new AtomicLong()
 
   def nextErrorId(): String = {
-    sequence += 1
-    val id = s"ui-table-text-field-error-$sequence"
+    val id = s"ui-table-text-field-error-${sequence.incrementAndGet()}"
     if (dom.document.getElementById(id) == null) id else nextErrorId()
   }
 }

@@ -8,13 +8,14 @@ import com.anjunar.scalaee.ui.control.table.TableView.*
 import com.anjunar.scalaee.ui.component.{AbstractComponent, Runtime}
 import com.anjunar.scalaee.ui.dsl.DslLayer
 import com.anjunar.scalaee.property.{ListProperty, ReadOnlyListProperty}
+import com.anjunar.scalaee.ui.browser.testkit.UiSuite
 import com.anjunar.scalaee.ui.control.data.ListDataSource
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import scala.collection.mutable
 import scala.scalajs.js
 
-class TableFocusSpec extends AnyFlatSpec with Matchers {
+class TableFocusSpec extends AnyFlatSpec with UiSuite with Matchers {
   private case class Person(name: String)
   private def mounted[S](items: ReadOnlyListProperty[S])(run: TableView[S] => Unit): Unit =
     mounted(ListDataSource.of(items))(run)

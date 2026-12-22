@@ -4,8 +4,6 @@ import com.anjunar.scalaee.property.Subscription
 import com.anjunar.scalaee.ui.component.HostNode
 import org.scalajs.dom
 
-import scala.collection.mutable
-
 /** A scoped write barrier, not an input controller or scheduler. Native browser changes are deliberately unaffected.
   * Release the lease before retrying a projection or unmounting its host.
   *
@@ -13,8 +11,9 @@ import scala.collection.mutable
   */
 object HostMutationGuard {
   private final class Lease(val root: HtmlNode)
-  // Only active, explicitly owned leases are retained. No per-node registry or editor state.
-  private val leases = mutable.ArrayBuffer.empty[Lease]
+  // Only active, explicitly owned leases are retained. No per-node registry or editor state. A server on the JVM renders
+  // several trees at once: a change replaces the list, and a check reads it without a lock.
+  @volatile private var leases: List[Lease] = Nil
 
   def protect(root: HostNode): Subscription = {
     val node = root match {
@@ -22,8 +21,8 @@ object HostMutationGuard {
       case _              => throw new IllegalArgumentException("Mutation guards require a DOM or SSR host.")
     }
     val lease = new Lease(node)
-    leases += lease
-    Subscription.onClose { leases -= lease }
+    synchronized { leases = leases :+ lease }
+    Subscription.onClose { synchronized { leases = leases.filterNot(_ eq lease) } }
   }
 
   def checkWrite(node: HostNode): Unit =

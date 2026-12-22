@@ -3,9 +3,10 @@
 # project/compatibility-baselines.txt (docs/compatibility.md). Ported from Scala EE Validation's script of the same
 # name, itself Scala EE CDI's.
 #
-# Checked: the published libraries, their JVM rows with MiMa and TASTy-MiMa (core, testkit, forms, cdi, rest and the four
-# JavaFX modules) and their Scala.js rows with TASTy-MiMa (core, testkit, forms, cdi, rest and the eight browser
-# modules). The rule set scala-ee-ui-rules is no API (build.sbt, "The API check of the family").
+# Checked: the published libraries, their JVM rows with MiMa and TASTy-MiMa (core, testkit, forms, cdi, rest, the four
+# JavaFX modules, and from the baseline 1.2.0 on, their first release for the JVM, the eight browser modules) and their
+# Scala.js rows with TASTy-MiMa (core, testkit, forms, cdi, rest and the eight browser modules). The rule set
+# scala-ee-ui-rules is no API (build.sbt, "The API check of the family").
 #
 # 1. Each baseline is built from the tag v<version>. Without the tag:
 #    - while this checkout's version (version.sbt) is not above the baseline (1.0.0-SNAPSHOT, or 1.0.0 on the release
@@ -137,6 +138,10 @@ for b in "${baselines[@]}"; do
 done
 
 jvm=(core testkit forms cdi rest javafx javafx-controls javafx-richtext javafx-terminal)
+# The browser modules have JVM rows since 1.2: checked once a release has them.
+if above "$newest" 1.1.99; then
+  jvm+=(browser ssr browser-webauthn browser-router browser-viewport browser-controls browser-forms browser-testkit)
+fi
 js=(coreJS testkitJS formsJS cdiJS restJS browserJS ssrJS browser-webauthnJS browser-routerJS browser-viewportJS
     browser-controlsJS browser-formsJS browser-testkitJS)
 checks=()

@@ -1,6 +1,7 @@
 package com.anjunar.scalaee.ui.forms
 
 import com.anjunar.scalaee.property.Property
+import com.anjunar.scalaee.ui.browser.testkit.UiSuite
 import com.anjunar.scalaee.ui.component.Runtime
 import com.anjunar.scalaee.ui.dsl.DslLayer.render
 import com.anjunar.scalaee.ui.forms.Input.input
@@ -14,7 +15,7 @@ import org.scalatest.funsuite.AnyFunSuite
 /** Validation's messages in the tree's locale (D9): Validation renders its own templates for the locale, and the UI's
   * catalogue may still translate a custom text, as it translated 1.x's messages.
   */
-class FormValidationI18nSpec extends AnyFunSuite {
+class FormValidationI18nSpec extends AnyFunSuite with UiSuite {
   private val de                          = I18nLocale("de")
   private def runtime(locale: I18nLocale) = I18nRuntime(
     Property(locale),

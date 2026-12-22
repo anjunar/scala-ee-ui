@@ -5,9 +5,10 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import com.anjunar.scalaee.ui.component.{AbstractComponent, Runtime}
 import com.anjunar.scalaee.property.Property
+import com.anjunar.scalaee.ui.browser.testkit.UiSuite
 import com.anjunar.scalaee.ui.i18n.I18n
 
-class NativeControlsSpec extends AnyFlatSpec with Matchers {
+class NativeControlsSpec extends AnyFlatSpec with UiSuite with Matchers {
 
   "Native form controls" should "register with a form and bind external properties in both directions" in {
     val name                     = Property("Ada")

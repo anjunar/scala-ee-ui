@@ -12,7 +12,7 @@ import com.anjunar.scalaee.ui.html.Button.{button, buttonType}
 import com.anjunar.scalaee.ui.html.Div.div
 import com.anjunar.scalaee.ui.html.Span.span
 import com.anjunar.scalaee.ui.html.TextComponent.text
-import com.anjunar.scalaee.ui.browser.UiEvent
+import com.anjunar.scalaee.ui.browser.{Engine, UiEvent}
 import com.anjunar.scalaee.property.{Property, ReadOnlyProperty}
 
 import java.time.{DayOfWeek, LocalDate, YearMonth}
@@ -289,10 +289,7 @@ object Calendar {
   /** Today in the local time of the browser or server. java.time's own clock would need a time-zone
     * database.
     */
-  def localToday(): LocalDate = {
-    val now = new scala.scalajs.js.Date()
-    LocalDate.of(now.getFullYear().toInt, now.getMonth().toInt + 1, now.getDate().toInt)
-  }
+  def localToday(): LocalDate = Engine.today()
 
   private val always: LocalDate => Boolean = _ => true
   private val never: LocalDate => Boolean  = _ => false

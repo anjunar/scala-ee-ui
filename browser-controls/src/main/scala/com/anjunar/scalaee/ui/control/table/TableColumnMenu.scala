@@ -10,6 +10,7 @@ import com.anjunar.scalaee.ui.html.Button.button
 import com.anjunar.scalaee.property.{Subscription, Property}
 import com.anjunar.scalaee.ui.viewport.{Overlay, Viewport}
 import org.scalajs.dom
+import java.util.concurrent.atomic.AtomicLong
 import scala.scalajs.js
 
 /** The table owns the menu lifetime; Viewport owns its overlay, anchoring and positioning. */
@@ -172,10 +173,9 @@ private[table] final class TableColumnMenu[S](table: TableView[S]) extends Eleme
 }
 
 private[table] object TableColumnMenu {
-  private var sequence = 0L
+  private val sequence = new AtomicLong()
   def nextId(): String = {
-    sequence += 1
-    val id = s"ui-table-column-menu-$sequence"
+    val id = s"ui-table-column-menu-${sequence.incrementAndGet()}"
     if (dom.document.getElementById(id) == null) id else nextId()
   }
 }

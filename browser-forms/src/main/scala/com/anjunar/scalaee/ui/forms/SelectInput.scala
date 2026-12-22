@@ -3,6 +3,7 @@ package com.anjunar.scalaee.ui.forms
 import com.anjunar.scalaee.property.path.PropertyPath
 import com.anjunar.scalaee.property.{Property, ReadOnlyProperty}
 import com.anjunar.scalaee.reflection.TypeToken
+import com.anjunar.scalaee.ui.browser.Engine
 import com.anjunar.scalaee.ui.component.AbstractComponent
 import com.anjunar.scalaee.ui.dsl.DslLayer
 import com.anjunar.scalaee.ui.dsl.DslLayer.render
@@ -11,7 +12,6 @@ import com.anjunar.scalaee.ui.html.EventDsl.on
 import com.anjunar.scalaee.ui.html.OptionElement
 import com.anjunar.scalaee.ui.html.TextComponent.text
 
-import scala.scalajs.js
 
 /** Native single-select control participating in form binding and validation. */
 final class SelectInput(
@@ -38,8 +38,8 @@ final class SelectInput(
       def read(): Unit = {
         if (editableProperty.get) {
           dirtyProperty.set(true)
-          val next = property[js.Any]("value")
-            .filter(value => value != null && !js.isUndefined(value))
+          val next = property[Any]("value")
+            .filter(value => value != null && !Engine.isUndefined(value))
             .map(_.toString)
             .getOrElse("")
           value.set(next)

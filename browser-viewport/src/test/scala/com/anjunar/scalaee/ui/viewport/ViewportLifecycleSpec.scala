@@ -8,6 +8,7 @@ import com.anjunar.scalaee.ui.viewport.Viewport.viewport
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import com.anjunar.scalaee.property.Property
+import com.anjunar.scalaee.ui.browser.testkit.UiSuite
 
 /** The lifecycle half of the Viewport contract, next to ViewportStateSpec.
   *
@@ -16,7 +17,7 @@ import com.anjunar.scalaee.property.Property
   * ownership, the z-stack, deferred removal, and dispose — where the old process-wide registries
   * used to leak.
   */
-class ViewportLifecycleSpec extends AnyFlatSpec with Matchers {
+class ViewportLifecycleSpec extends AnyFlatSpec with UiSuite with Matchers {
 
   "A viewport" should "own the windows added through it" in {
     val fixture = mountViewport()

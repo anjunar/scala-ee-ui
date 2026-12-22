@@ -8,9 +8,10 @@ import com.anjunar.scalaee.ui.component.{AbstractComponent, Runtime}
 import com.anjunar.scalaee.ui.dsl.DslLayer.render
 import com.anjunar.scalaee.ui.i18n.{I18n, I18nLocale, I18nResolver, I18nRuntime, MessageCatalog, i18n}
 import com.anjunar.scalaee.property.Property
+import com.anjunar.scalaee.ui.browser.testkit.UiSuite
 import com.anjunar.scalaee.ui.forms.SelectInput.selectInput
 
-class SelectOptionI18nSpec extends AnyFlatSpec with Matchers {
+class SelectOptionI18nSpec extends AnyFlatSpec with UiSuite with Matchers {
   "SelectOption" should "translate direct and reactive messages without changing the selected value" in {
     val german  = I18nLocale("de")
     val runtime = I18nRuntime(

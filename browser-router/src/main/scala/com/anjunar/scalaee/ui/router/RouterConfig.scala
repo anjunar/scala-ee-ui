@@ -1,12 +1,12 @@
 package com.anjunar.scalaee.ui.router
 
+import com.anjunar.scalaee.ui.browser.Engine
 import com.anjunar.scalaee.ui.component.{AbstractComponent, AbstractCustomComponent}
 import com.anjunar.scalaee.ui.dsl.DslLayer
 import com.anjunar.scalaee.ui.html.Div.div
 import com.anjunar.scalaee.ui.html.TextComponent.text
 import org.scalajs.dom
 
-import scala.scalajs.js
 
 /** Application-owned rendering at the router boundary.
   *
@@ -59,7 +59,7 @@ object RouterConfig {
   }
 
   private[router] def detectBasePath(): String =
-    if (!hasBrowserWindow) {
+    if (!Engine.hasWindow) {
       ""
     } else {
       val baseElements = dom.document.getElementsByTagName("base")
@@ -81,9 +81,6 @@ object RouterConfig {
       }
     }
 
-  private def hasBrowserWindow: Boolean =
-    js.typeOf(js.Dynamic.global.window) != "undefined"
-
   private[router] def normalizeBasePath(value: String): String =
     if (value == null || value.isEmpty || value == "/") {
       ""
@@ -103,7 +100,7 @@ object RouterConfig {
     OriginPattern.replaceFirstIn(value, "")
 
   private[router] def decode(value: String): String =
-    try js.URIUtils.decodeURIComponent(value)
+    try Engine.decodeUriComponent(value)
     catch {
       case _: Throwable => value
     }

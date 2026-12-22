@@ -7,15 +7,15 @@ import com.anjunar.scalaee.ui.dsl.DslLayer
 import com.anjunar.scalaee.ui.html.EventDsl.on
 import com.anjunar.scalaee.ui.html.TextComponent.text
 import com.anjunar.scalaee.property.ListProperty
+import com.anjunar.scalaee.ui.browser.Engine
 import com.anjunar.scalaee.ui.statement.dynamic
 import com.anjunar.scalaee.ui.statement.foreachIndexed
 
-import scala.scalajs.js
 
 /** A compact native single-selection editor backed by a live list of choices. */
 final class TableChoiceBoxCell[S, T](
     val items: ListProperty[T],
-    val converter: T => String = (value: T) => Option(value).fold("")(_.toString),
+    val converter: T => String = (value: T) => Option(value).fold("")(Engine.text),
     val identityBy: T => Any = (value: T) => value.asInstanceOf[Any]
 ) extends TableCell[S, T] {
 

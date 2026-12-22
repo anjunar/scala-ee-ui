@@ -82,6 +82,7 @@ private final class RenderScope(controller: RequestContextController, snapshot: 
   def dispatcher(underlying: UiDispatcher): UiDispatcher = new UiDispatcher:
     private val ec                                     = RenderScope.this.executionContext(underlying.executionContext)
     def isUiThread: Boolean                            = underlying.isUiThread
+    override def turn[A](body: => A): A                = underlying.turn(snapshot.run(body))
     def execute(task: () => Unit): Unit                = underlying.execute(() => snapshot.run(task()))
     def schedule(delay: FiniteDuration)(task: => Unit): Subscription = underlying.schedule(delay)(snapshot.run(task))
     def interval(period: FiniteDuration)(task: => Unit): Subscription = underlying.interval(period)(snapshot.run(task))

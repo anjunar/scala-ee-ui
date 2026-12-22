@@ -27,7 +27,7 @@ object StringReader extends NodeReader:
         case tag => NativeTree(tag, children = element.childNodes.filterNot(isAnchor).map(tree).toSeq)
     case other => NativeTree(describe(other))
 
-/** Tier 1 on the string nodes of a server render (`SsrRoot`), on Node.js. A server has no events: a click runs the
+/** Tier 1 on the string nodes of a server render (`SsrRoot`), on Node.js and on the JVM. A server has no events: a click runs the
   * button's handler as the browser's listener would, in a batch, and typing changes the field's value, then reports it.
   */
 object StringProbe extends BrowserProbe:

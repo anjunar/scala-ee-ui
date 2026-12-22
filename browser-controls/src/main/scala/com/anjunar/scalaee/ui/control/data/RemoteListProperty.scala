@@ -1,6 +1,7 @@
 package com.anjunar.scalaee.ui.control.data
 
 import com.anjunar.scalaee.property.{computed, ListProperty, Property, ReadOnlyProperty, Subscription}
+import com.anjunar.scalaee.ui.browser.Engine
 
 import scala.collection.mutable
 import scala.concurrent.{ExecutionContext, Future, Promise}
@@ -15,7 +16,7 @@ final class RemoteListProperty[V, Query](
     initialQuery: Query,
     initialItems: Seq[V] = Nil,
     initialOffset: Int = 0,
-    executionContext: ExecutionContext = ExecutionContext.global,
+    executionContext: ExecutionContext = Engine.executionContext,
     sortUpdater: Option[(Query, Seq[RemoteSort]) => Query] = None,
     rangeQueryUpdater: Option[(Query, Int, Int) => Query] = None
 ) extends RemoteListDataSource[V] {
@@ -395,7 +396,7 @@ object RemoteListProperty {
       initialQuery: Query,
       initialItems: Seq[V] = Nil,
       initialOffset: Int = 0,
-      executionContext: ExecutionContext = ExecutionContext.global,
+      executionContext: ExecutionContext = Engine.executionContext,
       sortUpdater: Option[(Query, Seq[RemoteSort]) => Query] = None,
       rangeQueryUpdater: Option[(Query, Int, Int) => Query] = None
   ): RemoteListProperty[V, Query] =

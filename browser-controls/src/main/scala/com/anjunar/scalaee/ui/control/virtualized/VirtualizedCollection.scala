@@ -1,7 +1,7 @@
 package com.anjunar.scalaee.ui.control.virtualized
 
 import com.anjunar.scalaee.ui.control.data.ListDataSource
-import com.anjunar.scalaee.ui.browser.Rendering
+import com.anjunar.scalaee.ui.browser.{Engine, Rendering}
 import com.anjunar.scalaee.ui.control.KeyboardEvents
 import com.anjunar.scalaee.ui.component.AbstractComponent
 import com.anjunar.scalaee.ui.browser.UrlScope
@@ -339,10 +339,10 @@ abstract class VirtualizedCollection[T](protected val dataSource: ListDataSource
     value.toIntOption.filter(_ >= 0)
 
   private def decode(value: String): String =
-    try js.URIUtils.decodeURIComponent(value.replace("+", " "))
+    try Engine.decodeUriComponent(value.replace("+", " "))
     catch case _: Throwable => value
 
-  private def encode(value: String): String = js.URIUtils.encodeURIComponent(value)
+  private def encode(value: String): String = Engine.encodeUriComponent(value)
 
   private def replaceQueryParameter(url: String, name: String, value: String): String =
     replaceQueryParameter(url, name, Some(value))
@@ -652,7 +652,7 @@ abstract class VirtualizedCollection[T](protected val dataSource: ListDataSource
     * there.
     */
   protected def discardResult(result: Future[?]): Unit = {
-    result.recover { case _ => () }(using ExecutionContext.global)
+    result.recover { case _ => () }(using ExecutionContext.parasitic)
     ()
   }
 }

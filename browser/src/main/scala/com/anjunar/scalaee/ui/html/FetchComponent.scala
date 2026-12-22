@@ -1,6 +1,6 @@
 package com.anjunar.scalaee.ui.html
 
-import com.anjunar.scalaee.ui.browser.{BrowserMarkers, ComposesLate, Rendering}
+import com.anjunar.scalaee.ui.browser.{BrowserMarkers, ComposesLate, Engine, Rendering}
 import com.anjunar.scalaee.ui.component.{AbstractComponent, AbstractCustomComponent}
 import com.anjunar.scalaee.ui.dsl.DslLayer
 
@@ -38,7 +38,7 @@ class FetchComponent[A](
               finally BrowserMarkers.finishClaims(this)
             }
           }
-        }(using ec)
+        }(using Engine.continuing(this, ec))
 
     Rendering.asyncContext(using this) match {
       case Some(async) => async.add(rendering)

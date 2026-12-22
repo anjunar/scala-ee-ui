@@ -20,7 +20,7 @@ import com.anjunar.scalaee.reflection.TypeToken
 import com.anjunar.scalaee.ui.viewport.Overlay
 import com.anjunar.scalaee.ui.viewport.Overlay.*
 import org.scalajs.dom
-import com.anjunar.scalaee.ui.browser.UiEvent
+import com.anjunar.scalaee.ui.browser.{Css, Engine, UiEvent}
 
 final class ComboBox[T] private (
     val name: String,
@@ -45,7 +45,7 @@ final class ComboBox[T] private (
   val dropdownHeightProperty: Property[Double]        = Property(240.0)
   val rowHeightProperty: Property[Double]             = Property(36.0)
   val converterProperty: Property[T => String]        =
-    Property(value => if (value == null) "" else value.toString)
+    Property(value => if (value == null) "" else Engine.text(value))
   val identityProperty: Property[T => Any]              = Property(value => value.asInstanceOf[Any])
   val selectionTextProperty: Property[Seq[T] => String] =
     Property(values => values.headOption.map(converterProperty.get).getOrElse(""))
@@ -120,8 +120,8 @@ final class ComboBox[T] private (
             classes = Seq("ui-combo-box__dropdown")
             val dropdownHeight = math.max(0.0, dropdownHeightProperty.get)
             style {
-              height = s"${dropdownHeight}px"
-              maxHeight = s"${dropdownHeight}px"
+              height = Css.px(dropdownHeight)
+              maxHeight = Css.px(dropdownHeight)
               display = "flex"
               flexDirection = "column"
             }

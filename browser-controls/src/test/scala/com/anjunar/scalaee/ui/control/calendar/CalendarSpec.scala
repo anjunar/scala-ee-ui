@@ -1,6 +1,6 @@
 package com.anjunar.scalaee.ui.control.calendar
 
-import com.anjunar.scalaee.ui.browser.testkit.{TestElement, TestRoot}
+import com.anjunar.scalaee.ui.browser.testkit.{TestElement, TestRoot, UiSuite}
 import com.anjunar.scalaee.ui.ssr.{SsrRoot, UiServer}
 import com.anjunar.scalaee.ui.html.ElementComponent
 import com.anjunar.scalaee.ui.control.calendar.Calendar.*
@@ -13,7 +13,7 @@ import org.scalatest.matchers.should.Matchers
 import java.time.{DayOfWeek, LocalDate, YearMonth}
 import scala.scalajs.js
 
-class CalendarSpec extends AnyFlatSpec with Matchers {
+class CalendarSpec extends AnyFlatSpec with UiSuite with Matchers {
 
   private val today = LocalDate.of(2026, 10, 27)
 
@@ -137,6 +137,7 @@ class CalendarSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "move through days, weeks, months and years with the keyboard and choose with Enter" in {
+    onJavaScriptOnly()
     val selected          = Property(Option(today))
     var control: Calendar = null
     val grids  = scala.collection.mutable.ArrayBuffer.empty[TestElement]

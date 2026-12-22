@@ -1,5 +1,6 @@
 package com.anjunar.scalaee.ui.html
 
+import com.anjunar.scalaee.ui.browser.testkit.UiAsyncSuite
 import com.anjunar.scalaee.ui.component.{AbstractComponent, Runtime}
 import com.anjunar.scalaee.ui.dsl.DslLayer
 import com.anjunar.scalaee.ui.html.FetchComponent.fetch
@@ -10,7 +11,7 @@ import org.scalatest.matchers.should.Matchers
 
 import scala.concurrent.{Future, Promise}
 
-class FetchComponentSpec extends AsyncFlatSpec with Matchers {
+class FetchComponentSpec extends AsyncFlatSpec with UiAsyncSuite with Matchers {
 
   "FetchComponent" should "load and render without an AsyncRenderContext" in {
     val rendered = Promise[Unit]()

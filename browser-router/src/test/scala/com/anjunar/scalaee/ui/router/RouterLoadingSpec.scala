@@ -1,5 +1,6 @@
 package com.anjunar.scalaee.ui.router
 
+import com.anjunar.scalaee.ui.browser.testkit.UiSuite
 import com.anjunar.scalaee.ui.component.{AbstractComponent, Runtime}
 import com.anjunar.scalaee.ui.html.TextComponent.text
 import com.anjunar.scalaee.ui.ssr.{SsrRoot, UiServer}
@@ -9,7 +10,7 @@ import org.scalatest.matchers.should.Matchers
 import scala.collection.mutable.ArrayBuffer
 import scala.concurrent.{ExecutionContext, Future, Promise}
 
-class RouterLoadingSpec extends AnyFlatSpec with Matchers {
+class RouterLoadingSpec extends AnyFlatSpec with UiSuite with Matchers {
   private given ExecutionContext = ExecutionContext.parasitic
 
   private def page(label: String): AbstractComponent =

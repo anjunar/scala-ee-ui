@@ -7,7 +7,7 @@ import com.anjunar.scalaee.ui.control.table.TableColumn.*
 import com.anjunar.scalaee.ui.control.table.TableView
 import com.anjunar.scalaee.ui.control.table.TableView.*
 import com.anjunar.scalaee.ui.component.{AbstractComponent, Runtime}
-import com.anjunar.scalaee.ui.browser.UrlScope
+import com.anjunar.scalaee.ui.browser.{UriComponent, UrlScope}
 import com.anjunar.scalaee.ui.control.data.{RemoteListProperty, RemoteLoader, RemotePage, RemoteSort}
 import com.anjunar.scalaee.ui.html.ClassDsl.{addClass, classes, classes_=}
 import com.anjunar.scalaee.ui.dsl.DslLayer
@@ -15,6 +15,7 @@ import com.anjunar.scalaee.ui.html.Div.div
 import com.anjunar.scalaee.ui.html.TextComponent.text
 import com.anjunar.scalaee.ui.browser.{RequestContext, RequestHeaders}
 import com.anjunar.scalaee.property.{ListProperty, Property}
+import com.anjunar.scalaee.ui.browser.testkit.UiSuite
 import com.anjunar.scalaee.ui.statement.dynamic
 import com.anjunar.scalaee.ui.control.data.ListDataSource
 import org.scalatest.flatspec.AnyFlatSpec
@@ -22,11 +23,10 @@ import org.scalatest.matchers.should.Matchers
 
 import scala.concurrent.ExecutionContext.Implicits.global
 import scala.concurrent.Future
-import scala.scalajs.js
 import com.anjunar.scalaee.ui.control.table.TableDirection
 import com.anjunar.scalaee.ui.viewport.Viewport
 
-class TableViewSpec extends AnyFlatSpec with Matchers {
+class TableViewSpec extends AnyFlatSpec with UiSuite with Matchers {
 
   "Column navigation" should "keep SSR deterministic for reference and index requests" in {
     var rowEvents    = 0
@@ -96,7 +96,7 @@ class TableViewSpec extends AnyFlatSpec with Matchers {
 
     val html = UiServer.renderToString()(new CrawlTestRoot(
           cookieHeader = Some(
-            s"ui-crawl-members-table=${js.URIUtils.encodeURIComponent("5:5:")}"
+            s"ui-crawl-members-table=${UriComponent.encode("5:5:")}"
           )
         ) {
           override protected def content(using AbstractComponent): Unit =
@@ -305,7 +305,7 @@ class TableViewSpec extends AnyFlatSpec with Matchers {
 
     val html = UiServer.renderToString()(new CrawlTestRoot(
           cookieHeader = Some(
-            s"ui-crawl-remote-members-table=${js.URIUtils.encodeURIComponent("5:5:")}"
+            s"ui-crawl-remote-members-table=${UriComponent.encode("5:5:")}"
           )
         ) {
           override protected def content(using AbstractComponent): Unit =

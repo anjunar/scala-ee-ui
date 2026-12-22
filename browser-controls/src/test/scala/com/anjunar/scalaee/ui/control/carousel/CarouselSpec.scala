@@ -1,6 +1,6 @@
 package com.anjunar.scalaee.ui.control.carousel
 
-import com.anjunar.scalaee.ui.browser.testkit.{TestElement, TestRoot}
+import com.anjunar.scalaee.ui.browser.testkit.{TestElement, TestRoot, UiSuite}
 import com.anjunar.scalaee.ui.ssr.{SsrRoot, UiServer}
 import com.anjunar.scalaee.ui.control.carousel.Carousel.*
 import com.anjunar.scalaee.ui.component.{AbstractComponent, Runtime}
@@ -16,7 +16,7 @@ import org.scalatest.matchers.should.Matchers
 import scala.collection.mutable
 import scala.scalajs.js
 
-class CarouselSpec extends AnyFlatSpec with Matchers {
+class CarouselSpec extends AnyFlatSpec with UiSuite with Matchers {
 
   "Carousel navigation" should "wrap or clamp through its public state" in {
     val items                     = ListProperty[String]("One", "Two", "Three")
@@ -137,6 +137,7 @@ class CarouselSpec extends AnyFlatSpec with Matchers {
   }
 
   "Carousel interaction" should "handle buttons and keyboard and remove handlers on unmount" in {
+    onJavaScriptOnly()
     val hosts                     = mutable.ArrayBuffer.empty[TestElement]
     val cursor                    = new TestRoot(onCreate = hosts += _)
     val items                     = ListProperty[String]("One", "Two", "Three")
@@ -188,6 +189,7 @@ class CarouselSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "leave modified keys and keys from editable slide content alone" in {
+    onJavaScriptOnly()
     val hosts                     = mutable.ArrayBuffer.empty[TestElement]
     val cursor                    = new TestRoot(onCreate = hosts += _)
     val items                     = ListProperty[String]("One", "Two", "Three")

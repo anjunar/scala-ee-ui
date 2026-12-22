@@ -71,22 +71,22 @@ object Main:
 ```
 
 `sbt fastLinkJS` links the module; a page with `<div id="root"></div>` loads it with `<script type="module">`. The
-same component is rendered to HTML on Node.js with `UiServer.renderToString()(new Counter)` (`scala-ee-ui-ssr`). For
-JavaFX the imports, the widgets and the mounting change (`FxRuntime.launch`); the state and the component's shape do
-not.
+same component is rendered to HTML with `UiServer.renderToString()(new Counter)` (`scala-ee-ui-ssr`), on Node.js and,
+from 1.2 on, on the JVM and in its native image. For JavaFX the imports, the widgets and the mounting change
+(`FxRuntime.launch`); the state and the component's shape do not.
 
 ## Modules
 
 | Artifact | Platforms | Contents |
 |---|---|---|
 | `scala-ee-ui-core` | JVM, Scala.js | the kernel: components, their tree and lifetime, the DSL's base, statements, context, i18n |
-| `scala-ee-ui-browser` | Scala.js | HTML components and events, the DOM backend, hydration |
-| `scala-ee-ui-ssr` | Scala.js | the browser's tree rendered to HTML on Node.js |
-| `scala-ee-ui-forms`, `-browser-forms` | JVM, Scala.js | forms over a model with typed fields and live validation |
-| `scala-ee-ui-browser-router`, `-viewport`, `-controls`, `-webauthn` | Scala.js | routes, windows and notifications, tables, grids, lists, calendar, combo box, WebAuthn |
+| `scala-ee-ui-browser` | Scala.js; JVM from 1.2 on, for rendering | HTML components and events, the DOM backend, hydration |
+| `scala-ee-ui-ssr` | Scala.js; JVM from 1.2 on | the browser's tree rendered to HTML on Node.js, the JVM or in a native image |
+| `scala-ee-ui-forms`, `-browser-forms` | JVM, Scala.js (`-browser-forms` on the JVM from 1.2 on) | forms over a model with typed fields and live validation |
+| `scala-ee-ui-browser-router`, `-viewport`, `-controls`, `-webauthn` | Scala.js; JVM from 1.2 on, for rendering | routes, windows and notifications, tables, grids, lists, calendar, combo box, WebAuthn |
 | `scala-ee-ui-rest`, `scala-ee-ui-cdi` | JVM, Scala.js | calls through the JAX-RS client that a component owns; CDI beans in the tree |
 | `scala-ee-ui-javafx`, `-javafx-controls`, `-javafx-richtext`, `-javafx-terminal` | JVM, native image | the JavaFX backend and scala-jfx's modules |
-| `scala-ee-ui-testkit`, `-browser-testkit` | JVM, Scala.js | headless trees and nodes without a DOM, for tests |
+| `scala-ee-ui-testkit`, `-browser-testkit` | JVM, Scala.js (`-browser-testkit` on the JVM from 1.2 on) | headless trees and nodes without a DOM, for tests |
 | `scala-ee-ui-rules` | Scalafix | the rule set `ScalaEeUi` that migrates scalajs-ui 1.1.x sources |
 
 ## Documentation

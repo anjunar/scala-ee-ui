@@ -1,7 +1,7 @@
 package com.anjunar.scalaee.ui.control.datagrid
 
 import com.anjunar.scalaee.ui.control.data.ListDataSource
-import com.anjunar.scalaee.ui.browser.Rendering
+import com.anjunar.scalaee.ui.browser.{Css, Rendering}
 import com.anjunar.scalaee.ui.html.ElementComponent
 import com.anjunar.scalaee.ui.control.virtualized.{CollectionDisplayMode, CrawlableCollection, GridGeometry, VirtualizedCollection}
 import com.anjunar.scalaee.ui.control.datagrid.DataGrid
@@ -20,8 +20,6 @@ import com.anjunar.scalaee.ui.statement.foreach
 import org.scalajs.dom
 
 import scala.collection.mutable
-import scala.scalajs.js
-import scala.scalajs.js.JSConverters.*
 
 final class DataGrid[T] private (
     source: ListDataSource[T],
@@ -441,7 +439,7 @@ final class DataGrid[T] private (
   private def contentTopOffset: Double =
     outerGap + headerHeight + (if (headerHeight > 0.5) gap else 0.0)
 
-  private def px(value: Double): String = s"${value}px"
+  private def px(value: Double): String = Css.px(value)
 }
 
 object DataGrid {

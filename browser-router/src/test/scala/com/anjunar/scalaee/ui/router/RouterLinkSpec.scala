@@ -6,7 +6,7 @@ import com.anjunar.scalaee.ui.html.ElementComponent
 import com.anjunar.scalaee.ui.i18n.{I18nConfig, I18nLocale, I18nResolver, I18nRuntime, MessageCatalog}
 import com.anjunar.scalaee.ui.html.Anchor.*
 import com.anjunar.scalaee.ui.html.TextComponent.text
-import com.anjunar.scalaee.ui.browser.testkit.{TestElement, TestRender, TestRoot}
+import com.anjunar.scalaee.ui.browser.testkit.{TestElement, TestRender, TestRoot, UiSuite}
 import com.anjunar.scalaee.property.Property
 import com.anjunar.scalaee.ui.router.RouterLink.*
 import org.scalatest.flatspec.AnyFlatSpec
@@ -16,7 +16,7 @@ import scala.collection.mutable
 import scala.concurrent.{ExecutionContext, Future}
 import scala.scalajs.js
 
-class RouterLinkSpec extends AnyFlatSpec with Matchers {
+class RouterLinkSpec extends AnyFlatSpec with UiSuite with Matchers {
 
   "RouterLink" should "resolve application paths, track the active route and navigate on click" in {
     val currentPath = Property("/users/42")
@@ -105,6 +105,7 @@ class RouterLinkSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "leave a click with a modifier or another button to the browser" in {
+    onJavaScriptOnly()
     val navigations = mutable.ArrayBuffer.empty[String]
     val handler     = RouterLinkHandler(
       navigate = navigations += _,
@@ -198,6 +199,7 @@ class RouterLinkSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "take its own tree's locale when its router is not mounted yet, as a header's link before the outlet" in {
+    onJavaScriptOnly()
     // UI8: the site's header links are composed before the router, its outlet; the router is in no tree then and asked
     // its environment for the i18n runtime ("Component 'Router' is not in a tree").
     given ExecutionContext = ExecutionContext.parasitic

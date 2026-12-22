@@ -1,5 +1,6 @@
 package com.anjunar.scalaee.ui.html
 
+import com.anjunar.scalaee.ui.browser.testkit.UiSuite
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import com.anjunar.scalaee.ui.component.{AbstractComponent, Runtime}
@@ -19,7 +20,7 @@ import com.anjunar.scalaee.ui.html.Ul.ul
 import com.anjunar.scalaee.ui.html.TextComponent.text
 import com.anjunar.scalaee.ui.ssr.{Ssr, SsrRoot}
 
-class SemanticDslSpec extends AnyFlatSpec with Matchers {
+class SemanticDslSpec extends AnyFlatSpec with UiSuite with Matchers {
   "Semantic layout DSL" should "compose typed landmarks, lists and media in SSR" in {
     val cursor = new SsrRoot()
     val root   = Ssr.mountRoot(

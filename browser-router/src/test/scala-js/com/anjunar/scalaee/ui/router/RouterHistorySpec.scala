@@ -1,6 +1,6 @@
 package com.anjunar.scalaee.ui.router
 
-import com.anjunar.scalaee.ui.browser.testkit.{TestRender, TestRoot}
+import com.anjunar.scalaee.ui.browser.testkit.{TestRender, TestRoot, UiSuite}
 import com.anjunar.scalaee.ui.component.{AbstractComponent, Runtime}
 import com.anjunar.scalaee.ui.html.TextComponent.text
 import org.scalatest.flatspec.AnyFlatSpec
@@ -14,7 +14,7 @@ import scala.concurrent.{ExecutionContext, Future}
   * the other direction: the browser has already moved to an entry it owns, fragment and scroll
   * position included, and the router only adopts it.
   */
-class RouterHistorySpec extends AnyFlatSpec with Matchers {
+class RouterHistorySpec extends AnyFlatSpec with UiSuite with Matchers {
 
   private given ExecutionContext = ExecutionContext.parasitic
 

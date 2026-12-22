@@ -3,7 +3,7 @@ package com.anjunar.scalaee.ui.forms
 import com.anjunar.scalaee.property.path.PropertyPath
 import com.anjunar.scalaee.property.{ListProperty, Property, ReadOnlyProperty}
 import com.anjunar.scalaee.reflection.TypeToken
-import com.anjunar.scalaee.ui.browser.Rendering
+import com.anjunar.scalaee.ui.browser.{Engine, Rendering}
 import com.anjunar.scalaee.ui.component.AbstractComponent
 import com.anjunar.scalaee.ui.dsl.DslLayer
 import com.anjunar.scalaee.ui.dsl.DslLayer.render
@@ -11,7 +11,6 @@ import com.anjunar.scalaee.ui.html.ElementComponent
 import com.anjunar.scalaee.ui.html.EventDsl.on
 import org.scalajs.dom
 
-import scala.scalajs.js
 
 class Input(val name: String, val standalone: Boolean = false)
     extends ElementComponent,
@@ -74,8 +73,8 @@ class Input(val name: String, val standalone: Boolean = false)
     setAttribute("placeholder", Option(text).getOrElse(""))
 
   private def nativeValue: String =
-    property[js.Any]("value")
-      .filter(value => value != null && !js.isUndefined(value))
+    property[Any]("value")
+      .filter(value => value != null && !Engine.isUndefined(value))
       .map(_.toString)
       .getOrElse("")
 

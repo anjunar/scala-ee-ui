@@ -10,18 +10,22 @@ import scala.annotation.tailrec
   */
 object Runtime:
 
-  /** Mounts `component` as the root of a tree. Its node, if it has one, goes into `host`, which is outside the tree. */
+  /** Mounts `component` as the root of a tree, in a turn of the tree's UI thread (10.1). Its node, if it has one, goes
+    * into `host`, which is outside the tree.
+    */
   def mountRoot[A <: AbstractComponent](component: A, host: ChildHost, environment: UiEnvironment): A =
     require(environment != null, "A root needs an environment.")
     component.checkAlive("mountRoot")
     require(!component.isBound, s"Component '${component.getClass.getSimpleName}' is already mounted.")
     component._environment = environment
-    checkThread(component, "mountRoot")
-    component._parent = null
-    component._rootHost = host
-    component._detachedFlag = false
-    component._bound = true
-    build(component, null, 0, host)
+    environment.dispatcher.turn {
+      checkThread(component, "mountRoot")
+      component._parent = null
+      component._rootHost = host
+      component._detachedFlag = false
+      component._bound = true
+      build(component, null, 0, host)
+    }
 
   /** Mounts `component` below `parent`. `index = -1` appends; a non-negative index inserts at that logical position. */
   def mount[A <: AbstractComponent](component: A, parent: AbstractComponent, index: Int = -1): A =
@@ -116,9 +120,15 @@ object Runtime:
         catch case cleanup: Throwable => if cleanup ne error then error.addSuppressed(cleanup)
         throw error
 
+  /** Takes `component` out of its tree and disposes it; the root of a tree in a turn of its UI thread, as it came. */
   def unmount(component: AbstractComponent): Unit =
     if component.isDisposed then return
     require(component.isBound, s"Component '${component.getClass.getSimpleName}' is not mounted.")
+    val environment = component._environment
+    if component._parent == null && environment != null then environment.dispatcher.turn(leave(component))
+    else leave(component)
+
+  private def leave(component: AbstractComponent): Unit =
     checkThread(component, "unmount")
     checkLeave(component)
 

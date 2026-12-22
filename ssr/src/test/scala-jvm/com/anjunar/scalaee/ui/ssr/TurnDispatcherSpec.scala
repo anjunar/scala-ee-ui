@@ -1,0 +1,99 @@
+package com.anjunar.scalaee.ui.ssr
+
+import com.anjunar.scalaee.ui.browser.TurnDispatcher
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.{ConcurrentLinkedQueue, CountDownLatch, TimeUnit}
+import scala.concurrent.duration.DurationInt
+import scala.jdk.CollectionConverters.*
+
+/** The UI thread of a tree on the JVM (10.1, 12.5): one turn at a time, whoever has it. */
+class TurnDispatcherSpec extends AnyFlatSpec with Matchers {
+
+  "A turn" should "be the UI thread for the thread that has it, and for no other" in {
+    val dispatcher = new TurnDispatcher
+    dispatcher.isUiThread shouldBe false
+    dispatcher.turn {
+      dispatcher.isUiThread shouldBe true
+      dispatcher.turn(dispatcher.isUiThread) shouldBe true
+      new TurnDispatcher().isUiThread shouldBe false
+
+      @volatile var other = true
+      val thread          = Thread.ofPlatform().start(() => other = dispatcher.isUiThread)
+      thread.join()
+      other shouldBe false
+    }
+    dispatcher.isUiThread shouldBe false
+  }
+
+  "Tasks" should "run one after the other in the order they were given, each in a turn" in {
+    val dispatcher = new TurnDispatcher
+    val order      = new ConcurrentLinkedQueue[Int]()
+    val running    = new AtomicInteger()
+    val problems   = new AtomicInteger()
+    val done       = new CountDownLatch(2000)
+
+    (1 to 2000).foreach { index =>
+      dispatcher.execute { () =>
+        if (running.incrementAndGet() != 1 || !dispatcher.isUiThread) problems.incrementAndGet()
+        order.add(index)
+        running.decrementAndGet()
+        done.countDown()
+      }
+    }
+
+    done.await(20, TimeUnit.SECONDS) shouldBe true
+    problems.get shouldBe 0
+    order.asScala.toSeq shouldBe (1 to 2000)
+  }
+
+  it should "wait for the turn another thread has" in {
+    val dispatcher = new TurnDispatcher
+    val done       = new CountDownLatch(1)
+    dispatcher.turn {
+      dispatcher.execute(() => done.countDown())
+      done.await(100, TimeUnit.MILLISECONDS) shouldBe false
+    }
+    done.await(20, TimeUnit.SECONDS) shouldBe true
+  }
+
+  it should "go on after one that failed" in {
+    val dispatcher = new TurnDispatcher
+    val done       = new CountDownLatch(1)
+    dispatcher.execute { () =>
+      Thread.currentThread().setUncaughtExceptionHandler((_, _) => ())
+      throw new IllegalStateException("expected by the test")
+    }
+    dispatcher.execute(() => done.countDown())
+    done.await(20, TimeUnit.SECONDS) shouldBe true
+  }
+
+  "A timer" should "run its task in a turn, and not once it is closed" in {
+    val dispatcher = new TurnDispatcher
+    val ran        = new CountDownLatch(1)
+    val cancelled  = new AtomicInteger()
+    val closed     = dispatcher.schedule(20.millis) { val _ = cancelled.incrementAndGet() }
+    closed.close()
+    dispatcher.schedule(60.millis)(if (dispatcher.isUiThread) ran.countDown())
+
+    ran.await(20, TimeUnit.SECONDS) shouldBe true
+    cancelled.get shouldBe 0
+  }
+
+  "An interval" should "repeat until it is closed" in {
+    val dispatcher = new TurnDispatcher
+    val runs       = new AtomicInteger()
+    val three      = new CountDownLatch(3)
+    val interval   = dispatcher.interval(10.millis) {
+      runs.incrementAndGet()
+      three.countDown()
+    }
+    three.await(20, TimeUnit.SECONDS) shouldBe true
+    dispatcher.turn(interval.close())
+    val after = runs.get
+    Thread.sleep(60)
+    runs.get shouldBe after
+  }
+}

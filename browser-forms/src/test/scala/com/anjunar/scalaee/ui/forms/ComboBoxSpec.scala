@@ -8,6 +8,7 @@ import com.anjunar.scalaee.ui.html.Div.div
 import com.anjunar.scalaee.ui.html.TextComponent.text
 import com.anjunar.scalaee.property.Property
 import com.anjunar.scalaee.property.ListProperty
+import com.anjunar.scalaee.ui.browser.testkit.UiSuite
 import com.anjunar.scalaee.ui.i18n.I18n
 import com.anjunar.scalaee.ui.control.table.TableColumn.*
 import com.anjunar.scalaee.ui.control.table.TableView.tableView
@@ -22,7 +23,7 @@ import scala.scalajs.js.Array
 import com.anjunar.scalaee.ui.control.table.TableColumn
 import com.anjunar.scalaee.ui.control.table.TableView
 
-class ComboBoxSpec extends AnyFlatSpec with Matchers {
+class ComboBoxSpec extends AnyFlatSpec with UiSuite with Matchers {
 
   "ComboBox SSR" should "render its closed value without creating dropdown markup" in {
     val html = UiServer.renderToString()(new ComboRoot {

@@ -5,6 +5,7 @@ import com.anjunar.scalaee.ui.browser.{HostMutationGuard, HostWriteBlocked}
 import com.anjunar.scalaee.ui.html.ElementComponent
 import com.anjunar.scalaee.ui.ssr.{Ssr, SsrRoot}
 import com.anjunar.scalaee.property.ListProperty
+import com.anjunar.scalaee.ui.browser.testkit.UiSuite
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -19,7 +20,7 @@ import com.anjunar.scalaee.ui.html.TextComponent
   *
   * Now only Runtime writes: at the supplied position during mount and removes during unmount.
   */
-class ForeachChildOwnershipSpec extends AnyFlatSpec with Matchers {
+class ForeachChildOwnershipSpec extends AnyFlatSpec with UiSuite with Matchers {
 
   "Foreach" should "keep children in list order" in {
     val items = ListProperty("a", "b", "c")

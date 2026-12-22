@@ -1,6 +1,7 @@
 package com.anjunar.scalaee.ui.router
 
-import scala.scalajs.js
+import com.anjunar.scalaee.ui.browser.Engine
+
 
 object RouteMatcher {
 
@@ -145,7 +146,7 @@ object RouteMatcher {
     else SlashPattern.split(path.stripPrefix("/")).iterator.filter(_.nonEmpty).toVector
 
   private def decode(value: String): String =
-    try js.URIUtils.decodeURIComponent(value)
+    try Engine.decodeUriComponent(value)
     catch {
       case _: Throwable => value
     }

@@ -1,5 +1,6 @@
 package com.anjunar.scalaee.ui.viewport
 
+import com.anjunar.scalaee.ui.browser.testkit.UiAsyncSuite
 import com.anjunar.scalaee.ui.component.{AbstractComponent, Runtime}
 import com.anjunar.scalaee.ui.html.ElementComponent
 import com.anjunar.scalaee.ui.ssr.{SsrRoot, UiServer}
@@ -7,15 +8,13 @@ import com.anjunar.scalaee.ui.viewport.Viewport.viewport
 import org.scalatest.flatspec.AsyncFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import scala.concurrent.{ExecutionContext, Future, Promise}
-import scala.scalajs.js.timers.setTimeout
+import scala.concurrent.duration.DurationInt
+import scala.concurrent.{Future, Promise}
 
 /** The part of the window lifecycle that waits for the fade-out timer: what a close scheduled, and
   * what a re-add in the meantime does to it.
   */
-class ViewportLifecycleAsyncSpec extends AsyncFlatSpec with Matchers {
-
-  override implicit def executionContext: ExecutionContext = ExecutionContext.global
+class ViewportLifecycleAsyncSpec extends AsyncFlatSpec with UiAsyncSuite with Matchers {
 
   "A closed window" should "come back visible when it is added again after its removal" in {
     val fixture = mountViewport()
@@ -56,7 +55,7 @@ class ViewportLifecycleAsyncSpec extends AsyncFlatSpec with Matchers {
 
   private def afterFadeOut(): Future[Unit] = {
     val done = Promise[Unit]()
-    setTimeout(Viewport.windowFadeOutMs + 50) { done.success(()) }
+    val _    = dispatcher.schedule((Viewport.windowFadeOutMs + 50).millis)(done.success(()))
     done.future
   }
 

@@ -1,6 +1,7 @@
 package com.anjunar.scalaee.ui.forms
 
 import com.anjunar.scalaee.property.Property
+import com.anjunar.scalaee.ui.browser.testkit.UiSuite
 import com.anjunar.scalaee.ui.component.{AbstractComponent, Runtime}
 import com.anjunar.scalaee.ui.forms.ArrayForm.*
 import com.anjunar.scalaee.ui.forms.FieldSet.fieldSet
@@ -16,7 +17,7 @@ import org.scalatest.matchers.should.Matchers
 
 import scala.concurrent.Promise
 
-class FormSpec extends AnyFlatSpec with Matchers {
+class FormSpec extends AnyFlatSpec with UiSuite with Matchers {
 
   "Form" should "bind model properties bidirectionally and move bindings on model replacement" in {
     val first = Person()

@@ -2,6 +2,7 @@ package com.anjunar.scalaee.ui.statement
 
 import com.anjunar.scalaee.ui.ssr.{Ssr, SsrRoot}
 import com.anjunar.scalaee.property.ListProperty
+import com.anjunar.scalaee.ui.browser.testkit.UiSuite
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -16,14 +17,15 @@ import org.scalatest.matchers.should.Matchers
   * elements must not cost sixteen times as much time. Absolute thresholds are meaningless on
   * different hardware.
   */
-class ForeachScalingSpec extends AnyFlatSpec with Matchers {
+class ForeachScalingSpec extends AnyFlatSpec with UiSuite with Matchers {
 
   "Foreach" should "build a large list in roughly linear time" in {
     // Warm up once so JIT cost does not affect the first measurement.
     buildMillis(500)
 
-    val small = buildMillis(1250)
-    val large = buildMillis(5000)
+    // The best of a few: on the JVM other suites run beside this one.
+    val small = Seq.fill(5)(buildMillis(1250)).min
+    val large = Seq.fill(5)(buildMillis(5000)).min
 
     val factor = large / math.max(small, 0.01)
 

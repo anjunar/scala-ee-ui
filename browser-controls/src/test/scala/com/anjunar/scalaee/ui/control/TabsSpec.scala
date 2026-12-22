@@ -1,6 +1,6 @@
 package com.anjunar.scalaee.ui.control
 
-import com.anjunar.scalaee.ui.browser.testkit.{TestElement, TestRoot}
+import com.anjunar.scalaee.ui.browser.testkit.{TestElement, TestRoot, UiSuite}
 import com.anjunar.scalaee.ui.ssr.{SsrRoot, UiServer}
 import com.anjunar.scalaee.ui.control.tabs.Tabs
 import com.anjunar.scalaee.ui.control.tabs.Tabs.*
@@ -17,7 +17,7 @@ import org.scalatest.matchers.should.Matchers
 import scala.collection.mutable
 import scala.scalajs.js
 
-class TabsSpec extends AnyFlatSpec with Matchers {
+class TabsSpec extends AnyFlatSpec with UiSuite with Matchers {
 
   "Tabs" should "render accessible triggers and only the active panel during SSR" in {
     val html = renderTabs {
@@ -157,6 +157,7 @@ class TabsSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "support click and keyboard selection and remove handlers on unmount" in {
+    onJavaScriptOnly()
     val hosts         = mutable.ArrayBuffer.empty[TestElement]
     val cursor        = new TestRoot(onCreate = hosts += _)
     var control: Tabs = null

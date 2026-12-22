@@ -11,12 +11,11 @@ import com.anjunar.scalaee.ui.control.data.RemoteSort
 import com.anjunar.scalaee.ui.dsl.DslLayer
 import com.anjunar.scalaee.ui.html.Div.div
 import com.anjunar.scalaee.ui.html.TextComponent.text
-import com.anjunar.scalaee.ui.browser.{RequestContext, RequestHeaders}
+import com.anjunar.scalaee.ui.browser.{Engine, RequestContext, RequestHeaders}
 import com.anjunar.scalaee.property.ListProperty
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import scala.scalajs.js
 
 class CrawlCookieStateSpec extends AnyFlatSpec with Matchers {
 
@@ -88,7 +87,7 @@ class CrawlCookieStateSpec extends AnyFlatSpec with Matchers {
   }
 
   private def encode(value: String): String =
-    js.URIUtils.encodeURIComponent(value)
+    Engine.encodeUriComponent(value)
 
   private final class CookieStateRoot(request: RequestContext) extends ElementComponent {
     override val tagName: String = "main"

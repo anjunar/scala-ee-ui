@@ -1,6 +1,6 @@
 package com.anjunar.scalaee.ui.html
-import scala.scalajs.js
-import scala.scalajs.js.JSON
+
+import com.anjunar.scalaee.ui.browser.Engine
 
 /** The bundler's script and stylesheet tags, as [[HeadEntry]]s.
   *
@@ -24,34 +24,28 @@ object ClientAssetsJson {
 
   def parse(json: String): Seq[HeadEntry] =
     if (json == null || json.trim.isEmpty) Nil
-    else {
-      val parsed = JSON.parse(json)
-
-      if (!js.Array.isArray(parsed)) {
-        throw new IllegalArgumentException(
-          s"Client assets must be a JSON array, got: ${json.take(80)}"
-        )
+    else
+      Engine.parseJson(json) match {
+        case assets: Vector[?] => assets.zipWithIndex.map { case (asset, index) => entryFor(asset, index) }
+        case _                 =>
+          throw new IllegalArgumentException(
+            s"Client assets must be a JSON array, got: ${json.take(80)}"
+          )
       }
 
-      parsed
-        .asInstanceOf[js.Array[js.Dynamic]]
-        .toSeq
-        .zipWithIndex
-        .map { case (asset, index) => entryFor(asset, index) }
+  private def entryFor(asset: Any, index: Int): HeadEntry = {
+    val members = asset match {
+      case values: Map[?, ?] => values.map { case (name, value) => name.toString -> value }
+      case _                 => Map.empty[String, Any]
     }
 
-  private def entryFor(asset: js.Dynamic, index: Int): HeadEntry = {
-    val tag = asset.tag
+    val tag = members.getOrElse("tag", null)
+    if (tag == null) throw new IllegalArgumentException(s"Client asset $index has no \"tag\".")
 
-    if (js.isUndefined(tag) || tag == null) {
-      throw new IllegalArgumentException(s"Client asset $index has no \"tag\".")
+    val attributes = members.get("attributes") match {
+      case Some(values: Map[?, ?]) => values.toSeq.map { case (name, value) => name.toString -> value.toString }
+      case _                       => Nil
     }
-
-    val attributes =
-      Option(asset.attributes.asInstanceOf[js.Dictionary[js.Any]])
-        .filterNot(js.isUndefined(_))
-        .map(_.toSeq.map { case (name, value) => name -> value.toString })
-        .getOrElse(Nil)
 
     HeadEntry(s"asset:$index", tag.toString, attributes)
   }

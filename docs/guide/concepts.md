@@ -8,8 +8,8 @@ What every platform of Scala EE UI shares, and where the platforms differ. The d
 | Module | What it is |
 |---|---|
 | `scala-ee-ui-core` | The kernel: components, their tree and lifetime, the DSL layer, statements, context, i18n. No platform code; it runs on the JVM, on Scala.js and on Scala Native |
-| `scala-ee-ui-browser` | The DOM's elements and events, client rendering, hydration (Scala.js) |
-| `scala-ee-ui-ssr` | Rendering the browser tree to HTML on Node.js |
+| `scala-ee-ui-browser` | The DOM's elements and events, client rendering, hydration (Scala.js; from 1.2 on also the JVM, for the server's rendering) |
+| `scala-ee-ui-ssr` | Rendering the browser tree to HTML on Node.js, and from 1.2 on on the JVM and in a native image |
 | `scala-ee-ui-browser-router`, `-viewport`, `-controls`, `-forms`, `-webauthn` | The browser's router, windows and notifications, controls (tables, grids, lists, calendar, combo box), forms, WebAuthn |
 | `scala-ee-ui-forms` | Forms without a platform: controls, bindings, conversion, checks from Scala EE Validation |
 | `scala-ee-ui-cdi`, `scala-ee-ui-rest` | Beans from Scala EE CDI in the tree; calls through the JAX-RS proxy client, owned by a component |
@@ -118,6 +118,9 @@ browser then hydrates: it builds the same tree and claims the server's nodes ins
 (`UiBrowser.boot`). Code that must only run in the browser asks `Rendering.isBrowser`; work that must wait until the
 page is live goes into `Rendering.afterHydration { ... }`. A route preloads what its page shows, so that the hydrating
 browser finds the data the server used and requests nothing again.
+
+On the JVM a server renders pages on many threads, each page's tree in turns of its own: `environment.executionContext`,
+given to the page, keeps its futures in them ([getting started](getting-started.md)).
 
 ## Where the platforms differ
 

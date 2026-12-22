@@ -1,5 +1,6 @@
 package com.anjunar.scalaee.ui.router
 
+import com.anjunar.scalaee.ui.browser.testkit.UiSuite
 import com.anjunar.scalaee.ui.ssr.UiServer
 import com.anjunar.scalaee.ui.component.{AbstractComponent, Runtime}
 import com.anjunar.scalaee.ui.html.TextComponent.text
@@ -17,7 +18,7 @@ import scala.concurrent.{ExecutionContext, Future, Promise}
   * would answer 200 under a different URL, which is the outcome the whole mechanism exists to
   * prevent.
   */
-class RouterBoundarySpec extends AnyFlatSpec with Matchers {
+class RouterBoundarySpec extends AnyFlatSpec with UiSuite with Matchers {
 
   private given ExecutionContext = ExecutionContext.parasitic
 

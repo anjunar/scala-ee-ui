@@ -13,10 +13,11 @@ import com.anjunar.scalaee.ui.html.Div.div
 import com.anjunar.scalaee.ui.html.TextComponent.text
 import com.anjunar.scalaee.ui.ssr.{Ssr, SsrRoot}
 import com.anjunar.scalaee.property.Property
+import com.anjunar.scalaee.ui.browser.testkit.UiSuite
 
 import scala.collection.mutable.ArrayBuffer
 
-class I18nDslSpec extends AnyFlatSpec with Matchers {
+class I18nDslSpec extends AnyFlatSpec with UiSuite with Matchers {
   private val german  = I18nLocale("de")
   private val catalog = MessageCatalog(
     I18n.entry(i18n"Save".key).translations(german             -> "Speichern"),

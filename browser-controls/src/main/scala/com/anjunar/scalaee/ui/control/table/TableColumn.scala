@@ -3,6 +3,7 @@ package com.anjunar.scalaee.ui.control.table
 import com.anjunar.scalaee.ui.component.{AbstractComponent, AbstractCustomComponent}
 import com.anjunar.scalaee.ui.html.ElementComponent
 import com.anjunar.scalaee.property.{computed, ListProperty, Property, ReadOnlyProperty, Subscription}
+import com.anjunar.scalaee.ui.browser.Engine
 
 class TableColumn[S, T](initialText: String = "") extends AbstractCustomComponent {
   import TableColumn.{CellFactory, CellRenderer, CellValueFactory}
@@ -346,7 +347,7 @@ object TableColumn {
 
   def convertingTextFieldCell[S, T](
       parser: String => Either[String, T],
-      formatter: T => String = (value: T) => Option(value).fold("")(_.toString),
+      formatter: T => String = (value: T) => Option(value).fold("")(Engine.text),
       blurPolicy: TableTextFieldCell.BlurPolicy = TableTextFieldCell.BlurPolicy.Keep
   )(using column: TableColumn[S, T]): Unit =
     column.cellFactoryProperty.set(
@@ -358,7 +359,7 @@ object TableColumn {
 
   def choiceBoxCell[S, T](
       items: ListProperty[T],
-      converter: T => String = (value: T) => Option(value).fold("")(_.toString),
+      converter: T => String = (value: T) => Option(value).fold("")(Engine.text),
       identityBy: T => Any = (value: T) => value.asInstanceOf[Any]
   )(using column: TableColumn[S, T]): Unit =
     column.cellFactoryProperty.set(Some(_ => new TableChoiceBoxCell(items, converter, identityBy)))

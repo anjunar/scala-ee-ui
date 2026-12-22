@@ -65,6 +65,7 @@ private[ssr] final class InAsyncContext(underlying: UiDispatcher, enter: AsyncCo
   }
 
   def isUiThread: Boolean                                              = underlying.isUiThread
+  override def turn[A](body: => A): A                                  = underlying.turn(body)
   def execute(task: () => Unit): Unit                                  = underlying.execute(() => entered(task()))
   def schedule(delay: FiniteDuration)(task: => Unit): Subscription    = underlying.schedule(delay)(entered(task))
   def interval(period: FiniteDuration)(task: => Unit): Subscription   = underlying.interval(period)(entered(task))

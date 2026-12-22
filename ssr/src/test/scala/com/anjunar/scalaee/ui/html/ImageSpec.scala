@@ -5,10 +5,11 @@ import com.anjunar.scalaee.ui.dsl.DslLayer
 import com.anjunar.scalaee.ui.html.Image.*
 import com.anjunar.scalaee.ui.ssr.{Ssr, SsrRoot}
 import com.anjunar.scalaee.property.Property
+import com.anjunar.scalaee.ui.browser.testkit.UiSuite
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-class ImageSpec extends AnyFlatSpec with Matchers {
+class ImageSpec extends AnyFlatSpec with UiSuite with Matchers {
 
   "Image" should "render its native image attributes during SSR" in {
     val html = Ssr.render {

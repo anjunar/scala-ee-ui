@@ -100,7 +100,7 @@ jobs:
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         run: xvfb-run -a sbt --server -batch "Test/testFull"
 
-      - name: Tier 0 on the JVM, Node.js and Scala Native, Tier 1 on Node.js
+      - name: Tier 0 on the JVM, Node.js and Scala Native, Tier 1 on Node.js and the JVM
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         run: sbt --server -batch "tier0Check; tier1Check"
 

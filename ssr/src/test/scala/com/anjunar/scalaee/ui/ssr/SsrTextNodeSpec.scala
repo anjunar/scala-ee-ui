@@ -1,6 +1,7 @@
 package com.anjunar.scalaee.ui.ssr
 
 import com.anjunar.scalaee.property.Property
+import com.anjunar.scalaee.ui.browser.testkit.UiSuite
 import com.anjunar.scalaee.ui.dsl.DslLayer.render
 import com.anjunar.scalaee.ui.html.Div.div
 import com.anjunar.scalaee.ui.html.ElementComponent
@@ -24,7 +25,7 @@ private final class TextRoot(message: Property[String]) extends ElementComponent
   * hydration: `InputContainer` renders a bound text for the error message, which is empty until a
   * validator fires.
   */
-class SsrTextNodeSpec extends AnyFlatSpec with Matchers {
+class SsrTextNodeSpec extends AnyFlatSpec with UiSuite with Matchers {
 
   "An empty text node" should "leave an anchor in the server-rendered HTML" in {
     val html = Ssr.render(

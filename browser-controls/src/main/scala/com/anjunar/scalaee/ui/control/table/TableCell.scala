@@ -8,6 +8,7 @@ import com.anjunar.scalaee.ui.html.EventDsl.{onClick, onDoubleClick}
 import com.anjunar.scalaee.ui.html.StyleDsl.*
 import com.anjunar.scalaee.ui.html.TextComponent.text
 import com.anjunar.scalaee.property.{Equality, Property, ReadOnlyProperty, Subscription}
+import com.anjunar.scalaee.ui.browser.{Css, Engine}
 import org.scalajs.dom.Element
 import org.scalajs.dom.MouseEvent
 import com.anjunar.scalaee.ui.control.DomElements
@@ -162,7 +163,7 @@ class TableCell[S, T] extends ElementComponent {
         classIf("ui-table-cell-last", table.visibleLeafColumns.map(_.lastOption.contains(column)))
         if (emptyProperty.get) addClass("ui-table-cell-loading-placeholder")
         val widthProperty = table.renderedWidthsProperty.map { widths =>
-          s"${widths.lift(table.getVisibleLeafIndex(column)).getOrElse(column.prefWidth)}px"
+          Css.px(widths.lift(table.getVisibleLeafIndex(column)).getOrElse(column.prefWidth))
         }
         style {
           width = widthProperty
@@ -180,7 +181,7 @@ class TableCell[S, T] extends ElementComponent {
     Option(boundColumn).flatMap(_.cellRenderer.get) match {
       case Some(renderer) =>
         Option(boundRow).foreach(row => renderer(row.itemProperty.get.asInstanceOf[S]))
-      case None => text(itemProperty.map(item => Option(item).fold("")(_.toString))) {}
+      case None => text(itemProperty.map(item => Option(item).fold("")(Engine.text))) {}
     }
 
   /** Marks cells whose editor can be entered from the table keyboard or a double click. */

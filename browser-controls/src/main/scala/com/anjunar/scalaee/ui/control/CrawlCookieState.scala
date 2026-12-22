@@ -2,11 +2,10 @@ package com.anjunar.scalaee.ui.control
 
 import com.anjunar.scalaee.ui.component.AbstractComponent
 import com.anjunar.scalaee.ui.control.data.RemoteSort
-import com.anjunar.scalaee.ui.browser.RequestContext
+import com.anjunar.scalaee.ui.browser.{Engine, RequestContext}
 import com.anjunar.scalaee.property.ListProperty
 import org.scalajs.dom
 
-import scala.scalajs.js
 
 private[control] object CrawlCookieState {
 
@@ -150,8 +149,8 @@ private[control] object CrawlCookieState {
     }
 
   private def encode(value: String): String =
-    js.URIUtils.encodeURIComponent(value)
+    Engine.encodeUriComponent(value)
 
   private def decode(value: String): String =
-    js.URIUtils.decodeURIComponent(value)
+    Engine.decodeUriComponent(value)
 }

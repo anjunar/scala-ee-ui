@@ -11,6 +11,7 @@ import com.anjunar.scalaee.ui.dsl.DslLayer
 import com.anjunar.scalaee.ui.html.Div.div
 import com.anjunar.scalaee.ui.html.TextComponent.text
 import com.anjunar.scalaee.property.ListProperty
+import com.anjunar.scalaee.ui.browser.testkit.UiSuite
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import scala.scalajs.js.Array
@@ -22,7 +23,7 @@ import scala.scalajs.js.Array
   * VirtualListView -- only TableView has a header with sorting indicators and selection. Found by a
   * subsequent comparison of all adopted methods with the originals.
   */
-class TableViewFollowUpSpec extends AnyFlatSpec with Matchers {
+class TableViewFollowUpSpec extends AnyFlatSpec with UiSuite with Matchers {
 
   import com.anjunar.scalaee.ui.control.table.TableColumn.*
   import com.anjunar.scalaee.ui.control.table.TableView.*

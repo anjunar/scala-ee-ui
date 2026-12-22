@@ -1,6 +1,7 @@
 package com.anjunar.scalaee.ui.ssr
 
 import com.anjunar.scalaee.property.{Equality, Property}
+import com.anjunar.scalaee.ui.browser.testkit.UiSuite
 import com.anjunar.scalaee.ui.browser.{HostElement, HostMutationGuard, HostWriteBlocked, NodeParent, TextNode, CommentNode}
 import com.anjunar.scalaee.ui.component.{AbstractComponent, HostNode, Runtime}
 import com.anjunar.scalaee.ui.dsl.DslLayer
@@ -10,7 +11,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import scala.util.Random
 
-class KeyedReorderSpec extends AnyFlatSpec with Matchers {
+class KeyedReorderSpec extends AnyFlatSpec with UiSuite with Matchers {
   private class Probe {
     var writes = 0
     var failAt = Int.MaxValue

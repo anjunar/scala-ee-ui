@@ -9,6 +9,7 @@ import com.anjunar.scalaee.ui.component.{AbstractComponent, Runtime}
 import com.anjunar.scalaee.ui.dsl.DslLayer
 import com.anjunar.scalaee.ui.html.TextComponent.text
 import com.anjunar.scalaee.property.{computed, ReadOnlyListProperty, Subscription, ListProperty, Property, ReadOnlyProperty}
+import com.anjunar.scalaee.ui.browser.testkit.UiSuite
 import com.anjunar.scalaee.ui.control.data.ListDataSource
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -16,7 +17,7 @@ import org.scalatest.matchers.should.Matchers
 import scala.collection.mutable
 import scala.scalajs.js
 
-class TableCellSpec extends AnyFlatSpec with Matchers {
+class TableCellSpec extends AnyFlatSpec with UiSuite with Matchers {
 
   private final class Person(val name: Property[String], var snapshot: String = "initial")
 

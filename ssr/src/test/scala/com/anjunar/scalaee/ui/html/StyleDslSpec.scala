@@ -4,10 +4,11 @@ import com.anjunar.scalaee.ui.component.{AbstractComponent, Runtime}
 import com.anjunar.scalaee.ui.html.StyleDsl.*
 import com.anjunar.scalaee.ui.ssr.{Ssr, SsrRoot}
 import com.anjunar.scalaee.property.Property
+import com.anjunar.scalaee.ui.browser.testkit.UiSuite
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-class StyleDslSpec extends AnyFlatSpec with Matchers {
+class StyleDslSpec extends AnyFlatSpec with UiSuite with Matchers {
 
   "StyleDsl" should "set a property it does not name without a change to scalajs-ui-core" in {
     val html = Ssr.render {

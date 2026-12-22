@@ -2,14 +2,15 @@ package com.anjunar.scalaee.ui.control.table
 
 import org.scalajs.dom
 
+import java.util.concurrent.atomic.AtomicLong
+
 /** Only the table's own focus target handles navigation; editors and header/menu controls own
   * theirs.
   */
 private[table] object TableRowKeyboard {
-  private var sequence        = 0L
+  private val sequence        = new AtomicLong()
   def nextRowPrefix(): String = {
-    sequence += 1
-    val prefix = s"ui-focused-row-$sequence-"
+    val prefix = s"ui-focused-row-${sequence.incrementAndGet()}-"
     if (dom.document.querySelector(s"[id^='$prefix']") != null) nextRowPrefix() else prefix
   }
   def handle[S](table: TableView[S], key: dom.KeyboardEvent, pageRows: Int): Unit = {

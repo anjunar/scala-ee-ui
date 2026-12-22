@@ -4,6 +4,15 @@ Scala EE UI follows semantic versioning from 1.0.0 ([docs/compatibility.md](docs
 
 ## Unreleased
 
+- **Pages rendered on the JVM**: the browser's modules (`scala-ee-ui-browser`, `-ssr`, `-browser-router`, `-viewport`,
+  `-controls`, `-forms`, `-webauthn`, `-testkit`) are built for the JVM too. A server on the JVM, or its GraalVM native
+  image, renders the pages itself, many at once, with the markup that Node.js writes, and the browser hydrates it. A
+  page's sources need no change; its own futures get `environment.executionContext`
+  ([getting started](docs/guide/getting-started.md), ARCHITECTURE 12.5).
+- **`UiDispatcher.turn`** runs code as a turn of a tree's UI thread, for code that changes a tree from outside. Mounting
+  and unmounting a root take a turn themselves.
+- **`UriComponent`** (`scala-ee-ui-browser`) encodes and decodes a part of a URL as JavaScript's `encodeURIComponent`
+  does, on both platforms.
 - **A dependent bean dies with its component**: `inject[T]` destroys a `@Dependent` bean, with its `@PreDestroy` and
   its own dependents, when the component that injected it is disposed. 1.1 left it to the container until the page or
   the server render ended, so a helper of a closed window or form kept its resources that long.

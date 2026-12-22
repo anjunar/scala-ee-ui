@@ -2,11 +2,12 @@ package com.anjunar.scalaee.ui.i18n
 
 import com.anjunar.scalaee.ui.component.{AbstractComponent, AbstractCustomComponent}
 import com.anjunar.scalaee.property.Property
+import com.anjunar.scalaee.ui.browser.testkit.UiSuite
 import com.anjunar.scalaee.ui.ssr.Ssr
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-class I18nSpec extends AnyFlatSpec with Matchers {
+class I18nSpec extends AnyFlatSpec with UiSuite with Matchers {
 
   "i18n interpolator" should "use the full English source as visible identity" in {
     val user  = "Mira"

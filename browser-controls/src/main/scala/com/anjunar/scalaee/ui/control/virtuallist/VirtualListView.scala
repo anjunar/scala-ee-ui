@@ -1,7 +1,7 @@
 package com.anjunar.scalaee.ui.control.virtuallist
 
 import com.anjunar.scalaee.ui.control.data.ListDataSource
-import com.anjunar.scalaee.ui.browser.Rendering
+import com.anjunar.scalaee.ui.browser.{Css, Engine, Rendering}
 import com.anjunar.scalaee.ui.control.virtualized.{CollectionDisplayMode, CrawlableCollection, MeasuredRowGeometry, VirtualizedCollection}
 import com.anjunar.scalaee.ui.component.AbstractComponent
 import com.anjunar.scalaee.ui.control.data.RemoteSort
@@ -19,8 +19,6 @@ import org.scalajs.dom
 import scala.collection.mutable
 import scala.concurrent.ExecutionContext
 import scala.concurrent.Future
-import scala.scalajs.js
-import scala.scalajs.js.JSConverters.*
 
 final class VirtualListView[T] private (
     source: ListDataSource[T],
@@ -28,7 +26,7 @@ final class VirtualListView[T] private (
 ) extends VirtualizedCollection[T](source),
       CrawlableCollection[T] {
 
-  private given ExecutionContext = ExecutionContext.global
+  private given ExecutionContext = Engine.executionContext
 
   override val tagName: String = "div"
 
@@ -164,7 +162,7 @@ final class VirtualListView[T] private (
             classes = Seq("ui-virtual-list-header-slot")
             style {
               width = "100%"
-              minHeight = itemStateRevisionProperty.map(_ => s"${declaredHeaderHeight}px")
+              minHeight = itemStateRevisionProperty.map(_ => Css.px(declaredHeaderHeight))
               boxSizing = "border-box"
             }
             headerBody.foreach { body => body }
@@ -177,7 +175,7 @@ final class VirtualListView[T] private (
               width = "100%"
               minHeight = "100%"
               if (browserRendering) {
-                height = itemStateRevisionProperty.map(_ => s"${contentHeight}px")
+                height = itemStateRevisionProperty.map(_ => Css.px(contentHeight))
               }
             }
 
@@ -316,13 +314,13 @@ final class VirtualListView[T] private (
   }
 
   private[virtuallist] def slotTopProperty(index: Int): ReadOnlyProperty[String] =
-    itemStateRevisionProperty.map(_ => s"${slotTop(index)}px")
+    itemStateRevisionProperty.map(_ => Css.px(slotTop(index)))
 
   /** A cell reserves the estimate, never its own measurement: a measured minimum would keep a cell
     * from shrinking again, since the resize that should report the smaller height could not happen.
     */
   private[virtuallist] def slotMinHeightProperty: ReadOnlyProperty[String] =
-    estimateHeightProperty.map(_ => s"${estimateHeight}px")
+    estimateHeightProperty.map(_ => Css.px(estimateHeight))
 
   private[virtuallist] def registerCell(cell: VirtualListCell[T]): Unit = {
     val index = cell.index

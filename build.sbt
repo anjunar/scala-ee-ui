@@ -46,9 +46,10 @@
 //                java.util, java.math, Scala EE Property and Scala EE UI, and none of Remote (B-UI10); the core's JVM
 //                row depends on Property alone; the sample's shared module names no type of Scala EE UI
 //   sampleCheck  22.4: the sample's check program on the JVM and on Node.js
-//   markupCheck  B-UI3: the corpus's markup on this kernel against markup/golden/markup-1.1.7.txt
-//   markupBench  A-UI4: S1's server-render benchmark on this kernel, on Node.js
-//   tier1Check   Tier 1 for the browser's string backend on Node.js; fails on a line with FAIL
+//   markupCheck  B-UI3: the corpus's markup on this kernel against markup/golden/markup-1.1.7.txt, on Node.js and the
+//                JVM, whose markup has to be the same
+//   markupBench  A-UI4: S1's server-render benchmark on this kernel, on Node.js and the JVM
+//   tier1Check   Tier 1 for the browser's string backend on Node.js and the JVM; fails on a line with FAIL
 //   rulesCheck   UI8: the rule set ScalaEeUi over its fixtures, compared with the expected files
 //   siteCheck    UI8: the site's Scala suite and link, its starter linked, its JavaFX snippet compiled; then site/test
 // The API check (18, docs/compatibility.md), from Git Bash: scripts/verify-compatibility.sh, MiMa and TASTy-MiMa of the
@@ -157,6 +158,13 @@ lazy val jvmCompatibility: Seq[Setting[?]] = TastyMima.settings ++ Seq(
   TastyMima.tastyMiMaArtifactPrivatePackages := Seq("com.anjunar.scalaee.ui")
 )
 
+/** The same for the JVM rows of the browser's modules, which 1.2 published first (12.5): they have no earlier version. */
+lazy val browserJvmCompatibility: Seq[Setting[?]] = jvmCompatibility ++ Seq(
+  mimaPreviousArtifacts              ~= (_.filterNot(isBefore12)),
+  TastyMima.tastyMiMaPreviousArtifacts ~= (_.filterNot(isBefore12))
+)
+def isBefore12(module: ModuleID): Boolean = module.revision.startsWith("1.0.") || module.revision.startsWith("1.1.")
+
 /** TASTy-MiMa of a Scala.js row: the TASTy of the published `<name>_sjs1_3`. */
 lazy val jsCompatibility: Seq[Setting[?]] = TastyMima.settings ++ Seq(
   TastyMima.tastyMiMaPreviousArtifacts := compatibilityBaselines((ThisBuild / baseDirectory).value)
@@ -203,6 +211,10 @@ lazy val testkit = projectMatrix
 
 def platformSources(project: String, dir: String) =
   Compile / unmanagedSourceDirectories += (ThisBuild / baseDirectory).value / project / "src" / "main" / dir
+
+/** A suite that needs a JavaScript engine is in `src/test/scala-js`, one for the JVM in `scala-jvm`. */
+def platformTests(project: String, dir: String) =
+  Test / unmanagedSourceDirectories += (ThisBuild / baseDirectory).value / project / "src" / "test" / dir
 
 lazy val conformance = projectMatrix
   .in(file("conformance"))
@@ -277,15 +289,37 @@ lazy val sampleProgram = projectMatrix
   .jsPlatform(scalaVersions = Seq(scalaV), settings = Seq(scalaJSUseMainModuleInitializer := true))
 
 // Phase UI2: the browser (12.1). scalajs-ui 1.1.7's core without its kernel, on the core above; the string backend is
-// its own module (5.1). Both are Scala.js only.
+// its own module (5.1). Since 1.2 they have a JVM row, on which a server renders pages (12.5): the same sources, with the
+// engine they run on in `scala-js` and `scala-jvm`.
 lazy val scalajsDomV = "2.8.1"
+
+// The browser's types on the JVM: the facades of scalajs-dom and `js.*` are ordinary class files in the Scala.js
+// artifacts, so an event handler compiles for the server as well, which never calls it. Neither artifact comes with what
+// it needs to be linked, which is nothing for a JVM.
+lazy val scalajsLibraryV = "1.23.0"
+lazy val browserTypes = Seq(
+  libraryDependencies ++= Seq(
+    "org.scala-js" % "scalajs-dom_sjs1_3"   % scalajsDomV,
+    "org.scala-js" % "scalajs-library_2.13" % scalajsLibraryV
+  ).map(_.excludeAll(ExclusionRule("org.scala-lang"), ExclusionRule("org.scala-js")))
+)
+
+/** The JVM row of a browser module. */
+lazy val browserJvm: Seq[Setting[?]] = browserJvmCompatibility ++ browserTypes
 
 lazy val browser = projectMatrix
   .in(file("browser"))
   .withId("browser")
   .dependsOn(core)
   .settings(name := "scala-ee-ui-browser")
-  .jsPlatform(scalaVersions = Seq(scalaV), settings = jsCompatibility ++ Seq(libraryDependencies += "org.scala-js" %% "scalajs-dom" % scalajsDomV))
+  .jvmPlatform(scalaVersions = Seq(scalaV), settings = browserJvm :+ platformSources("browser", "scala-jvm"))
+  .jsPlatform(
+    scalaVersions = Seq(scalaV),
+    settings = jsCompatibility ++ Seq(
+      libraryDependencies += "org.scala-js" %% "scalajs-dom" % scalajsDomV,
+      platformSources("browser", "scala-js")
+    )
+  )
 
 // 1.1.7's unit suites of its core, carried over onto this kernel (MS5), run here on Node.js: they render with the
 // string backend, as they did with 1.x's SsrCursor. The remote lists' suites go with the lists to scala-ee-ui-rest
@@ -295,11 +329,15 @@ lazy val scalatestV = "3.2.19"
 lazy val ssr = projectMatrix
   .in(file("ssr"))
   .withId("ssr")
-  .dependsOn(browser)
+  .dependsOn(browser, browserTestkit % "test->compile;test->test")
   .settings(name := "scala-ee-ui-ssr")
+  .jvmPlatform(
+    scalaVersions = Seq(scalaV),
+    settings = browserJvm ++ browserModule ++ Seq(platformSources("ssr", "scala-jvm"), platformTests("ssr", "scala-jvm"))
+  )
   .jsPlatform(
     scalaVersions = Seq(scalaV),
-    settings = jsCompatibility ++ Seq(libraryDependencies += "org.scalatest" %% "scalatest" % scalatestV % Test)
+    settings = jsCompatibility ++ browserModule ++ Seq(platformSources("ssr", "scala-js"), platformTests("ssr", "scala-js"))
   )
 
 // The breadth of UI2 (22.1): scalajs-ui 1.1.7's other modules, carried over (19) as scala-ee-ui-browser-*, each with
@@ -308,11 +346,12 @@ lazy val browserWebAuthn = projectMatrix
   .in(file("browser-webauthn"))
   .withId("browser-webauthn")
   .settings(name := "scala-ee-ui-browser-webauthn")
+  .jvmPlatform(scalaVersions = Seq(scalaV), settings = browserJvm) // for handlers that name it; nothing of it runs there
   .jsPlatform(
     scalaVersions = Seq(scalaV),
-    settings = jsCompatibility ++ Seq(
-      libraryDependencies += "org.scala-js"  %% "scalajs-dom" % scalajsDomV,
-      libraryDependencies += "org.scalatest" %% "scalatest"   % scalatestV % Test
+    settings = jsCompatibility ++ browserModule ++ Seq(
+      libraryDependencies += "org.scala-js" %% "scalajs-dom" % scalajsDomV,
+      platformTests("browser-webauthn", "scala-js")
     )
   )
 
@@ -327,21 +366,24 @@ lazy val browserTestkit = projectMatrix
   .withId("browser-testkit")
   .dependsOn(browser)
   .settings(name := "scala-ee-ui-browser-testkit")
-  .jsPlatform(scalaVersions = Seq(scalaV), settings = jsCompatibility)
+  .jvmPlatform(scalaVersions = Seq(scalaV), settings = browserJvm ++ browserModule)
+  .jsPlatform(scalaVersions = Seq(scalaV), settings = jsCompatibility ++ browserModule)
 
 lazy val browserRouter = projectMatrix
   .in(file("browser-router"))
   .withId("browser-router")
-  .dependsOn(browser, ssr % Test, browserTestkit % Test)
+  .dependsOn(browser, ssr % Test, browserTestkit % "test->compile;test->test")
   .settings(name := "scala-ee-ui-browser-router")
-  .jsPlatform(scalaVersions = Seq(scalaV), settings = jsCompatibility ++ browserModule)
+  .jvmPlatform(scalaVersions = Seq(scalaV), settings = browserJvm ++ browserModule)
+  .jsPlatform(scalaVersions = Seq(scalaV), settings = jsCompatibility ++ browserModule :+ platformTests("browser-router", "scala-js"))
 
 lazy val browserViewport = projectMatrix
   .in(file("browser-viewport"))
   .withId("browser-viewport")
-  .dependsOn(browser, ssr % Test)
+  .dependsOn(browser, ssr % Test, browserTestkit % "test->compile;test->test")
   .settings(name := "scala-ee-ui-browser-viewport")
-  .jsPlatform(scalaVersions = Seq(scalaV), settings = jsCompatibility ++ browserModule)
+  .jvmPlatform(scalaVersions = Seq(scalaV), settings = browserJvm ++ browserModule)
+  .jsPlatform(scalaVersions = Seq(scalaV), settings = jsCompatibility ++ browserModule :+ platformTests("browser-viewport", "scala-js"))
 
 // 1.1.7's controls, with the neutral part of its remote lists (control.data, D11); the REST loader is UI5's. As in 1.x
 // it knows no router: a crawlable collection reads the path from the context the router provides. The calendar works
@@ -351,11 +393,16 @@ lazy val scalaJavaTimeV = "2.6.0"
 lazy val browserControls = projectMatrix
   .in(file("browser-controls"))
   .withId("browser-controls")
-  .dependsOn(browser, browserViewport, ssr % Test, browserTestkit % Test)
+  .dependsOn(browser, browserViewport, ssr % Test, browserTestkit % "test->compile;test->test")
   .settings(name := "scala-ee-ui-browser-controls")
+  .jvmPlatform(scalaVersions = Seq(scalaV), settings = browserJvm ++ browserModule :+ platformSources("browser-controls", "scala-jvm"))
   .jsPlatform(
     scalaVersions = Seq(scalaV),
-    settings = jsCompatibility ++ browserModule :+ (libraryDependencies += "io.github.cquiroz" %% "scala-java-time" % scalaJavaTimeV)
+    settings = jsCompatibility ++ browserModule ++ Seq(
+      libraryDependencies += "io.github.cquiroz" %% "scala-java-time" % scalaJavaTimeV,
+      platformSources("browser-controls", "scala-js"),
+      platformTests("browser-controls", "scala-js")
+    )
   )
 
 // The neutral form session (5.1, 11.3; UI4): what 2.0's sections 7 and 8 decided, below the platforms. Reflection's
@@ -439,11 +486,15 @@ lazy val rest = projectMatrix
 lazy val browserForms = projectMatrix
   .in(file("browser-forms"))
   .withId("browser-forms")
-  .dependsOn(forms, browser, browserControls, browserViewport, ssr % Test, browserTestkit % Test)
+  .dependsOn(forms, browser, browserControls, browserViewport, ssr % Test, browserTestkit % "test->compile;test->test")
   // The suites' models are marked @reflect; on Scala.js the plug-in lists the described modules of the test program.
   .enablePlugins(ScalaEeReflectionPlugin)
   .settings(name := "scala-ee-ui-browser-forms", reflectionScope := ReflectionScope.Annotated)
-  .jsPlatform(scalaVersions = Seq(scalaV), settings = jsCompatibility ++ browserModule)
+  .jvmPlatform(scalaVersions = Seq(scalaV), settings = browserJvm ++ browserModule :+ platformSources("browser-forms", "scala-jvm"))
+  .jsPlatform(
+    scalaVersions = Seq(scalaV),
+    settings = jsCompatibility ++ browserModule ++ Seq(platformSources("browser-forms", "scala-js"), platformTests("browser-forms", "scala-js"))
+  )
 
 // B-UI3 for the statements: S1's corpus on this kernel, its markup compared with 1.1.7's (markup/golden).
 lazy val markup = projectMatrix
@@ -455,7 +506,8 @@ lazy val markup = projectMatrix
     publish / skip      := true,
     Compile / mainClass := Some("com.anjunar.scalaee.ui.markup.Main")
   )
-  .jsPlatform(scalaVersions = Seq(scalaV), settings = Seq(scalaJSUseMainModuleInitializer := true))
+  .jvmPlatform(scalaVersions = Seq(scalaV), settings = Seq(platformSources("markup", "scala-jvm")))
+  .jsPlatform(scalaVersions = Seq(scalaV), settings = Seq(scalaJSUseMainModuleInitializer := true, platformSources("markup", "scala-js")))
 
 // The sample's web view (22.4): the task board in the browser's DSL, rendered by the server and hydrated (the slice).
 lazy val sampleWeb = projectMatrix
@@ -470,10 +522,11 @@ lazy val sampleWeb = projectMatrix
     reflectionScope := ReflectionScope.Annotated,
     libraryDependencies += "com.anjunar" %% "scala-ee-validation-property" % familyV
   )
+  .jvmPlatform(scalaVersions = Seq(scalaV))
   .jsPlatform(scalaVersions = Seq(scalaV))
 
 // Tier 1 for the browser (18.1, 18.3): the test kit's portable scenarios on the string, DOM and hydrating backends through
-// a probe each. `tier1Check` runs the string backend on Node.js; the Playwright suite runs the other two.
+// a probe each. `tier1Check` runs the string backend on Node.js and the JVM; the Playwright suite runs the other two.
 lazy val browserConformance = projectMatrix
   .in(file("browser-conformance"))
   .withId("browser-conformance")
@@ -483,6 +536,7 @@ lazy val browserConformance = projectMatrix
     publish / skip      := true,
     Compile / mainClass := Some("com.anjunar.scalaee.ui.browser.conformance.Tier1Main")
   )
+  .jvmPlatform(scalaVersions = Seq(scalaV))
   .jsPlatform(scalaVersions = Seq(scalaV), settings = Seq(scalaJSUseMainModuleInitializer := true))
 
 // The Playwright suite's test application (npm/browser-tests): 1.1.7's core fixture on this kernel and the sample's
@@ -796,8 +850,10 @@ lazy val rulesFixtures = project
     Test / unmanagedSourceDirectories    := Nil
   )
 
-lazy val markupJS          = markup.js(scalaV)
-lazy val browserConformanceJS = browserConformance.js(scalaV)
+lazy val markupJS              = markup.js(scalaV)
+lazy val markupJVM             = markup.jvm(scalaV)
+lazy val browserConformanceJS  = browserConformance.js(scalaV)
+lazy val browserConformanceJVM = browserConformance.jvm(scalaV)
 
 lazy val tier0Check  = taskKey[Unit]("Tier 0 on the JVM, Node.js and Scala Native, compared with conformance/golden/tier0.log")
 lazy val kernelBench = taskKey[Unit]("B-UI1: the kernel's benchmark on the JVM, Node.js and Scala Native")
@@ -806,7 +862,7 @@ lazy val sampleCheck  = taskKey[Unit]("22.4: the sample's check program on the J
 lazy val markupCheck  = taskKey[Unit]("B-UI3 for the statements and a whole document: S1's corpus on this kernel, compared with 1.1.7's markup")
 lazy val markupBench  = taskKey[Unit]("A-UI4 on Node.js: S1's server-render benchmark on this kernel")
 lazy val benchClasspath = taskKey[File]("B-UI6: writes the bench's class path to target/b-ui6/port.cp, for bench/b-ui6.ps1")
-lazy val tier1Check   = taskKey[Unit]("Tier 1 for the browser's string backend on Node.js (18.1); the DOM and the hydrating backend run in the Playwright suite")
+lazy val tier1Check   = taskKey[Unit]("Tier 1 for the browser's string backend on Node.js and the JVM (18.1); the DOM and the hydrating backend run in the Playwright suite")
 lazy val rulesPrepare = taskKey[Unit]("rulesCheck, step 1: the fixtures' inputs copied into rules/fixtures/work")
 lazy val rulesCompare = taskKey[Unit]("rulesCheck, step 3: the rewritten fixtures compared with their expected files")
 lazy val rulesCheck   = taskKey[Unit]("UI8: the rule set ScalaEeUi over its fixtures, compared with the expected files")
@@ -853,8 +909,9 @@ def jvmCommand(cp: Seq[java.io.File], main: String, args: Seq[String]): Seq[Stri
 // Native rows are not published (XR-UI1); samples, programs, benchmarks and the site are not either.
 lazy val publishedProjects = Seq(
   "core", "coreJS", "testkit", "testkitJS", "forms", "formsJS", "cdi", "cdiJS", "rest", "restJS",
-  "browserJS", "ssrJS", "browser-webauthnJS", "browser-routerJS", "browser-viewportJS", "browser-controlsJS",
-  "browser-formsJS", "browser-testkitJS",
+  "browser", "browserJS", "ssr", "ssrJS", "browser-webauthn", "browser-webauthnJS", "browser-router", "browser-routerJS",
+  "browser-viewport", "browser-viewportJS", "browser-controls", "browser-controlsJS", "browser-forms", "browser-formsJS",
+  "browser-testkit", "browser-testkitJS",
   "javafx", "javafx-controls", "javafx-richtext", "javafx-terminal",
   "rules"
 )
@@ -1018,53 +1075,82 @@ lazy val root = project
     markupCheck := Def.uncached {
       val _      = (markupJS / Compile / fastLinkJS).value
       val jsDir  = (markupJS / Compile / fastLinkJS / scalaJSLinkerOutputDirectory).value
+      val conv   = fileConverter.value
+      val cp     = (markupJVM / Runtime / fullClasspath).value.map(e => conv.toPath(e.data).toFile)
       val log    = streams.value.log
       val base   = (ThisBuild / baseDirectory).value
       val outDir = base / "target" / "markup"
       IO.createDirectory(outDir)
-      val (_, text) = runOn(Seq("node" -> Seq("node", (jsDir / "main.js").getAbsolutePath)), log).head
-      IO.write(outDir / "markup-2.0.txt", text)
       val expected = markupEntries(IO.read(base / "markup" / "golden" / "markup-1.1.7.txt"))
-      val actual   = markupEntries(text).toMap
+      val runs     = runOn(
+        Seq(
+          "node" -> Seq("node", (jsDir / "main.js").getAbsolutePath),
+          "jvm"  -> jvmCommand(cp, "com.anjunar.scalaee.ui.markup.Main", Nil)
+        ),
+        log
+      )
       var problems = 0
-      var same     = 0
-      expected.foreach { case (key, markup) =>
-        actual.get(key) match {
-          case Some(found) if found == markup => same += 1
-          case Some(found) if markupDeviations.contains(key) =>
-            log.info(s"$key: differs as intended (${markupDeviations(key)})\n  1.1.7: $markup\n  2.0:   $found")
-          case Some(found) =>
-            problems += 1
-            log.error(s"$key: DIFFERS\n  1.1.7: $markup\n  2.0:   $found")
-          case None =>
-            problems += 1
-            log.error(s"$key: MISSING")
+      runs.foreach { case (platform, text) =>
+        IO.write(outDir / s"markup-2.0-$platform.txt", text)
+        val actual = markupEntries(text).toMap
+        var same   = 0
+        expected.foreach { case (key, markup) =>
+          actual.get(key) match {
+            case Some(found) if found == markup => same += 1
+            case Some(found) if markupDeviations.contains(key) =>
+              log.info(s"$platform, $key: differs as intended (${markupDeviations(key)})\n  1.1.7: $markup\n  2.0:   $found")
+            case Some(found) =>
+              problems += 1
+              log.error(s"$platform, $key: DIFFERS\n  1.1.7: $markup\n  2.0:   $found")
+            case None =>
+              problems += 1
+              log.error(s"$platform, $key: MISSING")
+          }
         }
+        val extra = markupEntries(text).map(_._1).filterNot(expected.map(_._1).toSet)
+        extra.foreach { key => problems += 1; log.error(s"$platform, $key: not in 1.1.7's run: ${actual(key)}") }
+        log.info(s"B-UI3 (statements, document) on $platform: $same of ${expected.size} states identical to 1.1.7, ${markupDeviations.size} intended")
       }
-      val extra = markupEntries(text).map(_._1).filterNot(expected.map(_._1).toSet)
-      extra.foreach { key => problems += 1; log.error(s"$key: not in 1.1.7's run: ${actual(key)}") }
-      log.info(s"B-UI3 (statements, document): $same of ${expected.size} states identical to 1.1.7, ${markupDeviations.size} intended")
+      if (runs.map(_._2).distinct.size != 1) { problems += 1; log.error("the markup of Node.js and of the JVM differs") }
       if (problems > 0) sys.error("markupCheck failed")
     },
     tier1Check := Def.uncached {
       val _      = (browserConformanceJS / Compile / fastLinkJS).value
       val jsDir  = (browserConformanceJS / Compile / fastLinkJS / scalaJSLinkerOutputDirectory).value
+      val conv   = fileConverter.value
+      val cp     = (browserConformanceJVM / Runtime / fullClasspath).value.map(e => conv.toPath(e.data).toFile)
       val log    = streams.value.log
       val outDir = (ThisBuild / baseDirectory).value / "target" / "tier1"
       IO.createDirectory(outDir)
-      val (_, text) = runOn(Seq("string" -> Seq("node", (jsDir / "main.js").getAbsolutePath)), log).head
-      IO.write(outDir / "tier1-string.log", text)
-      val failed = text.linesIterator.filter(_.contains("FAIL")).toSeq
-      failed.foreach(l => log.error(l))
-      log.info(s"string: ${text.linesIterator.toSeq.lastOption.getOrElse("no output")} (log in target/tier1)")
-      if (failed.nonEmpty || !text.contains(" checks, 0 failed")) sys.error("tier1Check failed")
+      val runs = runOn(
+        Seq(
+          "string"     -> Seq("node", (jsDir / "main.js").getAbsolutePath),
+          "string-jvm" -> jvmCommand(cp, "com.anjunar.scalaee.ui.browser.conformance.Tier1Main", Nil)
+        ),
+        log
+      )
+      runs.foreach { case (name, text) =>
+        IO.write(outDir / s"tier1-$name.log", text)
+        text.linesIterator.filter(_.contains("FAIL")).foreach(l => log.error(s"$name: $l"))
+        log.info(s"$name: ${text.linesIterator.toSeq.lastOption.getOrElse("no output")} (log in target/tier1)")
+      }
+      if (runs.exists { case (_, text) => text.contains("FAIL") || !text.contains(" checks, 0 failed") }) sys.error("tier1Check failed")
+      if (runs.map(_._2).distinct.size != 1) sys.error("tier1Check failed: the logs of Node.js and of the JVM differ")
     },
     markupBench := Def.uncached {
       val _     = (markupJS / Compile / fullLinkJS).value
       val jsDir = (markupJS / Compile / fullLinkJS / scalaJSLinkerOutputDirectory).value
+      val conv  = fileConverter.value
+      val cp    = (markupJVM / Runtime / fullClasspath).value.map(e => conv.toPath(e.data).toFile)
       val log   = streams.value.log
-      runOn(Seq("node" -> Seq("node", (jsDir / "main.js").getAbsolutePath, "bench")), log).foreach { case (_, text) =>
-        text.linesIterator.filter(_.startsWith("BENCH|")).foreach(l => log.info(l))
+      runOn(
+        Seq(
+          "node" -> Seq("node", (jsDir / "main.js").getAbsolutePath, "bench"),
+          "jvm"  -> jvmCommand(cp, "com.anjunar.scalaee.ui.markup.Main", Seq("bench"))
+        ),
+        log
+      ).foreach { case (platform, text) =>
+        text.linesIterator.filter(_.startsWith("BENCH|")).foreach(l => log.info(s"$platform: $l"))
       }
     }
   )

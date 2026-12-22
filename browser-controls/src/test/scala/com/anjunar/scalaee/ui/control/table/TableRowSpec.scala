@@ -10,6 +10,7 @@ import com.anjunar.scalaee.ui.html.Div.div
 import com.anjunar.scalaee.ui.html.TextComponent.text
 import com.anjunar.scalaee.ui.control.data.{RemoteListProperty, RemoteLoader, RemotePage}
 import com.anjunar.scalaee.property.{ReadOnlyListProperty, Subscription, ListProperty, Property}
+import com.anjunar.scalaee.ui.browser.testkit.UiSuite
 import com.anjunar.scalaee.ui.control.data.ListDataSource
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -18,7 +19,7 @@ import scala.collection.mutable
 import scala.concurrent.Future
 import scala.scalajs.js
 
-class TableRowSpec extends AnyFlatSpec with Matchers {
+class TableRowSpec extends AnyFlatSpec with UiSuite with Matchers {
   private def mounted[S](items: ReadOnlyListProperty[S])(
       configure: TableView[S] ?=> Unit
   )(run: (TableView[S], SsrRoot) => Unit): Unit =

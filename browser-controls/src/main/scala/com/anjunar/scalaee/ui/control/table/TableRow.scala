@@ -1,6 +1,6 @@
 package com.anjunar.scalaee.ui.control.table
 
-import com.anjunar.scalaee.ui.browser.Rendering
+import com.anjunar.scalaee.ui.browser.{Css, Rendering}
 import com.anjunar.scalaee.ui.html.ElementComponent
 import com.anjunar.scalaee.ui.component.AbstractComponent
 import com.anjunar.scalaee.ui.html.ClassDsl.{addClass, classIf}
@@ -85,7 +85,7 @@ class TableRow[S] private[control] (
         display = "flex"
         width = "100%"
         height = owner.variableRowHeightProperty.map(variable => if (variable) "auto" else "100%")
-        minHeight = owner.rowHeightProperty.map(value => s"${math.max(1.0, value)}px")
+        minHeight = owner.rowHeightProperty.map(value => Css.px(math.max(1.0, value)))
         boxSizing = "border-box"
       }
 

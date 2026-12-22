@@ -14,6 +14,13 @@ import scala.util.control.NonFatal
 trait UiDispatcher:
   def isUiThread: Boolean
 
+  /** Runs `body` now, as a turn of the UI thread: how code from outside changes a tree. A platform that has one UI thread
+    * leaves the call where it is, and the guard says if that is another thread (T3). Where a tree has no thread of its
+    * own, a server render on the JVM, the caller waits for its turn and has it until `body` ends (12.5). The mounting and
+    * the unmounting of a root take a turn themselves.
+    */
+  def turn[A](body: => A): A = body
+
   /** On the UI thread, later. */
   def execute(task: () => Unit): Unit
 

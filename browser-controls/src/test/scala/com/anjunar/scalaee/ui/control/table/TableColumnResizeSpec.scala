@@ -7,11 +7,12 @@ import com.anjunar.scalaee.ui.control.table.TableColumn.*
 import com.anjunar.scalaee.ui.component.{AbstractComponent, Runtime}
 import com.anjunar.scalaee.ui.dsl.DslLayer
 import com.anjunar.scalaee.property.ListProperty
+import com.anjunar.scalaee.ui.browser.testkit.UiSuite
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import scala.scalajs.js
 
-class TableColumnResizeSpec extends AnyFlatSpec with Matchers {
+class TableColumnResizeSpec extends AnyFlatSpec with UiSuite with Matchers {
   private def mounted(
       run: (TableView[String], TableColumn[String, String], TableColumn[String, String]) => Unit
   ): Unit = {

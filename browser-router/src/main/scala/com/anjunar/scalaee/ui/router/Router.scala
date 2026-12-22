@@ -1,6 +1,6 @@
 package com.anjunar.scalaee.ui.router
 
-import com.anjunar.scalaee.ui.browser.{AdoptsHydratedContent, Rendering, UrlScope}
+import com.anjunar.scalaee.ui.browser.{AdoptsHydratedContent, Engine, Rendering, UrlScope}
 import com.anjunar.scalaee.ui.component.{AbstractComponent, AbstractCustomComponent, Runtime}
 import com.anjunar.scalaee.ui.context.Context
 import com.anjunar.scalaee.ui.dsl.DslLayer
@@ -348,7 +348,7 @@ class Router private[router] (
               }
 
               Success(())
-            }
+            }(using Engine.continuing(this, ec))
 
           asyncContext.foreach(_.add(handled))
       }

@@ -1,6 +1,6 @@
 package com.anjunar.scalaee.ui.control.table
 
-import com.anjunar.scalaee.ui.browser.Rendering
+import com.anjunar.scalaee.ui.browser.{Engine, Rendering}
 import com.anjunar.scalaee.ui.html.ElementComponent
 import org.scalajs.dom
 import com.anjunar.scalaee.ui.component.AbstractComponent
@@ -76,7 +76,7 @@ private final class TableTextFieldInput[S, T](
 
   private def nativeValue: String =
     host
-      .property[js.Any]("value")
-      .filter(value => value != null && !js.isUndefined(value))
+      .property[Any]("value")
+      .filter(value => value != null && !Engine.isUndefined(value))
       .fold("")(_.toString)
 }

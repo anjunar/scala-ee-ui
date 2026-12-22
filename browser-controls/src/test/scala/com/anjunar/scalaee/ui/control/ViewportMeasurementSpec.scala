@@ -1,6 +1,6 @@
 package com.anjunar.scalaee.ui.control
 
-import com.anjunar.scalaee.ui.browser.testkit.{TestElement, TestRoot}
+import com.anjunar.scalaee.ui.browser.testkit.{TestElement, TestRoot, UiSuite}
 import com.anjunar.scalaee.ui.ssr.{SsrRoot, UiServer}
 import com.anjunar.scalaee.ui.html.ElementComponent
 import com.anjunar.scalaee.ui.control.datagrid.DataGrid
@@ -27,7 +27,7 @@ import com.anjunar.scalaee.ui.control.table.ColumnResizePolicy
   *
   * The test targets applyViewportSize rather than updateViewportSize so it needs no DOM.
   */
-class ViewportMeasurementSpec extends AnyFlatSpec with Matchers {
+class ViewportMeasurementSpec extends AnyFlatSpec with UiSuite with Matchers {
 
   "DataGrid" should "take the measured viewport width, not only the height" in {
     import com.anjunar.scalaee.ui.control.datagrid.DataGrid.*

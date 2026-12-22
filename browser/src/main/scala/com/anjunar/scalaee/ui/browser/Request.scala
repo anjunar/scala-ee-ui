@@ -3,9 +3,6 @@ package com.anjunar.scalaee.ui.browser
 import com.anjunar.scalaee.ui.component.AbstractComponent
 import com.anjunar.scalaee.ui.context.Context
 
-import scala.scalajs.js
-import scala.scalajs.js.JSON
-
 // The incoming request and what is derived from it (1.1.7's `ui.core.request` and `ui.core.context`), on the core's
 // `Context`. They stay in the browser module, which the server render shares: a page reads the request when the server
 // renders it and the user agent when the browser hydrates it.
@@ -80,16 +77,18 @@ object RequestHeadersJson {
     if (json == null || json.trim.isEmpty) {
       RequestHeaders.empty
     } else {
-      val parsed = JSON.parse(json).asInstanceOf[js.Dictionary[js.Any]]
-      val values = parsed.toMap.map { case (key, value) => key -> normalize(value) }
-      RequestHeaders(values)
+      Engine.parseJson(json) match {
+        case members: Map[?, ?] =>
+          RequestHeaders(members.map { case (name, value) => name.toString -> normalize(value) })
+        case _ => throw new IllegalArgumentException("Request headers must be a JSON object.")
+      }
     }
   }
 
-  private def normalize(value: js.Any): Vector[String] = {
-    if (js.Array.isArray(value)) value.asInstanceOf[js.Array[String]].toVector
-    else if (js.isUndefined(value) || value == null) Vector.empty
-    else Vector(value.toString)
+  private def normalize(value: Any): Vector[String] = value match {
+    case values: Vector[?] => values.map(_.toString)
+    case null              => Vector.empty
+    case one               => Vector(one.toString)
   }
 }
 

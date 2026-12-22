@@ -2,6 +2,7 @@ package com.anjunar.scalaee.ui.ssr
 
 import com.anjunar.scalaee.ui.browser.{
   AsyncRenderContext,
+  Engine,
   HostElement,
   HydrationSession,
   NodeParent,
@@ -11,8 +12,8 @@ import com.anjunar.scalaee.ui.browser.{
 import com.anjunar.scalaee.ui.component.{AbstractComponent, HostNode, Runtime, UiEnvironment}
 import com.anjunar.scalaee.ui.i18n.I18nRuntime
 
+import scala.concurrent.duration.DurationInt
 import scala.concurrent.{ExecutionContext, Future, Promise}
-import scala.scalajs.js.timers.{clearTimeout, setTimeout}
 
 /** A server render (1.x `SsrCursor`): every node is a string node, created in a nameless host so that a component
   * reconciled away at the very top of the tree is removed from the output the way it would be under a real element.
@@ -35,16 +36,21 @@ object UiServer {
 
   val DefaultSsrTimeoutMs: Int = 10_000
 
-  /** The environment of a server render: Node.js's event loop, as the browser's. */
+  /** The environment of a server render: Node.js's event loop, as the browser's. On the JVM each call answers the
+    * environment of one tree, whose turns are its UI thread (12.5): a page's own futures continue in them if the page is
+    * given `environment.executionContext`, which is right on Node.js as well.
+    */
   def environment(i18n: I18nRuntime = I18nRuntime.Identity): UiEnvironment =
     UiBrowser.environment(i18n)
 
   /** Renders `component` synchronously and disposes it. Futures it starts are not waited for. */
   def renderToString(environment: UiEnvironment = UiServer.environment())(component: AbstractComponent): String = {
-    val root    = new SsrRoot()
-    val mounted = Runtime.mountRoot(component, root, environment)
-    try renderMountedRoot(mounted, root)
-    finally mounted.dispose()
+    environment.dispatcher.turn {
+      val root    = new SsrRoot()
+      val mounted = Runtime.mountRoot(component, root, environment)
+      try renderMountedRoot(mounted, root)
+      finally mounted.dispose()
+    }
   }
 
   /** Asynchronously renders an SSR tree, failing and disposing it when the deadline expires.
@@ -61,29 +67,30 @@ object UiServer {
 
     val async = new AsyncRenderContext()
     val root  = new SsrRoot(Some(async))
+    val tree  = AsyncContext.within(environment)
 
     val mounted =
-      try Runtime.mountRoot(component, root, AsyncContext.within(environment))
+      try Runtime.mountRoot(component, root, tree)
       catch {
         case error: Throwable =>
           async.cancel()
           return Future.failed(error)
       }
 
-    val timeout       = Promise[Unit]()
-    val timeoutHandle = setTimeout(timeoutMs.toDouble) {
+    val timeout = Promise[Unit]()
+    val timer   = Engine.after(timeoutMs.millis) {
       timeout.tryFailure(new SsrTimeoutException(timeoutMs))
     }
 
     Future
       .firstCompletedOf(Seq(async.drain(), timeout.future))
       .transform { result =>
-        clearTimeout(timeoutHandle)
+        timer.close()
         if (result.isFailure) async.cancel()
 
         try result.map(_ => renderMountedRoot(mounted, root))
         finally mounted.dispose()
-      }
+      }(using Engine.continuing(mounted, ec))
   }
 
   private def renderMountedRoot(component: AbstractComponent, root: SsrRoot): String =

@@ -3,6 +3,7 @@ package com.anjunar.scalaee.ui.forms
 import com.anjunar.scalaee.ui.ssr.{SsrRoot, UiServer}
 import com.anjunar.scalaee.ui.component.{AbstractComponent, Runtime}
 import com.anjunar.scalaee.reflection.TypeToken
+import com.anjunar.scalaee.ui.browser.testkit.UiSuite
 import com.anjunar.scalaee.ui.forms.Form.form
 import com.anjunar.scalaee.ui.forms.Input.input
 import org.scalatest.flatspec.AnyFlatSpec
@@ -10,7 +11,7 @@ import org.scalatest.matchers.should.Matchers
 
 import scala.compiletime.testing.typeCheckErrors
 
-class FormBindingSpec extends AnyFlatSpec with Matchers {
+class FormBindingSpec extends AnyFlatSpec with UiSuite with Matchers {
 
   "A form binding" should "fail loudly in development mode when a field name does not exist" in {
     val account = new Account()

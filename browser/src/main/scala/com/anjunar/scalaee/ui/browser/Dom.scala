@@ -292,7 +292,7 @@ private[browser] object DomMove {
           .asInstanceOf[js.Dynamic]
           .applyDynamic("focus")(js.Dynamic.literal(preventScroll = true))
       if (hadFocus && !js.isUndefined(start) && start != null)
-        control.applyDynamic("setSelectionRange")(start, end, direction)
+        control.applyDynamic("setSelectionRange")(start.asInstanceOf[js.Any], end.asInstanceOf[js.Any], direction.asInstanceOf[js.Any])
     }
   }
 

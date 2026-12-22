@@ -140,8 +140,8 @@ statements is shared between both views unchanged; the sample in `sample/` does 
 
 ## 3. On the server, then hydrated
 
-The browser module renders the same tree to HTML on Node.js and claims that markup in the browser instead of building
-it again. Server side (`scala-ee-ui-ssr`):
+The browser module renders the same tree to HTML on Node.js, on the JVM or in a native image, and claims that markup in
+the browser instead of building it again. Server side (`scala-ee-ui-ssr`):
 
 ```scala
 import com.anjunar.scalaee.ui.ssr.UiServer
@@ -155,6 +155,38 @@ deadline. Browser side, the boot hydrates the document and falls back to a clien
 ```scala
 UiBrowser.boot(dom.document)(new Page(url))(renderOnClient())
 ```
+
+### On the JVM
+
+From 1.2 on the pages compile for the JVM as they are, event handlers included, so a server there renders them without a
+JavaScript engine. The module of the pages is built for both, and the server depends on its JVM row:
+
+```scala
+lazy val pages = projectMatrix
+  .in(file("pages"))
+  .settings(libraryDependencies += "com.anjunar" %% "scala-ee-ui-ssr" % uiV)
+  .jvmPlatform(scalaVersions = Seq("3.9.0"))
+  .jsPlatform(scalaVersions = Seq("3.9.0"))
+```
+
+A page that waits for data gets the execution context of its tree, so that its futures continue there and not on the
+thread that brought the answer:
+
+```scala
+def render(url: String): Future[String] =
+  val environment = UiServer.environment()
+  given ExecutionContext = environment.executionContext
+  UiServer.renderToStringAsync(environment)(new Page(url))
+```
+
+What to know:
+
+* The page's code must not call the browser while it renders (`dom.window`, `js.JSON`), as on Node.js. For
+  `encodeURIComponent` there is `UriComponent.encode`.
+* A mutable value in an `object` is shared by every page that renders at the same time.
+* `s"$number"` writes a whole `Double` as `1.0` on the JVM and as `1` in JavaScript; a page that shows one formats it.
+* A native image has only the languages it is built with. For the calendar's names in German and English:
+  `-H:+UnlockExperimentalVMOptions -H:IncludeLocales=de,en`.
 
 The documentation site (`site/`) is a complete example: `site/src/main/scala/app/Main.scala` exports `renderSsr` for
 its Node.js server and `boot` for the browser.

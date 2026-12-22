@@ -1,5 +1,6 @@
 package com.anjunar.scalaee.ui.router
 
+import com.anjunar.scalaee.ui.browser.testkit.UiSuite
 import com.anjunar.scalaee.ui.ssr.UiServer
 import com.anjunar.scalaee.ui.component.Runtime
 import com.anjunar.scalaee.ui.html.Div.div
@@ -14,7 +15,7 @@ import scala.concurrent.Future
 import scala.concurrent.Promise
 import com.anjunar.scalaee.ui.component.AbstractComponent
 
-class NestedRouteSpec extends AnyFlatSpec with Matchers {
+class NestedRouteSpec extends AnyFlatSpec with UiSuite with Matchers {
 
   private given ExecutionContext = ExecutionContext.parasitic
 
