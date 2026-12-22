@@ -13,8 +13,13 @@ object TestLoop:
   private val executor = Executors.newSingleThreadScheduledExecutor { r =>
     val t = new Thread(r, "ui"); t.setDaemon(true); ui = t; t
   }
-  /** Where the fake server answers: not the UI thread. */
-  val elsewhere: ExecutionContext = ExecutionContext.global
+  /** Where the fake server answers: not the UI thread. It has a thread of its own, since sbt gives all modules one
+    * `ExecutionContext.global`, whose threads may have the class loader of another module's tests: CDI, which a test here
+    * starts, does not find its provider from there.
+    */
+  val elsewhere: ExecutionContext = ExecutionContext.fromExecutor(Executors.newSingleThreadExecutor { r =>
+    val t = new Thread(r, "elsewhere"); t.setDaemon(true); t.setContextClassLoader(getClass.getClassLoader); t
+  })
 
   val dispatcher: UiDispatcher = new UiDispatcher:
     def isUiThread: Boolean             = Thread.currentThread() eq ui

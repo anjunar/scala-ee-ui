@@ -76,11 +76,28 @@ The program for the browser: 20.2 KB, 7.9 KB with gzip, 7.0 KB with Brotli (E-UI
 
 ## 4. Not covered
 
-Firefox and WebKit, which are not installed where this was run; CI runs them. A finger on a real phone, whose scrolling goes
-on after it has left the glass. A proxy between browser and server. The width of a column by its content and dragging, which
-Remote does not have.
+A finger on a real phone, whose scrolling goes on after it has left the glass. A proxy between browser and server. The width
+of a column by its content and dragging, which Remote does not have.
 
-## 5. To repeat it
+## 5. Firefox and WebKit
+
+They were not installed where sections 1 to 3 were run. CI ran them, and 6 of the 318 tests of `npm/browser-tests` failed;
+then all of them ran in Playwright's image 1.63.0 (Firefox, WebKit 26). The cause was in the tests
+each time, not in the library:
+
+* The connection in memory kept no order: WebKit may fire two timers for the same moment the wrong way round, so the browser's
+  program got messages out of turn. A WebSocket does not do that. The program noticed, and had the page made again.
+  The connection keeps the order now.
+* Firefox scrolls by no more than a page for one turn of the wheel, and WebKit in several steps, which a test has to
+  wait for.
+* Firefox gives a distance as 4.00003 pixels.
+
+Seen in WebKit, in a local page as in Remote: where a list corrects its place because a row above turned out higher, the
+browser ends the turn of the wheel there. What is seen stays in its place, the wheel gets less far. Nothing is done about it.
+
+318 of 318 tests pass in Chromium, Firefox and WebKit.
+
+## 6. To repeat it
 
 `sbt "remote/testOnly *RemoteListsSpec; remoteJS/testOnly *RemoteListsSpec; browser-testsJS/fastLinkJS"`, then
 `npm test -- lists.spec.mjs` in `npm/browser-tests`.

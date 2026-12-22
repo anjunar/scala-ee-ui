@@ -6,14 +6,28 @@ import { test, expect } from '@playwright/test';
 const number = text => Number(text.split(' ')[1]);
 
 const viewport = { list: '.ui-virtual-list-viewport', grid: '.ui-data-grid-viewport', table: '.ui-table-viewport' };
-// Nothing has changed for a while, which is longer where messages are on their way.
+// Nothing has changed for a while, which is longer where messages are on their way. A browser tells that something was
+// scrolled with its next frame, and some take several frames for a turn of the wheel.
 const settled = page => page.waitForFunction(async () => {
   const messages = () => listFixtures.told(0).length + listFixtures.heard(0).length;
-  const now = () => messages() + listFixtures.loaded().length + document.querySelector('#root').innerHTML;
+  const places = () => [...document.querySelectorAll('#frame *')].map(element => element.scrollTop).filter(top => top > 0).join();
+  const now = () => [messages(), listFixtures.loaded().length, places(), document.querySelector('#root').innerHTML].join();
+  const frames = async count => { for (let i = 0; i < count; i++) await new Promise(requestAnimationFrame); };
+  await frames(2);
   const before = now();
   await new Promise(resolve => setTimeout(resolve, messages() > 0 ? 200 : 90));
+  await frames(4);
   return before === now();
 }, null, { polling: 1 });
+// Turns the wheel over `scroller`, and waits until that has scrolled it.
+const turn = async (page, scroller, by) => {
+  const top = () => page.locator(scroller).evaluate(box => box.scrollTop);
+  const before = await top();
+  await page.mouse.move(300, 200);
+  await page.mouse.wheel(0, by);
+  await expect.poll(top).not.toBe(before);
+  await settled(page);
+};
 
 // What a user sees in the scroller: the texts of the items in it, and whether they lie edge to edge.
 const seen = (page, scroller, item) => page.locator(scroller).evaluate((box, item) => {
@@ -64,11 +78,8 @@ for (const place of ['local', 'remote']) {
       expect(await page.locator('.entry').count()).toBeLessThan(120);
       expect(await page.locator(viewport.list).evaluate(box => box.scrollHeight)).toBeGreaterThan(3_900_000);
 
-      for (let i = 0; i < 6; i++) {
-        await page.mouse.move(300, 200);
-        await page.mouse.wheel(0, 700);
-        await settled(page);
-      }
+      // Less than the list is high at a time: Firefox makes no more of one turn.
+      for (let i = 0; i < 12; i++) await turn(page, viewport.list, 350);
       const later = await seen(page, viewport.list, '.ui-virtual-list-cell');
       expect(later.gap).toBe(0);
       expect(later.first).toBeLessThanOrEqual(0);
@@ -78,7 +89,7 @@ for (const place of ['local', 'remote']) {
       expect(await page.evaluate(() => listFixtures.scrollTop())).toBeCloseTo(top, 0);
     });
 
-    test('a list keeps what is seen in its place when rows above turn out higher', async ({ page }) => {
+    test('a list keeps what is seen in its place when rows above turn out higher', async ({ page, browserName }) => {
       await open(page, 'list');
       await page.evaluate(() => listFixtures.scrollTo(50000));
       await settled(page);
@@ -89,14 +100,15 @@ for (const place of ['local', 'remote']) {
       // Upwards, into rows that nobody has measured yet.
       for (let i = 0; i < 5; i++) {
         const before = await seen(page, viewport.list, '.ui-virtual-list-cell');
-        await page.mouse.move(300, 200);
-        await page.mouse.wheel(0, -100);
-        await settled(page);
+        await turn(page, viewport.list, -100);
         const after = await seen(page, viewport.list, '.ui-virtual-list-cell');
         expect(after.gap).toBe(0);
-        expect(number(before.texts[0]) - number(after.texts[0])).toBeGreaterThanOrEqual(1);
-        expect(number(before.texts[0]) - number(after.texts[0])).toBeLessThanOrEqual(4);
+        const passed = number(before.texts[0]) - number(after.texts[0]);
+        // WebKit scrolls in steps, and ends a turn of the wheel where the list corrects its place: that may be within a row.
+        expect(passed).toBeGreaterThanOrEqual(browserName === 'webkit' ? 0 : 1);
+        expect(passed).toBeLessThanOrEqual(4);
       }
+      expect(number((await seen(page, viewport.list, '.ui-virtual-list-cell')).texts[0])).toBeLessThan(49998);
     });
 
     test('a list follows the size of its frame, and changes of its items', async ({ page }) => {

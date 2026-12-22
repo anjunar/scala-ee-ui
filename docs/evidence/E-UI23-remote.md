@@ -74,8 +74,8 @@ The program for the browser: 17.3 KB, 6.6 KB with gzip, 5.9 KB with Brotli.
 
 ## 5. Not covered
 
-Firefox and WebKit, which are not installed where this was run; CI runs them. A proxy between browser and server. Real
-networks: the losses were made by a test's pipe and by stopping the server. More than 2,000 pages.
+A proxy between browser and server. Real networks: the losses were made by a test's pipe and by stopping the server. More
+than 2,000 pages. Firefox and WebKit were not installed here; they came later the same day (E-UI24, section 5).
 
 ## 6. To repeat it
 

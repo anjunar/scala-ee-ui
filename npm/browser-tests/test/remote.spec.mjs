@@ -218,7 +218,9 @@ test('a list to choose from opens below its box, or above where there is no room
   const place = () => page.evaluate(() => {
     const box = document.querySelector('[role=combobox]').getBoundingClientRect();
     const list = document.querySelector('.ui-combo-box__dropdown').getBoundingClientRect();
-    return { left: list.left - box.left, below: list.top - box.bottom, above: box.top - list.bottom, wide: list.width >= box.width };
+    // Firefox has fractions of a pixel in between.
+    const round = value => Math.round(value) + 0;
+    return { left: round(list.left - box.left), below: round(list.top - box.bottom), above: round(box.top - list.bottom), wide: list.width >= box.width };
   });
   await page.click('[role=combobox]');
   await expect(page.locator('.ui-combo-box__dropdown')).toBeVisible();
