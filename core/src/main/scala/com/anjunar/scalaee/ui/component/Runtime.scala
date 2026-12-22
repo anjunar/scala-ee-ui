@@ -106,7 +106,12 @@ object Runtime:
     component._parent = owner
     component._environment = owner._environment
     component._detachedFlag = true
-    owner._detached += component
+    val detached = owner._detached
+    if detached != null then detached.insert(detached.length, component)
+    else
+      val first = new Children
+      first.insert(0, component)
+      owner._detached = first
     component._bound = true
 
     try
@@ -139,8 +144,9 @@ object Runtime:
     val owner = component._parent
     if owner != null then
       val list = if component._detachedFlag then owner._detached else owner._children
-      val idx  = if component._detachedFlag then list.indexWhere(_ eq component) else indexInParent(owner, component)
-      if idx >= 0 then list.remove(idx)
+      if list != null then
+        val idx = if component._detachedFlag then list.indexOf(component) else indexInParent(owner, component)
+        if idx >= 0 then list.remove(idx)
 
     try component.disposeTree()
     catch
@@ -365,15 +371,16 @@ object Runtime:
 
     if moved then
       if failure == null then
-        previous.clear()
-        previous ++= wanted
+        previous.reorder(wanted)
       else
-        val old = previous.toArray
-        previous.clear()
-        var k = next(size)
+        val stands = new Array[AbstractComponent](size)
+        var k      = next(size)
+        i = 0
         while k != size do
-          previous += old(k)
+          stands(i) = previous(k)
           k = next(k)
+          i += 1
+        previous.reorder(stands(_))
       i = 0
       while i < size do
         previous(i)._indexHint = i
@@ -396,7 +403,7 @@ object Runtime:
     val hint     = child._indexHint
     if hint >= 0 && hint < siblings.length && (siblings(hint) eq child) then hint
     else
-      val found = siblings.indexWhere(_ eq child)
+      val found = siblings.indexOf(child)
       child._indexHint = found
       found
 

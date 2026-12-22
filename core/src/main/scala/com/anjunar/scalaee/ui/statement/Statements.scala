@@ -232,3 +232,9 @@ def dynamic[V](value: ReadOnlyProperty[V])(body: V => AbstractComponent ?=> Unit
   */
 def dynamic(component: ReadOnlyProperty[AbstractComponent])(using AbstractComponent): Dynamic[AbstractComponent] =
   DslLayer.child(new Dynamic[AbstractComponent](component, c => c)) {}
+
+/** `dynamic(value.map(create))` without a holder for the component: a table has one of these for each row. */
+private[ui] def mountedAnew[V](value: ReadOnlyProperty[V])(create: V => AbstractComponent)(using
+    AbstractComponent
+): Dynamic[V] =
+  DslLayer.child(new Dynamic[V](value, create)) {}
