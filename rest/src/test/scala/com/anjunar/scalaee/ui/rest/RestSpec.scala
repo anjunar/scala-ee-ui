@@ -31,6 +31,9 @@ class RestSpec extends AsyncFlatSpec with Matchers {
   // The suite composes the calls' futures on the loop that completes them: on Scala.js the event loop itself.
   implicit override def executionContext: scala.concurrent.ExecutionContext = TestLoop.elsewhere
 
+  // The container's runtime is found by the thread's class loader: here the suite's, on the thread that ends a test any.
+  SeContainerInitializer()
+
   private def notes(request: EngineRequest): (Int, String, String) = {
     val path = request.uri.replaceFirst("^https?://[^/]+", "")
     (request.method, path) match {
