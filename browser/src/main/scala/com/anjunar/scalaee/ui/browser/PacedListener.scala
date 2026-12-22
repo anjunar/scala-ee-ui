@@ -66,9 +66,14 @@ private final class TakenEvent(event: UiEvent) extends UiEvent {
   override val button: Int                                     = event.button
   override val x: Double                                       = event.x
   override val y: Double                                       = event.y
-  override val value: String                                   = event.value
   override val checked: Boolean                                = event.checked
   override val isPrevented: Boolean                            = event.isPrevented
   def preventDefault(): Unit                                   = event.preventDefault()
   def stopPropagation(): Unit                                  = event.stopPropagation()
+
+  // An island may take long to write down what it holds: it does so once somebody asks, and says what it holds then.
+  private val island            = NativeEvent.island(event.raw)
+  private val taken             = if (island == null) event.value else ""
+  override def value: String    = if (island == null) taken else NativeEvent.text(island, "value")
+  override val detail: String   = event.detail
 }

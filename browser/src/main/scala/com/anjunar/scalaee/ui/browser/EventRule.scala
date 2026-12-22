@@ -219,6 +219,19 @@ private[browser] object NativeEvent {
   /** What the event's listening element holds. */
   def ofListener(raw: Any, name: String): Any = member(member(raw, "currentTarget"), name)
 
+  /** What a `CustomEvent` tells. The `detail` of the browser's own events counts clicks. */
+  def detail(raw: Any): String = member(raw, "detail") match {
+    case text: String                                                                        => text
+    case value if value != null && js.isUndefined(raw.asInstanceOf[js.Dynamic].selectDynamic("view")) => Engine.toJson(value)
+    case _                                                                                   => ""
+  }
+
+  /** The listening element, if it is one that a program fills, else `null`. */
+  def island(raw: Any): Any = {
+    val listener = member(raw, "currentTarget")
+    if (text(listener, "localName").indexOf('-') > 0) listener else null
+  }
+
   /** Whether the event happened to the listening element itself; an event that does not say where it happened did. */
   def isOnListener(raw: Any): Boolean = {
     val target = member(raw, "target")

@@ -58,6 +58,9 @@ private[ui] object Engine {
 
   def isUndefined(value: Any): Boolean = false
 
+  /** There is no browser here that would have one. */
+  def toJson(value: Any): String = ""
+
   /** The bytes JavaScript's `encodeURIComponent` leaves as they are. */
   private def isUnreserved(byte: Byte): Boolean = {
     val char = byte.toChar

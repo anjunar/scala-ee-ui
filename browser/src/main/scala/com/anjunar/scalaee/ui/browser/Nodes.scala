@@ -196,6 +196,11 @@ trait UiEvent {
     case _            => ""
   }
 
+  /** What the program of an island says of an event of its own, as a text: the `detail` of its `CustomEvent`, which is
+    * JSON if it is no text. Empty for any other event ([[com.anjunar.scalaee.ui.html.Island]]).
+    */
+  def detail: String = NativeEvent.detail(raw)
+
   /** Whether the listening checkbox or radio button is checked. */
   def checked: Boolean = NativeEvent.ofListener(raw, "checked") == true
 
