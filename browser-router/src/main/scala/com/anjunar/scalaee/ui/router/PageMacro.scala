@@ -317,7 +317,8 @@ private final class PageMacro[C: Type](using quotes: Quotes) {
   def table: Expr[PageTable[C]] = {
     val isPage   = (method: Symbol) => method.annotations.exists(_.tpe <:< TypeRepr.of[At])
     val methods  = contract.typeSymbol.methodMembers
-    val declared = methods.filter(isPage).map(read)
+    // The compiler lists members in no particular order; a message names two pages as they stand in the contract.
+    val declared = methods.filter(isPage).map(read).sortBy(page => (page.method.pos.fold(Int.MaxValue)(_.start), page.name))
 
     if (declared.isEmpty)
       report.errorAndAbort(s"$contractName has no page: a page is a method with @At(\"/path\") that answers a Page.")
