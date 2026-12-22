@@ -23,7 +23,9 @@ import scala.scalajs.js
 import scala.concurrent.ExecutionContext
 import com.anjunar.scalaee.ui.control.data.RemoteListChange
 import com.anjunar.scalaee.ui.control.data.RemoteSort
-import com.anjunar.scalaee.property.ReadOnlyProperty
+import com.anjunar.scalaee.property.{ReadOnlyProperty, computed}
+import com.anjunar.scalaee.ui.i18n.{LocaleFallback, RuntimeMessage}
+
 abstract class VirtualizedCollection[T](protected val dataSource: ListDataSource[T])
     extends ElementComponent {
 
@@ -184,12 +186,17 @@ abstract class VirtualizedCollection[T](protected val dataSource: ListDataSource
         case _ => pageStart + pageSize < renderableCount
       }
 
-  protected def pageStatusProperty: ReadOnlyProperty[String] =
-    itemStateRevisionProperty.map { _ =>
-      val total = pageCount(displayItemCount)
-      if (total == 0) "No items"
-      else s"Page ${math.min(pageIndexProperty.get + 1, total)} of $total"
+  protected def pageStatusProperty: ReadOnlyProperty[String] = {
+    val runtime = environment.i18n
+    computed {
+      val _       = itemStateRevisionProperty()
+      val total   = pageCount(displayItemCount)
+      val message =
+        if (total == 0) PagingTexts.empty
+        else PagingTexts.page(math.min(pageIndexProperty.get + 1, total), total)
+      runtime.resolver.resolve(message, LocaleFallback(runtime.trackedLocale))
     }
+  }
 
   protected def setPage(index: Int): Unit = {
     setPageOffset(math.max(0, index) * pageSize)
@@ -240,12 +247,12 @@ abstract class VirtualizedCollection[T](protected val dataSource: ListDataSource
     when(displayModeProperty.map(_ == CollectionDisplayMode.Paging)) {
       div {
         classes = Seq(s"$cssPrefix-footer", "ui-virtualized-footer")
-        renderPagingControl("Previous", pageDelta = -1)
+        renderPagingControl(PagingTexts.previous, pageDelta = -1)
         div {
           classes = Seq("ui-virtualized-page-status")
           text(pageStatusProperty) {}
         }
-        renderPagingControl("Next", pageDelta = 1)
+        renderPagingControl(PagingTexts.next, pageDelta = 1)
       }
     }
 
@@ -257,7 +264,7 @@ abstract class VirtualizedCollection[T](protected val dataSource: ListDataSource
     * prevents the navigation and pages in place instead. Only a disabled link has no href, which is
     * what the stylesheets key on through `aria-disabled`.
     */
-  private def renderPagingControl(label: String, pageDelta: Int)(using
+  private def renderPagingControl(label: RuntimeMessage, pageDelta: Int)(using
       parent: AbstractComponent
   ): Unit =
     anchor(label) { link ?=>
