@@ -15,6 +15,14 @@ Scala EE UI follows semantic versioning from 1.0.0 ([docs/compatibility.md](docs
   the list it was opened from, searched and scrolled as it was, or replaces it where it was opened from elsewhere.
   `Route.lasting("/orders/*")(load)` loads one page for all addresses below it, which follows the address in
   `UrlScope.changes` ([concepts](docs/guide/concepts.md)).
+- **A page remembers for the one that follows it** (`scala-ee-ui-core`, `-forms`, `-browser-forms`): where a page's root has a
+  `PageMemory`, as with Scala EE Remote, a form over a model gives what was entered and not saved to the form of the page that is
+  built again, and says so in the form; `remembered("customer.tab", Tab.Contacts)` does it for any other value. A record that has
+  changed meanwhile is shown as it is, and the user decides. Passwords, codes and card data stay out, as does what says
+  `Control.secret()`. `form("name", model)` tells two forms over one type apart, `Form.saved()` is for one that stays open. In
+  every other page nothing changes ([concepts](docs/guide/concepts.md), ARCHITECTURE 12.9, 16.6).
+- **The pager speaks the page's language** (`scala-ee-ui-browser-controls`): "Previous", "Next", "No items" and "Page 1 of 3" are
+  `i18n` messages, `PagingTexts.translations` has them in German. Without a translation they are what they were.
 - **Listeners say beforehand what they want** (`scala-ee-ui-browser`): `on("keydown", Keys("ArrowDown").plain
   .ignoreInside(EventRule.Fields).prevent) { … }`, `on("click", PrimaryClick.prevent) { … }`, a rule that follows a
   property, `declare("submit", EventRule.prevent)` without a handler, and `onWindow`. The browser prevents and stops at

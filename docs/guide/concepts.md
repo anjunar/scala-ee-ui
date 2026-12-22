@@ -54,6 +54,16 @@ val total = computed { price() * quantity() }    // reads inside computed are tr
 text(label) {}
 ```
 
+A page that a server runs is built again after a restart or a reload. What should still be there then gets a name; in every other
+page it is nothing but the property:
+
+```scala
+val tab = remembered("customer.tab", Tab.Contacts)      // enum Tab derives Remembered
+```
+
+The entries of a form over a model come back by themselves, without passwords. A form that stays open after it was saved says
+`Form.saved()`, a field that is nobody else's business `Control.secret()`.
+
 Writes inside one event handler are batched: listeners see the end state once. Lists, sets and maps have their own
 holders (`ListProperty`, `SetProperty`, `MapProperty`), which the statements below render incrementally.
 
