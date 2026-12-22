@@ -11,6 +11,8 @@ implements.
 
 **Documentation: [docs.anjunar.com/en/guides/ui](https://docs.anjunar.com/en/guides/ui)**
 
+The family's entry on GitHub, with a link to every library: [anjunar/scala-ee](https://github.com/anjunar/scala-ee)
+
 ## Adding it to a build
 
 A browser module is a Scala.js project:
