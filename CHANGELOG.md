@@ -5,9 +5,23 @@ Scala EE UI follows semantic versioning from 1.0.0 ([docs/compatibility.md](docs
 ## Unreleased
 
 - **A page that runs on a server** (`scala-ee-ui-remote`, new, the first part of Scala EE Remote): the same components are
-  mounted on the JVM, each turn of the page writes what it changed as one small batch, and a player of 25 KB shows it in
+  mounted on the JVM, each turn of the page writes what it changed as one small batch, and a player of 32 KB shows it in
   the browser. It goes on over another connection where it was, and nothing is lost or done twice. Scala EE Remote carries
   the messages (ARCHITECTURE 16.2, 16.4).
+- **Tables, windows and menus on a page on a server** (`scala-ee-ui-browser-controls`, `-viewport`, `-forms`): `tableView`,
+  `virtualList` and `dataGrid` scroll and load as in a browser, columns are made wider, moved and fitted, windows
+  dragged and made larger, all of it in the browser while the pointer moves. The keyboard, the editors of a table's cells, the
+  column menu, `comboBox` and `calendar` work there too (ARCHITECTURE 16.7).
+- **What an element tells and does** (`scala-ee-ui-browser`): `onSize { size => … }`, `onVisible { isVisible => … }`,
+  `component.host.measure()`, `focus()`, `selectText()`, `scrollTo(top, left)` and `reveal()`, in a page of the browser's own
+  and in one that runs on a server ([concepts](docs/guide/concepts.md)).
+- **A table's rows and cells are lighter**: the table tells them what concerns them, and they no longer follow it each by
+  itself. On a server, a page with 50 rows takes 1.0 MB where it took 2.5.
+- **Fixed: the keys of `calendar`** left the focus on the wrong day when they led into another month, and **the menu of a
+  table's columns** did not take the focus when it opened.
+- **A table that loads asks for the missing rows only.** It asked again for the ones it had beside them and made them a second
+  time, a moment after they had appeared. A `RemoteLoader` gets other values of `index` and `limit` than before.
+- **The pager is left out where a page on a server has one page of rows or none.**
 - **A page on a server goes to addresses** (`scala-ee-ui-remote`): its router drives the browser's address, history and
   scrolling, its `DocumentHead` the title and the head of the document, and it has the browser load a file
   (`LivePage.download`). `PageFrame` says what becomes of it where the page is shown (ARCHITECTURE 16.5).

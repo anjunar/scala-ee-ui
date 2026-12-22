@@ -106,6 +106,19 @@ page on a server.
 The same can be written with `preventDefault()` in the handler as long as the page runs in the browser. On a page that
 runs on a server the browser has gone on when the handler hears of the event, so there the rule is the only way.
 
+How large an element is and whether anybody sees it, the element tells (since 1.3), first and then whenever it changes:
+
+```scala
+div {
+  onSize { size => columns.set((size.width / 240).toInt.max(1)) }
+  onVisible { isVisible => if (isVisible) loadMore() }
+}
+```
+
+`component.host` can be asked and told: `measure()` answers with a `Future`, `focus()`, `selectText()`,
+`scrollTo(top, left)` and `reveal()` do what they say. All of it works in a page that runs on a server too, where the DOM
+is out of reach.
+
 ## Lifetime
 
 A component is composed once, lives while it is mounted, and is disposed when its parent removes it or its root
