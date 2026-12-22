@@ -119,6 +119,33 @@ div {
 `scrollTo(top, left)` and `reveal()` do what they say. All of it works in a page that runs on a server too, where the DOM
 is out of reach.
 
+### Islands (since 1.3)
+
+What another program in the browser draws, an editor, a map, a chart, is an *island* in the page: a custom element with
+properties and events, of which the page knows nothing else.
+
+```scala
+island("sales-chart", HeadEntry.module("/charts.js"), HeadEntry.styleSheet("/charts.css")) {
+  give("points", points.map(_.asJson))
+  on("picked") { event => month.set(event.detail) }
+}
+```
+
+The page has it the same whether it runs in the browser or on a server. The program loads when the first such element is
+there. It may be anybody's custom element, or one of your own in Scala.js, linked as a program by itself:
+
+```scala
+@main def charts(): Unit = IslandElement.define("sales-chart") { island =>
+  val points = island.property("points", "[]")
+  island.show(new SalesChart(points, month => island.tell("picked", month)))
+}
+```
+
+One that the user writes in is a field: `islandInput("note-pad", HeadEntry.module("/pad.js"))(_.note) {}` binds it to a
+member of the form's model, and its program calls `island.field(write = () => pad.text)(show = pad.text = _)` once and
+`island.changed()` whenever the user has changed something. What the user sees beside the value, where the cursor is for one, it
+hands over with `island.view(write)(restore)`: a page on a server that is built again brings the island up anew.
+
 ## Lifetime
 
 A component is composed once, lives while it is mounted, and is disposed when its parent removes it or its root

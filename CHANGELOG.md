@@ -8,6 +8,11 @@ Scala EE UI follows semantic versioning from 1.0.0 ([docs/compatibility.md](docs
   mounted on the JVM, each turn of the page writes what it changed as one small batch, and a player of 32 KB shows it in
   the browser. It goes on over another connection where it was, and nothing is lost or done twice. Scala EE Remote carries
   the messages (ARCHITECTURE 16.2, 16.4).
+- **Islands** (`scala-ee-ui-browser`, `-browser-forms`): `island("sales-chart", HeadEntry.module("/charts.js")) { … }` is an
+  element that a program of its own fills in the browser, with `give` for its properties and `on` for its events, in every
+  page and also in one that runs on a server; `islandInput` is one as a field of a form. `IslandElement.define` is the
+  program's side in Scala.js ([concepts](docs/guide/concepts.md), ARCHITECTURE 16.8). `UiEvent.detail` is the text that an
+  event of an element's own brings, `HeadEntry.module` and `HeadEntry.styleSheet` are new.
 - **Tables, windows and menus on a page on a server** (`scala-ee-ui-browser-controls`, `-viewport`, `-forms`): `tableView`,
   `virtualList` and `dataGrid` scroll and load as in a browser, columns are made wider, moved and fitted, windows
   dragged and made larger, all of it in the browser while the pointer moves. The keyboard, the editors of a table's cells, the
