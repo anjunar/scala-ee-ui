@@ -20,6 +20,9 @@ Scala EE UI follows semantic versioning from 1.0.0 ([docs/compatibility.md](docs
   image, renders the pages itself, many at once, with the markup that Node.js writes, and the browser hydrates it. A
   page's sources need no change; its own futures get `environment.executionContext`
   ([getting started](docs/guide/getting-started.md), ARCHITECTURE 12.5).
+- **Trees share no reactive value**: many forms that a server on the JVM renders at once no longer break each other. The
+  locale of `I18nRuntime.Identity` and the empty violations of a control were holders that all trees registered with, from
+  several threads (ARCHITECTURE 12.5).
 - **`UiDispatcher.turn`** runs code as a turn of a tree's UI thread, for code that changes a tree from outside. Mounting
   and unmounting a root take a turn themselves.
 - **`UriComponent`** (`scala-ee-ui-browser`) encodes and decodes a part of a URL as JavaScript's `encodeURIComponent`

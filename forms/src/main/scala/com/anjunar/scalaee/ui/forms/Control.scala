@@ -41,7 +41,7 @@ trait Control[V] extends Editable { self: AbstractComponent =>
   private[forms] var fieldBinding: FieldBinding | Null = null
 
   private val serverViolations  = Property(Vector.empty[ServerViolation])
-  private val liveViolations    = Property[ReadOnlyListProperty[Violation]](Control.noViolations)
+  private val liveViolations    = Property(Option.empty[ReadOnlyListProperty[Violation]])
   private val conversionMessage = Property(Option.empty[RuntimeMessage])
   private val checkMessages     = Property(Vector.empty[RuntimeMessage])
   private var serverUntilEdit   = Subscription.empty
@@ -51,10 +51,10 @@ trait Control[V] extends Editable { self: AbstractComponent =>
   /** What the control shows, in the tree's locale. */
   final val messages: ReadOnlyProperty[Vector[String]] = computed {
     val runtime = Control.runtime(self)
-    val locale  = Control.locale(runtime)
+    val locale  = runtime.trackedLocale
     val server  = serverViolations().map(v => Control.resolve(runtime, locale, I18n.literal(serverText(v, locale))))
     if ((dirtyProperty() || forcedProperty()) && editableProperty()) {
-      val live = liveViolations()().snapshot.iterator
+      val live = liveViolations().fold(Vector.empty[Violation])(_().snapshot).iterator
         .filter(_.path.nodes.length == 1)
         .map(v => Control.resolve(runtime, locale, I18n.literal(formSupport.render(v, locale))))
       val own = conversionMessage().iterator ++ checkMessages().iterator
@@ -117,9 +117,9 @@ trait Control[V] extends Editable { self: AbstractComponent =>
   }
 
   /** The violations of this control's member that live validation reports; set by the form that binds it (D7). */
-  private[forms] def showLiveViolations(violations: ReadOnlyListProperty[Violation]): Unit = liveViolations.set(violations)
+  private[forms] def showLiveViolations(violations: ReadOnlyListProperty[Violation]): Unit = liveViolations.set(Some(violations))
 
-  private[forms] def hideLiveViolations(): Unit = liveViolations.set(Control.noViolations)
+  private[forms] def hideLiveViolations(): Unit = liveViolations.set(None)
 
   /** The converter's message for the control's value, or none (D6). */
   private[forms] def showConversion(message: Option[RuntimeMessage]): Unit = conversionMessage.set(message)
@@ -165,17 +165,8 @@ trait Control[V] extends Editable { self: AbstractComponent =>
 
 object Control {
 
-  /** No violations: a control that no form with a validator binds. */
-  private[forms] val noViolations: ReadOnlyListProperty[Violation] = ListProperty[Violation]()
-
   private[forms] def runtime(component: AbstractComponent): I18nRuntime =
     if (component.isBound) component.environment.i18n else I18nRuntime.Identity
-
-  /** The tree's locale, read so that `computed` follows it. */
-  private[forms] def locale(runtime: I18nRuntime)(using Tracking): I18nLocale = {
-    val current = runtime.locale()
-    if (current == null) runtime.defaultLocale else current
-  }
 
   private[forms] def resolve(runtime: I18nRuntime, locale: I18nLocale, message: RuntimeMessage): String =
     runtime.resolver.resolve(message, LocaleFallback(locale))

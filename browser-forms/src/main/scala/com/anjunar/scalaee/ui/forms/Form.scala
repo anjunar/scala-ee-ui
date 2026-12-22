@@ -33,7 +33,7 @@ class Form[M](
   /** The server's violations addressed to the form itself, in the tree's locale (D10). */
   val messages: ReadOnlyProperty[Vector[String]] = computed {
     val runtime = Control.runtime(this)
-    val locale  = Control.locale(runtime)
+    val locale  = runtime.trackedLocale
     ownViolations().map { violation =>
       val text = violation.template
         .flatMap(FormSupport.of(using this).render(_, violation.parameters, locale))

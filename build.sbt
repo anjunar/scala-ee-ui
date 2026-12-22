@@ -44,7 +44,8 @@
 //   kernelBench  B-UI1: the benchmark on the three platforms (Scala.js fullLinkJS, Scala Native release-fast)
 //   scanCheck    5.3, 18.4: the core's and the test kit's class files reference no type outside scala, java.lang,
 //                java.util, java.math, Scala EE Property and Scala EE UI, and none of Remote (B-UI10); the core's JVM
-//                row depends on Property alone; the sample's shared module names no type of Scala EE UI
+//                row depends on Property alone; the sample's shared module names no type of Scala EE UI; no module a
+//                page is made of knows Remote or holds a reactive value in an object (12.5)
 //   sampleCheck  22.4: the sample's check program on the JVM and on Node.js
 //   markupCheck  B-UI3: the corpus's markup on this kernel against markup/golden/markup-1.1.7.txt, on Node.js and the
 //                JVM, whose markup has to be the same
@@ -495,7 +496,7 @@ lazy val browserForms = projectMatrix
   // The suites' models are marked @reflect; on Scala.js the plug-in lists the described modules of the test program.
   .enablePlugins(ScalaEeReflectionPlugin)
   .settings(name := "scala-ee-ui-browser-forms", reflectionScope := ReflectionScope.Annotated)
-  .jvmPlatform(scalaVersions = Seq(scalaV), settings = browserJvm ++ browserModule :+ platformSources("browser-forms", "scala-jvm"))
+  .jvmPlatform(scalaVersions = Seq(scalaV), settings = browserJvm ++ browserModule ++ Seq(platformSources("browser-forms", "scala-jvm"), platformTests("browser-forms", "scala-jvm")))
   .jsPlatform(
     scalaVersions = Seq(scalaV),
     settings = jsCompatibility ++ browserModule ++ Seq(platformSources("browser-forms", "scala-js"), platformTests("browser-forms", "scala-js"))
@@ -873,6 +874,10 @@ lazy val rulesCompare = taskKey[Unit]("rulesCheck, step 3: the rewritten fixture
 lazy val rulesCheck   = taskKey[Unit]("UI8: the rule set ScalaEeUi over its fixtures, compared with the expected files")
 lazy val siteCheck    = taskKey[Unit]("UI8: the site's Scala suite and link, the starter linked as a reader builds it, the JavaFX snippet compiled; site/test is the Playwright suite")
 
+/** The modules a page is made of, on the JVM: what a server runs for many visitors at once (12.5). */
+lazy val serverModules = Seq(core, forms, cdi, rest, browser, ssr, browserRouter, browserViewport, browserControls, browserForms)
+  .map(_.jvm(scalaV))
+
 /** The entries of a corpus run, `scenario|step` with its markup, in order; a textarea's markup spans lines. */
 def markupEntries(text: String): Seq[(String, String)] = {
   val from = text.indexOf("CMP|")
@@ -1002,12 +1007,14 @@ lazy val root = project
       val _              = (testkitJVM / Compile / compile).value
       val sampleClasses  = (sampleJVM / Compile / classDirectory).value
       val _              = (sampleJVM / Compile / compile).value
+      val serverJars     = serverModules.map(_ / Compile / packageBin).join.value.map(jar => conv.toPath(jar).toFile)
       val coreDeps = (coreJVM / Compile / externalDependencyClasspath).value
         .map(e => conv.toPath(e.data).getFileName.toString)
       val problems = Scans.neutral("scala-ee-ui-core", coreClasses, log) ++
         Scans.neutral("scala-ee-ui-testkit", testkitClasses, log) ++
         Scans.dependencies("scala-ee-ui-core", coreDeps, Seq("scala3-library_3", "scala-library", "scala-ee-property_3"), log) ++
-        Scans.viewModel("scala-ee-ui-sample", sampleClasses, "com/anjunar/scalaee/ui/sample/", log)
+        Scans.viewModel("scala-ee-ui-sample", sampleClasses, "com/anjunar/scalaee/ui/sample/", log) ++
+        serverJars.flatMap(jar => Scans.server(jar.getName, jar, log))
       problems.foreach(p => log.error(p))
       if (problems.nonEmpty) sys.error("scanCheck failed")
     },

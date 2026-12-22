@@ -223,9 +223,13 @@ trait I18nRuntime {
     resolver.resolve(message, locale, defaultLocale)
 
   /** The message in the current locale, as a tracked read of the locale inside `computed`. */
-  def translate(message: RuntimeMessage)(using Tracking): String = {
+  def translate(message: RuntimeMessage)(using Tracking): String =
+    resolver.resolve(message, LocaleFallback(trackedLocale))
+
+  /** The locale as a tracked read inside `computed`, the default for a tree without one. */
+  private[ui] def trackedLocale(using Tracking): I18nLocale = {
     val current = locale()
-    resolver.resolve(message, LocaleFallback(if (current == null) defaultLocale else current))
+    if (current == null) defaultLocale else current
   }
 
   def resolveNow(message: RuntimeMessage): String = {
@@ -236,13 +240,18 @@ trait I18nRuntime {
 
 object I18nRuntime {
 
-  /** The runtime of a tree without catalogues: messages show their source text, and a text costs no listener. */
+  /** The runtime of a tree without catalogues: messages show their source text, and a text costs no listener.
+    *
+    * All such trees share it, on a server the trees of many threads at once. So it holds nothing a tree could register
+    * with: its locale never changes, and whoever asks for it as a holder gets a holder of their own (12.5).
+    */
   val Identity: I18nRuntime = new I18nRuntime {
-    override val locale: ReadOnlyProperty[I18nLocale] = Property(I18nLocale.En)
+    override def locale: ReadOnlyProperty[I18nLocale] = Property(I18nLocale.En)
     override val resolver: I18nResolver               = new I18nResolver(MessageCatalog.empty)
     override val supportedLocales: Seq[I18nLocale]    = Seq(I18nLocale.En)
     override val defaultLocale: I18nLocale            = I18nLocale.En
     override def setLocale(next: I18nLocale): Unit    = ()
+    override private[ui] def trackedLocale(using Tracking): I18nLocale = I18nLocale.En
   }
 
   /** The runtime of `component`'s tree where the tree has catalogues, none for a tree on `Identity`: 1.x's lookup, for
