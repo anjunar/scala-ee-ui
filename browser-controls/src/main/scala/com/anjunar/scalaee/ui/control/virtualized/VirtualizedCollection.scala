@@ -81,7 +81,7 @@ abstract class VirtualizedCollection[T](protected val dataSource: ListDataSource
   private var displayModeConfigured      = false
 
   /** Whether its pages are turned and loaded: in a browser, and on a server for a page that a browser shows. */
-  private def live: Boolean = browserRendering || Rendering.isLive(using this)
+  protected def live: Boolean = browserRendering || Rendering.isLive(using this)
 
   /** The item list as a remote list, or null.
     */
@@ -127,7 +127,13 @@ abstract class VirtualizedCollection[T](protected val dataSource: ListDataSource
     } else renderableCount
 
   protected def pagedVisibleRange: Boolean =
-    isPaging && !((!browserRendering || hydrating) && crawlWindow.nonEmpty && !urlPagingStatePresent)
+    isPaging && !showsCrawlWindow
+
+  /** Whether the crawl state decides the rows, which then do not move: in a server render, and while a browser claims
+    * its nodes. A page on a server that a browser shows turns its pages.
+    */
+  private def showsCrawlWindow: Boolean =
+    (!live || hydrating) && crawlWindow.nonEmpty && !urlPagingStatePresent
 
   protected def layoutIndex(index: Int): Int =
     if (pagedVisibleRange) math.max(0, index - pageStart) else index
@@ -602,7 +608,7 @@ abstract class VirtualizedCollection[T](protected val dataSource: ListDataSource
     * would not be reproducible. Only the else branch differs and belongs to geometry.
     */
   protected def visibleRange(total: Int): (Int, Int) =
-    if ((!browserRendering || hydrating) && crawlWindow.nonEmpty && !urlPagingStatePresent) {
+    if (showsCrawlWindow) {
       val (offset, limit) = crawlWindow.get
       val start           = math.min(offset, total)
       (start, math.min(total, start + limit))
@@ -617,6 +623,13 @@ abstract class VirtualizedCollection[T](protected val dataSource: ListDataSource
   protected def crawlWindow: Option[(Int, Int)] = None
 
   // --- loading more --------------------------------------------------------
+
+  /** Loads what the visible range lacks: the page wherever pages are turned, the rows around a scroll position only
+    * where there is one, in a browser.
+    */
+  protected def loadVisible(start: Int, end: Int): Unit =
+    if (isPaging) requestPageLoad(start, end)
+    else if (browserRendering) requestLazyLoadIfNecessary(start, end)
 
   /** Runs prefetching for the visible range.
     *

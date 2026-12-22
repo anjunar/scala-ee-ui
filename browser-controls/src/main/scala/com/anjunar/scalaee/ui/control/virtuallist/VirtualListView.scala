@@ -174,7 +174,7 @@ final class VirtualListView[T] private (
               position = "relative"
               width = "100%"
               minHeight = "100%"
-              if (browserRendering) {
+              if (live) {
                 height = itemStateRevisionProperty.map(_ => Css.px(contentHeight))
               }
             }
@@ -248,10 +248,7 @@ final class VirtualListView[T] private (
     else {
       val (start, end) = visibleRange(total)
       reconcileVisibleSlots(start, end)
-      if (browserRendering && !hydrating && end > start) {
-        if (isPaging) requestPageLoad(start, end)
-        else requestLazyLoadIfNecessary(start, end)
-      }
+      if (!hydrating && end > start) loadVisible(start, end)
     }
   }
 

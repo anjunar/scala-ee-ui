@@ -1331,7 +1331,8 @@ final class TableView[S] private (
                 position = "relative"
                 width = totalColumnWidthProperty.map(value => Css.px(value))
                 minWidth = totalColumnWidthProperty.map(value => Css.px(value))
-                if (browserRendering) height = contentHeightProperty
+                // The rows are placed absolutely: without a height the pager would lie over them.
+                if (live) height = contentHeightProperty
               }
 
               foreach(visibleRowsProperty) { rowDefinition =>
@@ -1530,10 +1531,7 @@ final class TableView[S] private (
       // Also while hydrating: a saved crawl window may lie beyond what the client source holds, and
       // its rows are already on screen from the server. Waiting for the first viewport measurement
       // would leave them without data for a frame -- or for good where nothing measures.
-      if (browserRendering) {
-        if (isPaging) requestPageLoad(start, end)
-        else requestLazyLoadIfNecessary(start, end)
-      }
+      loadVisible(start, end)
     }
   }
 

@@ -327,10 +327,7 @@ final class DataGrid[T] private (
       // Also while hydrating: a saved crawl window may lie beyond what the client source holds, and
       // its cells are already on screen from the server. Waiting for the first viewport measurement
       // would leave them without data for a frame -- or for good where nothing measures.
-      if (browserRendering && end > start) {
-        if (isPaging) requestPageLoad(start, end)
-        else requestLazyLoadIfNecessary(start, end)
-      }
+      if (end > start) loadVisible(start, end)
     }
   }
 
