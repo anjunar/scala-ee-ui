@@ -27,7 +27,7 @@ members it builds on come from Maven Central.
 
 ## Pull requests
 
-- Branch from `master`, which is the next minor release (1.3). The branch `1.2.x` takes only fixes for 1.2, and a fix
+- Branch from `master`, which is the next minor release (1.4). The branch `1.2.x` takes only fixes for 1.2, and a fix
   goes to `master` first.
 - A fix brings a test that fails without it. A new feature brings tests for every platform its module is built for.
 - What 1.0 published stays binary and TASTy compatible: `scripts/verify-compatibility.sh` (MiMa and TASTy-MiMa, in Git
