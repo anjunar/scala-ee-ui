@@ -112,3 +112,11 @@ This member and `sbt-scala-ee-dev` 1.2.0, on the owner's order, for Scala EE Rem
 `scala-ee-ui-remote`. It is built against the siblings' 1.1.0 and Scala EE Servlet 1.1.1. The release commit and the tag `v1.2.0` are on
 `master`, which goes on as 1.3.0-SNAPSHOT; `1.2.x` begins at the tag, as 1.2.1-SNAPSHOT. The bundle was uploaded from the tag as
 `USER_MANAGED` and published once Central had validated it. `project/compatibility-baselines.txt` lists 1.2.0 from here on.
+
+## 1.3.0, released on 2026-12-23
+
+This member alone, on the owner's order, for Scala EE Remote 0.10.0, which has a backend of its own and needs the two openings of
+1.3 (ARCHITECTURE 16.11). It is built against the siblings' 1.1.0. `scala-ee-ui-remote` and `scala-ee-ui-remote-testkit` are published no
+more. The release commit and the tag `v1.3.0` came to `master` with a pull request; `master` goes on as 1.4.0-SNAPSHOT, and `1.3.x` begins
+at the tag once a fix needs it. The bundle was uploaded from the tag as `USER_MANAGED` and published once Central had validated it.
+`project/compatibility-baselines.txt` lists 1.3.0 from here on.
