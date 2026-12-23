@@ -4,13 +4,10 @@ import com.anjunar.scalaee.property.Subscription
 import com.anjunar.scalaee.ui.component.HostNode
 import com.anjunar.scalaee.ui.html.HeadSink
 
-import scala.scalajs.js
-
 // The browser's node abstraction (ARCHITECTURE 12.1): scalajs-ui 1.1.7's `ui.core.render` nodes on the core's
 // `HostNode`. Two implementations exist, the DOM's here and the string backend's in scala-ee-ui-ssr. Where 1.x's
 // render package knew both (the textarea's content, the mutation guard, the head sink), the nodes answer for
-// themselves (UI2, D3). Since 1.2 there is a third, in scala-ee-ui-remote: a string backend's node whose changes go to a
-// browser as messages (16).
+// themselves (UI2, D3).
 
 /** A node of either backend; 1.x's `HostNode`. */
 trait HtmlNode extends HostNode {
@@ -56,62 +53,6 @@ trait HostElement extends HtmlNode, NodeParent {
   def on(eventName: String)(handler: UiEvent => Unit): Subscription = Subscription.empty
   def onClick(handler: UiEvent => Unit): Subscription               = on("click")(handler)
 
-  /** `on` for a handler that keeps the browser from what it would do itself. The default is prevented before `handler`
-    * runs, and by the browser where the handler is on a server and could only say so too late (16.4).
-    */
-  def onInstead(eventName: String)(handler: UiEvent => Unit): Subscription =
-    on(eventName) { event =>
-      event.preventDefault()
-      handler(event)
-    }
-
-  /** `on("keydown")` for the keys of these names alone (`EventDetails.chord`), in place of what the browser does with them.
-    * A key that is part of a composition is none of them.
-    */
-  def onKeys(keys: Seq[String])(handler: UiEvent => Unit): Subscription =
-    on("keydown") { event =>
-      if (EventDetails.isOneOf(keys, event.details)) {
-        event.preventDefault()
-        handler(event)
-      }
-    }
-
-  /** `on("click")` for a link that the application follows itself, unless it leads elsewhere or the click asks for
-    * another window: the handler prevents the default where it does. A remote browser decides the same by itself.
-    */
-  private[ui] def onFollow(handler: UiEvent => Unit): Subscription = on("click")(handler)
-
-  /** `on("keydown")` for a handler that itself keeps the browser from what it does with a press of `keys`
-    * (`EventDetails.chord`). It may hear of any other key as well and leaves those alone. A remote browser prevents by
-    * itself what it has to, and tells of `keys` alone.
-    *
-    * @param onlyHere
-    *   whether the keys are the handler's only where this element itself has the focus, and not one in it
-    */
-  private[ui] def onKeydown(keys: Seq[String], onlyHere: Boolean)(handler: UiEvent => Unit): Subscription = on("keydown")(handler)
-
-  /** Moves the keyboard focus here, in a document that is shown. */
-  def focus(): Unit = ()
-
-  /** `focus` without scrolling anything into view, and with the text of a field chosen where `isChosen`. */
-  private[ui] def focusInPlace(isChosen: Boolean): Unit = focus()
-
-  /** What this element measures where it is shown (16.8); none in what a server renders once. */
-  private[ui] def view: Option[HostView] = None
-
-  /** Runs `changed` once this element has a size, and whenever it has another one; never where `view` is none. */
-  private[ui] def onResize(changed: () => Unit): Subscription = Subscription.empty
-
-  /** Runs `task` with the next picture of the browser, or once the current turn is over where the tree is on a server;
-    * never where `view` is none.
-    */
-  private[ui] def onFrame(task: () => Unit): Subscription = Subscription.empty
-
-  /** Lets the elements in this one know how far its scroller that is listened to is scrolled sideways, as the CSS variable
-    * `HostView.ScrollLeft`: where the tree is on a server, a component comes too late for what has to go along with it.
-    */
-  private[ui] def tellScrollLeft(): Unit = ()
-
   /** The single value of a `<textarea>` (1.x `TextAreaContent.attach`). */
   private[ui] def attachTextAreaContent(initial: String, hydrating: Boolean): TextAreaContent
 
@@ -146,156 +87,9 @@ trait CommentNode extends HtmlNode {
 }
 
 trait UiEvent {
-
-  /** The browser's event where the handler runs in the browser. On a server (16) it is `details`. */
   def raw: Any
-
-  /** Keeps the browser from its default action. A handler on a server is too late for that: it is declared there, with
-    * `EventDsl.on(eventName, preventDefault = true)`.
-    */
   def preventDefault(): Unit
   def stopPropagation(): Unit
-
-  /** What was pressed and where, the same wherever the handler runs. */
-  def details: EventDetails = EventDetails.of(raw)
-
-  /** The elements from where the event happened up to `element`, without it: empty where it happened at `element` itself,
-    * none where it happened somewhere else or nobody knows.
-    */
-  private[ui] def pathTo(element: HostElement): Option[Vector[HostElement]] = None
-}
-
-/** What an event says about keys and pointer, without the browser's own type (16.4): what a handler reads that has to run
-  * on a server as well.
-  *
-  * @param key
-  *   the pressed key as `KeyboardEvent.key` names it, empty for other events
-  * @param data
-  *   the `detail` of a custom event as JSON, empty for other events: what a custom element tells
-  * @param handled
-  *   whether somebody has already prevented the default
-  * @param focusVisible
-  *   for `focus` and `focusin`, whether the focus is one to show, as the CSS of that name has it: it came by a key and not
-  *   by a click
-  * @param scrollTop
-  *   for `scroll`, how far the element is scrolled down, in pixels
-  */
-final class EventDetails private[ui] (
-    val key: String = "",
-    val code: String = "",
-    val button: Int = 0,
-    val x: Double = 0,
-    val y: Double = 0,
-    val alt: Boolean = false,
-    val ctrl: Boolean = false,
-    val meta: Boolean = false,
-    val shift: Boolean = false,
-    val repeat: Boolean = false,
-    val composing: Boolean = false,
-    val handled: Boolean = false,
-    val data: String = "",
-    val focusVisible: Boolean = false,
-    val scrollTop: Double = 0,
-    val scrollLeft: Double = 0
-) {
-
-  /** The same, with the default prevented. */
-  private[ui] def asHandled: EventDetails =
-    if (handled) this
-    else
-      new EventDetails(
-        key,
-        code,
-        button,
-        x,
-        y,
-        alt,
-        ctrl,
-        meta,
-        shift,
-        repeat,
-        composing,
-        handled = true,
-        data,
-        focusVisible,
-        scrollTop,
-        scrollLeft
-      )
-
-  /** Without a modifier that gives a key or a click another meaning. */
-  def isPlain: Boolean = !alt && !ctrl && !meta && !shift
-
-  /** The pressed key with what was held with it, as `EventDsl.onKey` names it: `Enter`, `Shift+Tab`, `Ctrl+s`,
-    * `Ctrl+Alt+Meta+Delete`, `Space` for a blank. Shift is not named for a key that writes something, whose `key` is
-    * another one with it: `A`, `?`, `Ctrl+S`.
-    */
-  def chord: String =
-    if (key.isEmpty) ""
-    else
-      s"${if (ctrl) "Ctrl+" else ""}${if (alt) "Alt+" else ""}${if (meta) "Meta+" else ""}${if (shift && key.length > 1) "Shift+" else ""}" +
-        (if (key == " ") "Space" else key)
-}
-
-object EventDetails {
-
-  val empty: EventDetails = new EventDetails()
-
-  private[ui] def isOneOf(keys: Seq[String], pressed: EventDetails): Boolean =
-    !pressed.composing && keys.contains(pressed.chord)
-
-  /** Reads the properties of a browser's event, or of a plain object that a test hands in; nothing of anything else. */
-  def of(raw: Any): EventDetails =
-    raw match {
-      case details: EventDetails => details
-      case event: js.Object      =>
-        val source = event.asInstanceOf[js.Dynamic]
-
-        def flag(name: String): Boolean = {
-          val value = source.selectDynamic(name)
-          js.typeOf(value) == "boolean" && value.asInstanceOf[Boolean]
-        }
-        def text(name: String): String = {
-          val value = source.selectDynamic(name)
-          if (js.typeOf(value) == "string") value.asInstanceOf[String] else ""
-        }
-        def number(name: String): Double = {
-          val value = source.selectDynamic(name)
-          if (js.typeOf(value) == "number") value.asInstanceOf[Double] else 0
-        }
-        def data: String = {
-          val value = source.selectDynamic("detail")
-          if (js.typeOf(value) == "object" && value != null) js.JSON.stringify(value) else ""
-        }
-
-        val kind   = text("type")
-        val target = source.selectDynamic("target")
-        // A document that scrolls has its position elsewhere.
-        def scrolled(name: String): Double = {
-          val value = if (kind == "scroll" && target != null) target.selectDynamic(name) else ()
-          if (js.typeOf(value) == "number") value.asInstanceOf[Double] else 0
-        }
-
-        new EventDetails(
-          key = text("key"),
-          code = text("code"),
-          button = number("button").toInt,
-          x = number("clientX"),
-          y = number("clientY"),
-          alt = flag("altKey"),
-          ctrl = flag("ctrlKey"),
-          meta = flag("metaKey"),
-          shift = flag("shiftKey"),
-          repeat = flag("repeat"),
-          composing = flag("isComposing"),
-          handled = flag("defaultPrevented"),
-          data = data,
-          focusVisible = (kind == "focusin" || kind == "focus") && js.typeOf(target.selectDynamic("matches")) == "function" &&
-            target.applyDynamic("matches")(":focus-visible").asInstanceOf[Boolean],
-          scrollTop = scrolled("scrollTop"),
-          scrollLeft = scrolled("scrollLeft")
-        )
-      case _ => empty
-    }
 }
 
 final class HostWriteBlocked extends IllegalStateException("The host is protected from UI mutations.")

@@ -4,9 +4,8 @@
 # name, itself Scala EE CDI's.
 #
 # Checked: the published libraries, their JVM rows with MiMa and TASTy-MiMa (core, testkit, forms, cdi, rest, the four
-# JavaFX modules, and from the baseline 1.2.0 on, their first release for the JVM, the eight browser modules, and
-# remote, which is new there) and their Scala.js rows with TASTy-MiMa (core, testkit, forms, cdi, rest, the eight
-# browser modules, and remote from 1.2.0 on). The rule set
+# JavaFX modules, and from the baseline 1.2.0 on, their first release for the JVM, the eight browser modules) and their
+# Scala.js rows with TASTy-MiMa (core, testkit, forms, cdi, rest and the eight browser modules). The rule set
 # scala-ee-ui-rules is no API (build.sbt, "The API check of the family").
 #
 # 1. Each baseline is built from the tag v<version>. Without the tag:
@@ -141,11 +140,10 @@ done
 jvm=(core testkit forms cdi rest javafx javafx-controls javafx-richtext javafx-terminal)
 # The browser modules have JVM rows since 1.2: checked once a release has them.
 if above "$newest" 1.1.99; then
-  jvm+=(remote browser ssr browser-webauthn browser-router browser-viewport browser-controls browser-forms browser-testkit)
+  jvm+=(browser ssr browser-webauthn browser-router browser-viewport browser-controls browser-forms browser-testkit)
 fi
 js=(coreJS testkitJS formsJS cdiJS restJS browserJS ssrJS browser-webauthnJS browser-routerJS browser-viewportJS
     browser-controlsJS browser-formsJS browser-testkitJS)
-if above "$newest" 1.1.99; then js+=(remoteJS); fi
 checks=()
 for p in "${jvm[@]}"; do checks+=("$p/mimaReportBinaryIssues"); done
 for p in "${jvm[@]}" "${js[@]}"; do checks+=("$p/tastyMiMaReportIssues"); done

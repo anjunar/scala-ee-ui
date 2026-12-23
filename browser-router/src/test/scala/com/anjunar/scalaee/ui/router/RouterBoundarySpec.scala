@@ -2,7 +2,7 @@ package com.anjunar.scalaee.ui.router
 
 import com.anjunar.scalaee.ui.browser.testkit.UiSuite
 import com.anjunar.scalaee.ui.ssr.UiServer
-import com.anjunar.scalaee.ui.component.{AbstractComponent, Runtime, UiEnvironment, UiErrorHandler}
+import com.anjunar.scalaee.ui.component.{AbstractComponent, Runtime}
 import com.anjunar.scalaee.ui.html.TextComponent.text
 import org.scalatest.flatspec.AsyncFlatSpec
 import org.scalatest.flatspec.AnyFlatSpec
@@ -181,26 +181,6 @@ class RouterBoundarySpec extends AnyFlatSpec with UiSuite with Matchers {
     html should include("Route could not be loaded")
     html should not include "the error page is broken too"
     router.responseStatus.get shouldBe 500
-  }
-
-  "The fallback" should "leave the reason of a failure to the page's error handler" in {
-    def reported(routes: Seq[Route], path: String, onFailure: RouteFailure => Option[String]): Seq[(String, String)] = {
-      val seen   = Vector.newBuilder[(String, String)]
-      val errors = new UiErrorHandler {
-        def handle(error: Throwable, where: String): Unit = seen += error.getMessage -> where
-      }
-      val router = new Router(routes, path, RouterConfig(onFailure = onFailure, renderErrorsOnServer = true))
-      UiServer.renderToString(new UiEnvironment(UiServer.environment().dispatcher, errors))(router)
-      seen.result()
-    }
-    val broken = Route.view("/broken")(_ => Future.failed(new RuntimeException("original")))
-    val second = Route.error("/500", status = 500)(_ => Future.failed(new RuntimeException("the error page")))
-
-    reported(Seq(broken), "/broken", _ => None) shouldBe Seq("original" -> "route /broken")
-    reported(Seq(broken, second), "/broken", toErrorRoutes) shouldBe
-      Seq("the error page" -> "route /broken", "original" -> "route /broken")
-    reported(Seq(broken, errorRoute), "/broken", toErrorRoutes) shouldBe empty
-    reported(Seq(broken), "/missing", _ => None) shouldBe empty
   }
 
   "A misconfigured boundary" should "report a path that matches no route" in {

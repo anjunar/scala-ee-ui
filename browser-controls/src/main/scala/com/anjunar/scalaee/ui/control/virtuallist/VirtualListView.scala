@@ -14,6 +14,7 @@ import com.anjunar.scalaee.ui.html.Div
 import com.anjunar.scalaee.ui.html.Div.div
 import com.anjunar.scalaee.property.*
 import com.anjunar.scalaee.ui.statement.foreach
+import org.scalajs.dom
 
 import scala.collection.mutable
 import scala.concurrent.ExecutionContext
@@ -62,7 +63,7 @@ final class VirtualListView[T] private (
   private var headerComponent: Div | Null                               = null
   private var compositionReady                                          = false
   private val mountedCells            = mutable.Map.empty[Int, VirtualListCell[T]]
-  private var mountedCellMeasureFrame: Option[Subscription] = None
+  private var mountedCellMeasureFrame = 0
 
   def items: ListDataSource[T] = dataSource
 
@@ -91,12 +92,12 @@ final class VirtualListView[T] private (
       val clamped       = math.max(0, math.min(total - 1, index))
       val nextScrollTop = geometry.topForIndex(clamped)
       scrollTopProperty.set(nextScrollTop)
-      viewOf(viewportComponent).foreach(_.scrollTop = nextScrollTop)
+      domElement(viewportComponent).foreach(_.scrollTop = nextScrollTop)
     }
   }
 
   override def compose(): Unit = {
-    browserRendering = Rendering.isLive(using this)
+    browserRendering = Rendering.isBrowser(using this)
     hydrating = Rendering.isHydrating(using this)
 
     // Structural configuration must be complete before Foreach claims its
@@ -139,7 +140,16 @@ final class VirtualListView[T] private (
           position = "relative"
         }
 
-        on("scroll")(_ => readScrollState())
+        on("scroll") { event =>
+          event.raw match {
+            case raw: dom.Event =>
+              raw.currentTarget match {
+                case element: dom.html.Element => updateScrollState(element)
+                case _                         => ()
+              }
+            case _ => ()
+          }
+        }
 
         div {
           classes = Seq("ui-virtual-list-content")
@@ -191,8 +201,8 @@ final class VirtualListView[T] private (
       observeHeaderHeight(headerComponent, headerHeightProperty)
       observeViewportSize()
       own(Subscription.onClose {
-        mountedCellMeasureFrame.foreach(_.close())
-        mountedCellMeasureFrame = None
+        if (mountedCellMeasureFrame != 0) dom.window.cancelAnimationFrame(mountedCellMeasureFrame)
+        mountedCellMeasureFrame = 0
       })
     }
 
@@ -324,14 +334,15 @@ final class VirtualListView[T] private (
     * One frame later they are read back in one batch, so one bump repositions everything.
     */
   private def scheduleMountedCellMeasure(): Unit =
-    if (browserRendering && isBound && mountedCellMeasureFrame.isEmpty)
-      mountedCellMeasureFrame = Some(onFrame {
-        mountedCellMeasureFrame = None
+    if (browserRendering && mountedCellMeasureFrame == 0) {
+      mountedCellMeasureFrame = dom.window.requestAnimationFrame { _ =>
+        mountedCellMeasureFrame = 0
         if (!isDisposed)
           applyMeasurements(mountedCells.toVector.flatMap { (index, cell) =>
             cell.measuredHeight.map(index -> _)
           })
-      })
+      }
+    }
 
   private[virtuallist] def handleMeasuredHeight(index: Int, height: Double): Unit =
     applyMeasurements(Vector(index -> height))
@@ -362,7 +373,7 @@ final class VirtualListView[T] private (
           if (math.abs(anchorDelta) > 0.5) math.max(0.0, previous + anchorDelta) else previous
         if (adjusted != previous) {
           scrollTopProperty.set(adjusted)
-          viewOf(viewportComponent).foreach(_.keepPlace(adjusted, anchorDelta))
+          domElement(viewportComponent).foreach(_.scrollTop = adjusted)
         } else recomputeVisible()
       }
     }

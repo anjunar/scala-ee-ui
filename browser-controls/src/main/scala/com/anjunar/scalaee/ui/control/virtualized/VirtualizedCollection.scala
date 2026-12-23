@@ -1,11 +1,12 @@
 package com.anjunar.scalaee.ui.control.virtualized
 
 import com.anjunar.scalaee.ui.control.data.ListDataSource
-import com.anjunar.scalaee.ui.browser.{Engine, HostView, Rendering}
+import com.anjunar.scalaee.ui.browser.{Engine, Rendering}
+import com.anjunar.scalaee.ui.control.KeyboardEvents
 import com.anjunar.scalaee.ui.component.AbstractComponent
 import com.anjunar.scalaee.ui.browser.UrlScope
 import com.anjunar.scalaee.ui.html.ClassDsl.classes
-import com.anjunar.scalaee.ui.html.EventDsl.{on, onKey}
+import com.anjunar.scalaee.ui.html.EventDsl.{on, onClick}
 import com.anjunar.scalaee.ui.html.Anchor.{anchor, href}
 import com.anjunar.scalaee.ui.statement.when
 import com.anjunar.scalaee.ui.html.Div
@@ -13,7 +14,7 @@ import com.anjunar.scalaee.ui.html.Div.div
 import com.anjunar.scalaee.ui.html.TextComponent.text
 import com.anjunar.scalaee.ui.control.data.RemoteListDataSource
 import com.anjunar.scalaee.ui.browser.UiEvent
-import com.anjunar.scalaee.ui.control.{DomElements, Hosts}
+import com.anjunar.scalaee.ui.control.DomElements
 import com.anjunar.scalaee.ui.html.ElementComponent
 import com.anjunar.scalaee.property.{Subscriptions, Subscription, ListProperty, Property}
 import org.scalajs.dom
@@ -71,9 +72,7 @@ abstract class VirtualizedCollection[T](protected val dataSource: ListDataSource
   protected var viewportComponent: Div | Null   = null
 
   protected var viewportMeasureScheduled = false
-  private var viewportMeasureFrame: Subscription = Subscription.empty
-
-  /** Whether this control lives on once it is shown: in a browser, or on a server for one that shows it (16.8). */
+  private var viewportMeasureFrame       = 0
   protected var browserRendering         = false
   protected var hydrating                = false
   protected var initialScrollIndex       = -1
@@ -209,9 +208,7 @@ abstract class VirtualizedCollection[T](protected val dataSource: ListDataSource
       // may release the control's local `hydrating` flag before an async hydration session as a
       // whole has completed.
       val total         = displayItemCount
-      // Without a server's slice to take over, the control itself has to look where the last visit ended.
-      val lastOffset    = if (hydrating || urlPagingStatePresent) 0 else crawlWindow.fold(0)(_._1)
-      val initialOffset = if (lastOffset > 0) lastOffset else if (total <= 0) 0 else visibleRange(total)._1
+      val initialOffset = if (total <= 0) 0 else visibleRange(total)._1
       Rendering.afterHydration {
         if (!isDisposed && !displayModeConfigured && isPaging) {
           initialScrollIndex = initialOffset
@@ -279,11 +276,17 @@ abstract class VirtualizedCollection[T](protected val dataSource: ListDataSource
       link.own(itemStateRevisionProperty.observe(_ => updateState()))
 
       if (browserRendering) {
-        def activate(event: UiEvent): Unit = if (enabled) setPageOffset(offset)
+        def activate(event: UiEvent): Unit = {
+          event.preventDefault()
+          if (enabled) setPageOffset(offset)
+        }
 
-        on("click", preventDefault = true)(activate)
+        onClick(activate)
         // role="button" promises Space activation; by itself a link only activates on Enter.
-        onKey("Space")(activate)
+        on("keydown") { event =>
+          if (KeyboardEvents.isPlain(event) && KeyboardEvents.key(event).contains(" "))
+            activate(event)
+        }
       }
     }
 
@@ -388,8 +391,6 @@ abstract class VirtualizedCollection[T](protected val dataSource: ListDataSource
     if (itemsUpdateInProgress) return
     bumpItemState()
     recomputeVisible()
-    // The position to begin at may have waited for these items.
-    if (initialScrollIndex > 0 && viewportComponent != null) scheduleViewportMeasure()
   }
 
   protected def itemsUpdateInProgress: Boolean =
@@ -464,15 +465,6 @@ abstract class VirtualizedCollection[T](protected val dataSource: ListDataSource
 
   // --- scrolling and measurement ------------------------------------------
 
-  /** Takes over how far the viewport is scrolled, and its size. */
-  private[control] def readScrollState(): Unit =
-    viewOf(viewportComponent).foreach { viewport =>
-      scrollTopProperty.set(viewport.scrollTop)
-      onScrollLeftChanged(viewport.scrollLeft)
-      applyViewportSize(viewport.clientWidth, viewport.clientHeight)
-    }
-
-  /** [[readScrollState]] for an element of this browser. */
   protected def updateScrollState(element: dom.html.Element): Unit = {
     scrollTopProperty.set(element.scrollTop)
     onScrollLeftChanged(element.scrollLeft)
@@ -504,16 +496,19 @@ abstract class VirtualizedCollection[T](protected val dataSource: ListDataSource
   protected def scheduleViewportMeasure(): Unit =
     if (!viewportMeasureScheduled && browserRendering) {
       viewportMeasureScheduled = true
-      viewportMeasureFrame = onFrame {
+      viewportMeasureFrame = dom.window.requestAnimationFrame { _ =>
         runScheduledViewportMeasure {
-          viewOf(viewportComponent).foreach(viewport => measureViewport(viewport.clientWidth, viewport.clientHeight))
+          domElement(viewportComponent).foreach { viewport =>
+            measureViewport(viewport.clientWidth.toDouble, viewport.clientHeight.toDouble)
+          }
         }
       }
+      ()
     }
 
   private[control] def runScheduledViewportMeasure(measure: => Unit): Unit = {
     viewportMeasureScheduled = false
-    viewportMeasureFrame = Subscription.empty
+    viewportMeasureFrame = 0
     if (!isDisposed) measure
   }
 
@@ -551,20 +546,22 @@ abstract class VirtualizedCollection[T](protected val dataSource: ListDataSource
     */
   protected def observeViewportSize(): Unit = {
     own(Subscription.onClose {
-      viewportMeasureFrame.close()
-      viewportMeasureFrame = Subscription.empty
+      if (viewportMeasureFrame != 0) dom.window.cancelAnimationFrame(viewportMeasureFrame)
+      viewportMeasureFrame = 0
       viewportMeasureScheduled = false
     })
 
-    Hosts.element(viewportComponent).foreach(viewport => own(viewport.onResize(() => scheduleViewportMeasure())))
-
-    if (Rendering.isBrowser(using this)) {
-      // A js.Function1, not a Scala function: the implicit conversion would allocate a new JS
-      // closure per use, and removeEventListener would then never see the one that was added.
-      val listener: js.Function1[dom.Event, Unit] = _ => scheduleViewportMeasure()
-      dom.window.addEventListener("resize", listener)
-      own(Subscription.onClose(dom.window.removeEventListener("resize", listener)))
+    domElement(viewportComponent).foreach { element =>
+      val observer = new dom.ResizeObserver((_, _) => scheduleViewportMeasure())
+      observer.observe(element)
+      own(Subscription.onClose(observer.disconnect()))
     }
+
+    // A js.Function1, not a Scala function: the implicit conversion would allocate a new JS
+    // closure per use, and removeEventListener would then never see the one that was added.
+    val listener: js.Function1[dom.Event, Unit] = _ => scheduleViewportMeasure()
+    dom.window.addEventListener("resize", listener)
+    own(Subscription.onClose(dom.window.removeEventListener("resize", listener)))
   }
 
   /** Continuously measures a header element's height and writes it to `target`. The three controls
@@ -574,20 +571,19 @@ abstract class VirtualizedCollection[T](protected val dataSource: ListDataSource
       header: AbstractComponent | Null,
       target: Property[Double]
   ): Unit =
-    for (element <- Hosts.element(header); view <- element.view) {
+    domElement(header).foreach { element =>
       val measure = () => {
-        val value = math.max(0.0, view.offsetHeight)
+        val value = math.max(0.0, element.offsetHeight.toDouble)
         if (math.abs(target.get - value) > 0.5) target.set(value)
       }
-      own(element.onFrame(measure))
-      own(element.onResize(measure))
+      val frame    = dom.window.requestAnimationFrame(_ => measure())
+      val observer = new dom.ResizeObserver((_, _) => measure())
+      observer.observe(element)
+      own(Subscription.onClose {
+        dom.window.cancelAnimationFrame(frame)
+        observer.disconnect()
+      })
     }
-
-  /** What `component` measures, in this browser or in the one that shows a page of this server. */
-  private[control] def viewOf(component: AbstractComponent | Null): Option[HostView] = Hosts.view(component)
-
-  /** Runs `task` with the next picture. */
-  private[control] def onFrame(task: => Unit): Subscription = host.onFrame(() => task)
 
   protected def domElement(component: AbstractComponent | Null): Option[dom.html.Element] =
     DomElements.htmlElement(component)
@@ -609,12 +605,7 @@ abstract class VirtualizedCollection[T](protected val dataSource: ListDataSource
     } else if (isPaging) {
       pageRange(total)
     } else {
-      // Items of a page on a server are a round trip away. So what comes next is there before it is scrolled to: one more
-      // viewport on either side.
-      val height = viewportHeightProperty.get
-      val ahead  = if (Rendering.isRemote(using this)) height else 0.0
-      val above  = math.min(ahead, math.max(0.0, scrollTopProperty.get))
-      geometry.visibleRange(total, scrollTopProperty.get - above, above + height + ahead)
+      geometry.visibleRange(total, scrollTopProperty.get, viewportHeightProperty.get)
     }
 
   /** Slice to show during server rendering, or None. CrawlableCollection overrides this.

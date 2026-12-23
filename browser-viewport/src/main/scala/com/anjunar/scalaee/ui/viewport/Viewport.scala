@@ -461,11 +461,7 @@ object Viewport {
       val marginViewportPx: Double = 8.0,
       val flipY: Boolean = true,
       val zIndex: Int = 90000
-  ) extends OwnedConf {
-
-    /** The component of `anchor`, for a page whose elements are in another process (16). */
-    private[ui] var anchorComponent: Option[ElementComponent] = None
-  }
+  ) extends OwnedConf
 
   object WindowConf {
     def apply(

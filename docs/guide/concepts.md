@@ -196,7 +196,5 @@ cannot be read (`/products/abc`) is answered as "not found" before a page loads 
   the view model is shared.
 * The events: `onClick` and the DOM's events; `onAction` and JavaFX's.
 * The mount: `UiBrowser.render`, `UiBrowser.boot`, `UiServer.renderToString`; `FxRuntime.launch`, `FxRuntime.mountRoot`.
-* The mount of a page that stays on the server and is shown by a browser: `RemoteUi` and `RemoteEndpoint`
-  ([getting started](getting-started.md#4-on-the-server-and-only-shown-by-the-browser)). Its components are the browser's.
 * The thread: the browser has one; JavaFX's tree runs on the FX thread, and setters check it. Work that finishes on
   another thread comes back through the environment: `environment.executionContext` for futures, `environment.dispatcher` for tasks.

@@ -93,20 +93,9 @@ routerLink(Pages(_.task(task.id.get))) { text(task.title) {} }   // /tasks/0193â
 ```
 
 A server on the JVM renders the same pages, and `PageAnswers` sends along what its calls were answered, so that the browser asks
-for nothing twice. Or the page stays on the server: with **UI Remote** (`scala-ee-ui-remote`) its handlers run there, next to the
-database, and the browser shows it with a ready-made program of 7 KB, long tables included:
+for nothing twice.
 
-```scala
-button("Add") {
-  onClick { _ =>
-    later:                                                       // after the handler, where waiting is allowed
-      database.session(Session.current.save(Task("Another")))
-  }
-}
-```
-
-[What 1.2 brings](https://github.com/anjunar/scala-ee-docs/blob/master/content/en/start/next.md) has the rest, and [UI Remote](https://github.com/anjunar/scala-ee-docs/blob/master/content/en/guides/ui/remote.md)
-a page of its own.
+[What 1.2 brings](https://github.com/anjunar/scala-ee-docs/blob/master/content/en/start/next.md) has the rest.
 
 ## Modules
 
@@ -117,7 +106,6 @@ a page of its own.
 | `scala-ee-ui-ssr` | Scala.js; JVM from 1.2 on | the browser's tree rendered to HTML on Node.js, the JVM or in a native image |
 | `scala-ee-ui-forms`, `-browser-forms` | JVM, Scala.js (`-browser-forms` on the JVM from 1.2 on) | forms over a model with typed fields and live validation |
 | `scala-ee-ui-browser-router`, `-viewport`, `-controls`, `-webauthn` | Scala.js; JVM from 1.2 on, for rendering | routes, windows and notifications, tables, grids, lists, calendar, combo box, WebAuthn |
-| `scala-ee-ui-remote` | JVM, Node.js, from 1.2 on | pages that live on the server: the browser shows them with one program of 7 KB, and the application compiles nothing for it |
 | `scala-ee-ui-rest`, `scala-ee-ui-cdi` | JVM, Scala.js | calls through the JAX-RS client that a component owns; CDI beans in the tree |
 | `scala-ee-ui-javafx`, `-javafx-controls`, `-javafx-richtext`, `-javafx-terminal` | JVM, native image | the JavaFX backend and scala-jfx's modules |
 | `scala-ee-ui-testkit`, `-browser-testkit` | JVM, Scala.js (`-browser-testkit` on the JVM from 1.2 on) | headless trees and nodes without a DOM, for tests |
@@ -131,8 +119,8 @@ Scala EE UI. It describes the 1.1 line and marks what comes with 1.2, and the pa
 * [UI guide](https://docs.anjunar.com/en/guides/ui): components, state, elements, events, layout, statements, styles,
   then [forms](https://docs.anjunar.com/en/guides/ui/forms), the [router](https://docs.anjunar.com/en/guides/ui/router),
   [rendering on the server](https://docs.anjunar.com/en/guides/ui/rendering), tables and grids,
-  [calling the server](https://docs.anjunar.com/en/guides/ui/server-calls),
-  [UI Remote](https://github.com/anjunar/scala-ee-docs/blob/master/content/en/guides/ui/remote.md) and [JavaFX](https://docs.anjunar.com/en/guides/ui/javafx).
+  [calling the server](https://docs.anjunar.com/en/guides/ui/server-calls) and
+  [JavaFX](https://docs.anjunar.com/en/guides/ui/javafx).
 * [Moving from scalajs-ui 1.1](https://docs.anjunar.com/en/guides/ui/moving), and the rich text editor
   [Ember](https://docs.anjunar.com/en/guides/ui/ember), which builds on UI.
 * [Quickstart](https://docs.anjunar.com/en/start/quickstart) and [tutorial](https://docs.anjunar.com/en/tutorial): a

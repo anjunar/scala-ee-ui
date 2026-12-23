@@ -6,6 +6,7 @@ import com.anjunar.scalaee.ui.i18n.I18nRuntime
 import com.anjunar.scalaee.ui.html.Anchor
 import com.anjunar.scalaee.ui.browser.UiEvent
 
+import scala.scalajs.js
 
 object RouterLink {
 
@@ -69,10 +70,10 @@ object RouterLink {
     routerLink(to.url, activeClass)(body)
 
   private def installNavigation(link: Anchor, navigate: String => Unit): Unit =
-    link.onFollow { event =>
+    link.onClickHandler { event =>
       val destination = link.href
 
-      if (isPlainLeftClick(event) && isAppPath(destination) && link.target.isEmpty) {
+      if (isPlainLeftClick(event) && isInternalDestination(destination) && link.target.isEmpty) {
         event.preventDefault()
         navigate(destination)
       }
@@ -80,12 +81,24 @@ object RouterLink {
 
   /** Whether a click is the router's to handle: left button, no modifier, default not already
     * prevented. A modifier or another button asks the browser for a new tab or window; a prevented
-    * default was handled by someone else.
+    * default was handled by someone else. Read as properties rather than as a `MouseEvent`: the
+    * test host dispatches without a browser, and the properties are what decides, not the class.
     */
-  private def isPlainLeftClick(event: UiEvent): Boolean = {
-    val click = event.details
-    click.button == 0 && click.isPlain && !click.handled
-  }
+  private def isPlainLeftClick(event: UiEvent): Boolean =
+    event.raw match {
+      case raw: js.Object =>
+        val click = raw.asInstanceOf[js.Dynamic]
+
+        def flag(name: String): Boolean =
+          click.selectDynamic(name).asInstanceOf[js.UndefOr[Boolean]].contains(true)
+
+        click.selectDynamic("button").asInstanceOf[js.UndefOr[Int]].forall(_ == 0) &&
+        !flag("ctrlKey") && !flag("metaKey") && !flag("shiftKey") && !flag("altKey") &&
+        !flag("defaultPrevented")
+
+      case _ =>
+        true
+    }
 
   private def handler(using link: Anchor): Option[RouterLinkHandler] =
     RouterLinkHandler.inject(using link).orElse(routerHandler(using link))
@@ -102,6 +115,9 @@ object RouterLink {
         locale = runtime.map(_.locale)
       )
     }
+
+  private def isInternalDestination(destination: String): Boolean =
+    destination.startsWith("/")
 
   private def isAppPath(destination: String): Boolean =
     destination.startsWith("/") && !destination.startsWith("//")

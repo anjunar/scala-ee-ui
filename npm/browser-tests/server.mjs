@@ -7,16 +7,15 @@ const output = new URL('../../target/browser-tests/', import.meta.url);
 // Fail loudly if the actual Scala.js test application has not been linked.
 await readFile(new URL('main.js', output));
 // The same module renders the sample's page here, on Node.js: the slice of UI2.
-const { sampleServer, demoServer, taskServer, remoteServer } = await import(new URL('main.js', output));
+const { sampleServer, demoServer, taskServer } = await import(new URL('main.js', output));
 const html = `<!doctype html><html><body><div id="root"></div><script type="module">
-import { coreFixtures, moveFixtures, tier1, routerFixtures, statementFixtures, formFixtures, listFixtures } from '/main.js';
+import { coreFixtures, moveFixtures, tier1, routerFixtures, statementFixtures, formFixtures } from '/main.js';
 window.fixtures = coreFixtures;
 window.moveFixtures = moveFixtures;
 window.tier1 = tier1;
 window.routerFixtures = routerFixtures;
 window.statementFixtures = statementFixtures;
 window.formFixtures = formFixtures;
-window.listFixtures = listFixtures;
 </script></body></html>`;
 // The server's markup, then the hydration with a mutation observer on the content: hydration must create and remove no
 // node; what it changed is kept for the test to read.
@@ -103,12 +102,6 @@ taskClient.hydrate(root).then(() => {
   observer.disconnect();
 }, error => { window.hydrationError = String(error); });
 </script></body></html>`;
-// Scala EE UI Remote: the page's first markup from here, then its browser program and the page itself in the document,
-// with a connection in memory between them that begins `delay` milliseconds long.
-const remoteBoot = `import { remoteFixtures } from '/main.js';
-window.remoteFixtures = remoteFixtures;
-if (!new URLSearchParams(location.search).has('wait')) remoteFixtures.start(0);
-`;
 const server = createServer(async (req, res) => {
   const path = new URL(req.url, 'http://127.0.0.1').pathname;
   if (path === '/tasks') {
@@ -119,16 +112,6 @@ const server = createServer(async (req, res) => {
   }
   if (path === '/api/tasks' || path.startsWith('/api/tasks/')) {
     await tasksApi(req, res, path);
-    return;
-  }
-  if (path === '/remote' || path.startsWith('/remote/')) {
-    res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    res.end(await remoteServer.render(req.url));
-    return;
-  }
-  if (path === '/remote-boot.js') {
-    res.setHeader('Content-Type', 'text/javascript');
-    res.end(remoteBoot);
     return;
   }
   if (path === '/demo') {

@@ -77,7 +77,7 @@ class TableRow[S] private[control] (
           )
         )
       )
-      if (Rendering.isLive(using this)) owner.registerRow(this)
+      if (Rendering.isBrowser(using this)) owner.registerRow(this)
       if (indexProperty.get % 2 == 0) addClass("ui-table-row-even")
       else addClass("ui-table-row-odd")
 
@@ -131,10 +131,15 @@ class TableRow[S] private[control] (
 
         onClick { event =>
           if (!disabledProperty.get) {
-            if (Rendering.isLive(using this) && event.raw != null) {
-              if (TableRowKeyboard.isRowBackground(event, host) && table.canMoveColumns) {
-                val click = event.details
-                table.selectionModel.click(indexProperty.get, click.ctrl || click.meta, click.shift)
+            if (Rendering.isBrowser(using this) && event.raw != null) {
+              val mouse   = event.raw.asInstanceOf[dom.MouseEvent]
+              val element = DomElements.element(this).get
+              if (TableRowKeyboard.isRowBackground(mouse, element) && table.canMoveColumns) {
+                table.selectionModel.click(
+                  indexProperty.get,
+                  mouse.ctrlKey || mouse.metaKey,
+                  mouse.shiftKey
+                )
                 table.focusRowFromPointer(indexProperty.get)
               }
             } else table.selectionModel.click(indexProperty.get, toggle = false, extend = false)
@@ -153,7 +158,7 @@ class TableRow[S] private[control] (
   }
 
   override def afterCompose(): Unit =
-    if (Rendering.isLive(using this)) Rendering.afterHydration {
+    if (Rendering.isBrowser(using this)) Rendering.afterHydration {
       if (!isDisposed) {
         var measurement: Subscription = Subscription.empty
         own(requireTableView().variableRowHeightProperty.observe { enabled =>
@@ -164,19 +169,33 @@ class TableRow[S] private[control] (
       }
     }(using this)
 
-  private def observeHeight(): Subscription = {
-    val measure = () => measuredHeight.foreach(requireTableView().handleMeasuredRowHeight(this, _))
-    val frame   = host.onFrame(measure)
-    val sizes   = host.onResize(measure)
-    Subscription.onClose {
-      frame.close()
-      sizes.close()
+  private def observeHeight(): Subscription =
+    domElement.fold[Subscription](Subscription.empty) { element =>
+      var active  = true
+      val measure =
+        () => if (active) requireTableView().handleMeasuredRowHeight(this, heightOf(element))
+      val frame    = dom.window.requestAnimationFrame(_ => measure())
+      val observer = new dom.ResizeObserver((_, _) => measure())
+      observer.observe(element)
+      Subscription.onClose {
+        active = false
+        dom.window.cancelAnimationFrame(frame)
+        observer.disconnect()
+      }
     }
-  }
 
   private[table] def measuredHeight: Option[Double] =
+    domElement.map(heightOf).filter(_ > 0)
+
+  private def heightOf(element: dom.html.Element): Double = {
+    val fractional = element.getBoundingClientRect().height
+    if (fractional > 0) fractional else element.offsetHeight.toDouble
+  }
+
+  private def domElement: Option[dom.html.Element] =
     if (!isBound || isDisposed) None
-    else host.view.map(view => if (view.exactHeight > 0) view.exactHeight else view.offsetHeight).filter(_ > 0)
+    else
+      DomElements.htmlElement(this)
 
   /** Customize contents while retaining table-owned selection, binding and disposal. */
   protected def renderContent(using AbstractComponent): Unit = renderCells

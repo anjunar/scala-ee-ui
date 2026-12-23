@@ -26,7 +26,7 @@ private final class TableTextFieldEditor[S, T](
 
   override def compose(): Unit = DslLayer.render(this) {
     addClass("ui-table-text-field-cell__editor-host")
-    if (Rendering.isLive(using this)) errorId = TableTextFieldEditor.nextErrorId()(using this)
+    if (Rendering.isBrowser(using this)) errorId = TableTextFieldEditor.nextErrorId()
 
     DslLayer.child(new TableTextFieldInput(this, initialText)) {}
     DslLayer.child(new TableTextFieldError(errorProperty, errorId)) {}
@@ -104,8 +104,8 @@ private final class TableTextFieldEditor[S, T](
 private object TableTextFieldEditor {
   private val sequence = new AtomicLong()
 
-  def nextErrorId()(using AbstractComponent): String = {
+  def nextErrorId(): String = {
     val id = s"ui-table-text-field-error-${sequence.incrementAndGet()}"
-    if (Rendering.isBrowser && dom.document.getElementById(id) != null) nextErrorId() else id
+    if (dom.document.getElementById(id) == null) id else nextErrorId()
   }
 }

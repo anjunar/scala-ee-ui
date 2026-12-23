@@ -17,6 +17,7 @@ import com.anjunar.scalaee.ui.html.Div.div
 import com.anjunar.scalaee.ui.html.TextComponent.text
 import com.anjunar.scalaee.property.*
 import com.anjunar.scalaee.ui.statement.foreach
+import org.scalajs.dom
 
 import scala.collection.mutable
 
@@ -107,12 +108,12 @@ final class DataGrid[T] private (
       val clamped       = math.max(0, math.min(total - 1, index))
       val nextScrollTop = topForIndex(clamped)
       scrollTopProperty.set(nextScrollTop)
-      viewOf(viewportComponent).foreach(_.scrollTop = nextScrollTop)
+      domElement(viewportComponent).foreach(_.scrollTop = nextScrollTop)
     }
   }
 
   override def compose(): Unit = {
-    browserRendering = Rendering.isLive(using this)
+    browserRendering = Rendering.isBrowser(using this)
     hydrating = Rendering.isHydrating(using this)
 
     // Configuration is structural: renderer and slots must exist before any
@@ -164,7 +165,16 @@ final class DataGrid[T] private (
           position = "relative"
         }
 
-        on("scroll")(_ => readScrollState())
+        on("scroll") { event =>
+          event.raw match {
+            case raw: dom.Event =>
+              raw.currentTarget match {
+                case target: dom.html.Element => updateScrollState(target)
+                case _                        => ()
+              }
+            case _ => ()
+          }
+        }
 
         div { contentComponent ?=>
           classes = Seq("ui-data-grid-content")

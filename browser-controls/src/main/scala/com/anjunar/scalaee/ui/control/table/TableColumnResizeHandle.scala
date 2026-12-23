@@ -71,25 +71,24 @@ private[table] final class TableColumnResizeHandle[S](
       finishDrag()
       table.autoFitColumn(column)
     }
-    own(onKeydown(Seq("Enter", "ArrowLeft", "ArrowRight", "Shift+ArrowLeft", "Shift+ArrowRight")) { event =>
-      val key = event.details
-      key.key match {
-        case "Enter" =>
+    on("keydown") { event =>
+      event.raw match {
+        case key: dom.KeyboardEvent if key.key == "Enter" =>
           event.preventDefault()
           event.stopPropagation()
           finishDrag()
           table.autoFitColumn(column)
-        case "ArrowLeft" | "ArrowRight" =>
+        case key: dom.KeyboardEvent if key.key == "ArrowLeft" || key.key == "ArrowRight" =>
           event.preventDefault()
           event.stopPropagation()
-          val step = if (key.shift) 1.0 else 10.0
+          val step = if (key.shiftKey) 1.0 else 10.0
           table.resizeColumn(
             column,
             table.horizontalResizeDelta(if (key.key == "ArrowLeft") -step else step)
           )
         case _ => ()
       }
-    })
+    }
     if (Rendering.isBrowser(using this)) {
       on("lostpointercapture")(_ => finishDrag())
       on("pointerdown") { event =>

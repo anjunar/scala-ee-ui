@@ -5,7 +5,7 @@ import scala.collection.mutable
 /** A map for the few attributes, styles or listeners of one element, in the order they came in. Most elements have none or
   * two of each, and a page has thousands of elements: an empty one is one object, and a search compares some names.
   */
-private[ui] final class FewEntries[V] extends mutable.AbstractMap[String, V] {
+private[ssr] final class FewEntries[V] extends mutable.AbstractMap[String, V] {
   // A name, then its value.
   private var entries: Array[Any] = FewEntries.Nothing
   private var count               = 0
