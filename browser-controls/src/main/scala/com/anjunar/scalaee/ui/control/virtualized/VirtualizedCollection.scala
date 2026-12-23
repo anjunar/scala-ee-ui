@@ -504,8 +504,7 @@ abstract class VirtualizedCollection[T](protected val dataSource: ListDataSource
   /** What the viewport's `scroll` tells. */
   private[control] def scrolled(event: UiEvent): Unit =
     if (isServed) {
-      if (soughtRow >= 0 && !isRowMounted(soughtRow)) soughtRow = -1 // The user has gone elsewhere.
-      scrollTopProperty.set(math.max(0.0, event.scrollTop))
+      if (!growsWithPage) servedScrollTop(event.scrollTop)
       onScrollLeftChanged(event.scrollLeft)
     } else
       event.raw match {
@@ -516,6 +515,11 @@ abstract class VirtualizedCollection[T](protected val dataSource: ListDataSource
           }
         case _ => ()
       }
+
+  private def servedScrollTop(top: Double): Unit = {
+    if (soughtRow >= 0 && !isRowMounted(soughtRow)) soughtRow = -1 // The user has gone elsewhere.
+    scrollTopProperty.set(math.max(0.0, top))
+  }
 
   /** Scrolls the viewport, in whichever browser it is. */
   private[control] def scrollViewportTo(top: Double): Unit = viewportHost.foreach(_.scrollTopTo(top))
@@ -697,8 +701,12 @@ abstract class VirtualizedCollection[T](protected val dataSource: ListDataSource
       }
     }
 
+  // Whether the viewport is as high as all its rows, and the page around it scrolls.
+  private var growsWithPage = false
+
   /** What [[observeViewportSize]] and [[scheduleViewportMeasure]] are in a page that runs on a server: the browser tells
-    * the viewport's size, and keeps what is seen of `rows` in its place when rows come or go above it.
+    * the viewport's size, and keeps what is seen of `rows` in its place when rows come or go above it. Of a viewport that
+    * nobody gave a height it tells what the window shows, as if it scrolled in one that high.
     */
   private[control] def observeServedViewport(rows: ElementComponent): Unit =
     for {
@@ -708,9 +716,11 @@ abstract class VirtualizedCollection[T](protected val dataSource: ListDataSource
       environment.dispatch {
         if (size(3) > VirtualizedCollection.TallestViewport)
           Engine.warning(
-            s"A ${getClass.getSimpleName} of a page on a server is ${size(3).round} px high in the browser and shows the first " +
-              s"${VirtualizedCollection.TallestViewport.round} px of its rows. Give it a height, so that it scrolls, or let it page."
+            s"A ${getClass.getSimpleName} of a page on a server is ${size(3).round} px high in the browser and shows " +
+              s"${VirtualizedCollection.TallestViewport.round} px of its rows. Give it or the window around it a height, or let it page."
           )
+        if (size(4) >= 0) servedScrollTop(size(4)) else if (growsWithPage) servedScrollTop(0)
+        growsWithPage = size(4) >= 0
         measureViewport(math.min(size(2), VirtualizedCollection.WidestViewport), math.min(size(3), VirtualizedCollection.TallestViewport))
       }
     })

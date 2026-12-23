@@ -38,7 +38,10 @@ class RemoteScrollingSpec extends AnyFlatSpec with Matchers {
 
     /** The numbers of the rows that the browser has. */
     def rows: Seq[Int]                                    = "Member (\\d+)\\.".r.findAllMatchIn(page.html).map(_.group(1).toInt).toSeq
-    def sized(width: Double, height: Double): Unit        = page.tells(viewport, Watch.Viewport, width, height, width, height)
+    def sized(width: Double, height: Double): Unit        = page.tells(viewport, Watch.Viewport, width, height, width, height, -1)
+
+    /** The viewport is `height` high and all its rows are in it; the window shows `seen` of it from `top` on. */
+    def grown(height: Double, seen: Double, top: Double): Unit = page.tells(viewport, Watch.Viewport, 600, height, 600, seen, top)
     def scrolls(top: Double, left: Double = 0): Unit      = page.scrolls(viewport, top, left) shouldBe true
   }
 
@@ -83,6 +86,24 @@ class RemoteScrollingSpec extends AnyFlatSpec with Matchers {
       page.batches.last.length should be < 2500
       scrolls(1e12)
       rows.last shouldBe 999
+      page.errors shouldBe empty
+    }
+
+    it should "have the rows that the window shows when it grows with the page" in {
+      val shown = new Shown(control(ListDataSource.of(members(1000))))
+      import shown.*
+      grown(1000 * height, 10 * height, 0)
+      rows.head shouldBe 0
+      rows.last should (be >= 10 and be < 40)
+      grown(1000 * height, 10 * height, 500 * height)
+      rows.head should (be > 460 and be <= 500)
+      rows.last should (be >= 510 and be < 550)
+      // Its own scrolling is none, whatever it tells.
+      scrolls(0, 0)
+      rows.last should (be >= 510 and be < 550)
+      // And then it has a height of its own.
+      sized(600, 10 * height)
+      rows.head shouldBe 0
       page.errors shouldBe empty
     }
 

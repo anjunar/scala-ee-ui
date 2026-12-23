@@ -39,9 +39,9 @@ A window's header and handles had no `touch-action`. A browser takes a finger th
 window stands still. An application's style sheet could say it; nothing in this repository did. The component says it now, as the headers of a table
 already do.
 
-## 5. Two findings of the first application
+## 5. Three findings of the first application
 
-The first application runs its pages with R7. Both were there in a page of the browser's own too:
+The first application has its pages on a server. The first two were there in a page of the browser's own too:
 
 - **A window stood 80 pixels too high**, and its header under the site's own. The site's style sheet had `position: static` for the viewport, so its
   windows lay in what was around it, and `WindowPlace` counted from the viewport. It looks for what the windows lie in now
@@ -49,12 +49,18 @@ The first application runs its pages with R7. Both were there in a page of the b
 - **A new search left the table where it had been**, in the middle of the new hits or past their end. A reload with another query begins with the first row now, one with
   the same stays (`RemoteScrollingSpec`, `controls.spec.mjs`). A sorting does what it did: the table itself goes to the top, and a sorting that is restored
   leaves the place that is restored with it.
+- **A table without a height ended after 8192 pixels.** On a phone the site lets its tables grow with the page, so the viewport is as high as all rows. The
+  server made rows for the first 8192 pixels, some 70 customers, and left the rest of the page empty, with a warning in the log that no user sees. The limit is
+  right, a browser may say any height; what was wrong is that the viewport's height is not what is seen. The player tells what the window shows of it now
+  (16.7). In Chromium, Firefox and WebKit, with 5000 rows of their own heights, scrolled by the window and by a box below a header: rows everywhere
+  that is seen and never 80 of them, down to the last, up again through rows that nobody had measured without a jerk of 2 pixels, `scrollTo`, and the same
+  place after a restart of the server (`tables.spec.mjs`, `resume.spec.mjs` in scala-ee-remote; `RemoteScrollingSpec`).
 
 ## 6. Nothing else changed
 
 | Check | Result |
 |---|---|
-| all suites on the JVM, Node.js and Scala Native, with `testFull` | 1473 passed |
+| all suites on the JVM, Node.js and Scala Native, with `testFull` | 1477 passed |
 | `tier0Check`, `tier1Check`, `scanCheck`, `sampleCheck`, `markupCheck`, `rulesCheck`, `siteCheck` | passed |
 | `npm/browser-tests` | 300 of 300: 100 tests in each of three browsers |
 | `scripts/verify-compatibility.sh` against 1.0.0, 1.1.0 and 1.1.1 | passed for every module, on the JVM and in Scala.js |

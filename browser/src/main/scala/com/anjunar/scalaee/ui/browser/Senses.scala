@@ -92,7 +92,10 @@ private[ui] object Watch {
   /** `[element]`: whether any of it is in sight. Tells 1 or 0. */
   final val Visible = 2
 
-  /** `[viewport, rows]`: as [[Size]], and what is seen of the rows stays where it is when some come or go above. */
+  /** `[viewport, rows]`: as [[Size]], and what is seen of the rows stays where it is when some come or go above. A viewport
+    * that is as high as all its rows does not scroll, but what is around it. The last number is then how much of it is
+    * above what is seen, and what is inside is as high as the window; for any other the last is -1.
+    */
   final val Viewport = 3
 
   /** `[header's content, table]`: a table's columns, which are made wider and moved, and its header, which follows the
@@ -116,9 +119,9 @@ private[ui] object Watch {
 
   /** How many numbers a report has. */
   def results(kind: Int): Int = kind match {
-    case Size | Viewport => 4
-    case Columns         => 3
-    case Window          => 5
-    case _               => 1
+    case Size              => 4
+    case Columns           => 3
+    case Viewport | Window => 5
+    case _                 => 1
   }
 }

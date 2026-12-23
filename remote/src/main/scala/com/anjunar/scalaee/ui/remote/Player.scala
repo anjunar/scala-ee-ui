@@ -266,7 +266,7 @@ private[ui] final class Player(
     Player.int(op(2)) match {
       case Protocol.Focus       => if (movesFocus(answer)) node.focus()
       case Protocol.SelectText  => if (movesFocus(answer)) node.selectText()
-      case Protocol.ScrollTop   => node.scrollTopTo(number)
+      case Protocol.ScrollTop   => if (!senses.scrollTo(node, number)) node.scrollTopTo(number)
       case Protocol.ScrollLeft  => node.scrollLeftTo(number)
       case Protocol.ScrollTopBy => node.scrollTopBy(number)
       case Protocol.Reveal      => node.reveal()
@@ -427,6 +427,9 @@ private[ui] object Player {
       * what the user is just moving.
       */
     def accepts(node: HostElement, style: String, answer: Int): Boolean = true
+
+    /** Scrolls the rows of a viewport that is as high as all of them, by what is around it; `false` for any other node. */
+    def scrollTo(node: HostElement, top: Double): Boolean = false
   }
 
   /** Without a browser nobody sees anything. */

@@ -77,7 +77,7 @@ object PageMemory {
       page.open(it.page)
       page.browser.watches.foreach { (number, watch) =>
         if (watch.kind == com.anjunar.scalaee.ui.browser.Watch.Viewport && height > 0) {
-          told += page.browser.reports(Seq(number, 980, height, 965, height))
+          told += page.browser.reports(Seq(number, 980, height, 965, height, -1))
           page.receive(told.last)
         }
       }

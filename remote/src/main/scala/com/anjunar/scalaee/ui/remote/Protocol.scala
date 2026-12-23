@@ -42,7 +42,7 @@ import java.nio.charset.StandardCharsets
 private[ui] object Protocol {
 
   /** Player and server have to be of one version. */
-  final val Version = 4
+  final val Version = 5
 
   /** `[0, parent, before, node...]`: nodes that go into `parent`, in this order, before its child `before`, or at the end
     * for 0.

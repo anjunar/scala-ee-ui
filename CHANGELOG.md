@@ -5,7 +5,7 @@ Scala EE UI follows semantic versioning from 1.0.0 ([docs/compatibility.md](docs
 ## Unreleased
 
 - **A page that runs on a server** (`scala-ee-ui-remote`, new, the first part of Scala EE Remote): the same components are
-  mounted on the JVM, each turn of the page writes what it changed as one small batch, and a player of 32 KB shows it in
+  mounted on the JVM, each turn of the page writes what it changed as one small batch, and a player of 33 KB shows it in
   the browser. It goes on over another connection where it was, and nothing is lost or done twice. Scala EE Remote carries
   the messages (ARCHITECTURE 16.2, 16.4).
 - **Islands** (`scala-ee-ui-browser`, `-browser-forms`): `island("sales-chart", HeadEntry.module("/charts.js")) { … }` is an
@@ -31,6 +31,7 @@ Scala EE UI follows semantic versioning from 1.0.0 ([docs/compatibility.md](docs
   `virtualList` and `dataGrid` scroll and load as in a browser, columns are made wider, moved and fitted, windows
   dragged and made larger, all of it in the browser while the pointer moves. The keyboard, the editors of a table's cells, the
   column menu, `comboBox` and `calendar` work there too (ARCHITECTURE 16.7).
+  One that nobody gave a height, and that the window scrolls, has the rows that the window shows.
 - **What an element tells and does** (`scala-ee-ui-browser`): `onSize { size => … }`, `onVisible { isVisible => … }`,
   `component.host.measure()`, `focus()`, `selectText()`, `scrollTo(top, left)` and `reveal()`, in a page of the browser's own
   and in one that runs on a server ([concepts](docs/guide/concepts.md)).

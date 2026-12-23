@@ -337,43 +337,115 @@ private[remote] final class WindowGestures(window: dom.html.Element, numbers: Li
   }
 }
 
-/** Keeps what is seen of `rows` in its place in `viewport` when rows come, go or turn out higher above it: most browsers do
-  * that by themselves (`overflow-anchor`), and one does not.
+/** `Watch.Viewport`: how large the viewport of a table or a list is, and what of its `rows` is seen.
+  *
+  * A viewport that nobody gave a height is as high as all its rows. It does not scroll, something around it does, mostly
+  * the window. The page hears of it as of one that is as high as the window and scrolled to where the window shows it, and
+  * `scrollTo` scrolls what is around it. So such a list has the rows that are seen, like any other.
+  *
+  * What is seen stays in its place when rows come, go or turn out higher above it: most browsers do that by themselves
+  * (`overflow-anchor`), one does not, and none for rows that something further out scrolls.
   */
-private[remote] final class RowAnchor(viewport: dom.html.Element, rows: dom.html.Element) extends Gesture {
+private[remote] final class RowViewport(viewport: dom.html.Element, rows: dom.html.Element, tell: js.Array[Double] => Unit) extends Gesture {
+  import Gesture.{exact, number, within}
+
   private var row: dom.html.Element | Null = null
   private var at                           = 0.0
+  private var last                         = js.Array[Double]()
 
-  private def topOf(element: dom.Element): Double = element.getBoundingClientRect().top - rows.getBoundingClientRect().top
+  /** What scrolls the rows if the viewport does not. */
+  private var around: dom.Element | Null   = null
 
-  /** The first row that is seen, and where in the list it is. */
+  private def topOf(element: dom.Element): Double = element.getBoundingClientRect().top
+
+  /** Where the window, or what scrolls in it, begins to show the rows. */
+  private def edge: Double =
+    if (around == null) topOf(viewport)
+    else if (around eq dom.document.documentElement) 0
+    else math.max(0, topOf(around.nn))
+
+  /** How much of the viewport is above that. */
+  private def above: Double = within(edge - topOf(viewport), 0, viewport.clientHeight - dom.window.innerHeight)
+
+  private def findAround(): Unit = {
+    around = null
+    if (viewport.clientHeight > dom.window.innerHeight && viewport.scrollHeight <= viewport.clientHeight + 1) {
+      val root          = dom.document.documentElement
+      var next: dom.Node = viewport.parentNode
+      while (around == null) next match {
+        case element: dom.Element if element ne root =>
+          val overflow = dom.window.getComputedStyle(element).overflowY
+          if ((overflow == "auto" || overflow == "scroll") && element.scrollHeight > element.clientHeight + 1) around = element
+          else next = element.parentNode
+        case _ => around = root
+      }
+    }
+  }
+
+  private def say(): Unit = {
+    val shown = viewport.getBoundingClientRect()
+    val next  = js.Array(
+      exact(shown.width), exact(shown.height), viewport.clientWidth.toDouble,
+      if (around == null) viewport.clientHeight.toDouble else dom.window.innerHeight,
+      if (around == null) -1.0 else exact(above)
+    )
+    if (next.join() != last.join()) { last = next; tell(next) }
+  }
+
+  /** Where the row is that has to stay: in the list if the viewport scrolls, and on the screen if something else does. */
+  private def placeOf(row: dom.Element): Double = if (around == null) topOf(row) - topOf(rows) else topOf(row)
+
+  /** The first row that is seen, and where it is. */
   private def remember(): Unit = {
-    val edge = viewport.getBoundingClientRect().top
-    row = null
+    val top  = edge
     var next = rows.firstElementChild
+    row = null
     while (row == null && next != null) {
-      if (next.getAttribute("aria-hidden") != "true" && next.getBoundingClientRect().bottom > edge) {
+      if (next.getAttribute("aria-hidden") != "true" && next.getBoundingClientRect().bottom > top) {
         row = next.asInstanceOf[dom.html.Element]
-        at = topOf(next)
+        at = placeOf(next)
       }
       next = next.nextElementSibling
     }
   }
 
-  private val sizes = new dom.ResizeObserver((_, _) => {
-    if (row != null && row.nn.isConnected) {
-      val distance = topOf(row.nn) - at
-      if (math.abs(distance) >= 0.5 && viewport.scrollTop > 0) viewport.scrollTop += distance
-    }
-    remember()
-  })
+  private def stay(): Unit = if (row != null && row.nn.isConnected && (around != null || RowViewport.isAnchorNeeded)) {
+    val distance = placeOf(row.nn) - at
+    if (math.abs(distance) >= 0.5)
+      if (around != null) { if (above > 0) scrollAround(distance) }
+      else if (viewport.scrollTop > 0) viewport.scrollTop += distance
+  }
+
+  private def scrollAround(distance: Double): Unit = {
+    val _ = around.asInstanceOf[js.Dynamic].scrollBy(js.Dynamic.literal(top = distance, behavior = "instant"))
+  }
+
+  private def look(): Unit = { say(); remember() }
+
+  private val sizes = new dom.ResizeObserver((_, _) => { stay(); findAround(); look() })
+  sizes.observe(viewport)
   sizes.observe(rows)
   onClose(sizes.disconnect())
-  listen[dom.Event](viewport, "scroll")(_ => remember())
+  listen[dom.Event](dom.window, "resize") { _ => findAround(); look() }
+  // Whatever scrolls: a `scroll` does not bubble, but is on its way down first.
+  listen[dom.Event](dom.document, "scroll", useCapture = true) { event =>
+    if (event.target.asInstanceOf[js.Any] eq viewport) remember()
+    else if (around != null) look()
+  }
+
+  /** Has the browser show `top` first; `false` if the viewport scrolls by itself. */
+  def scrollTo(top: Double): Boolean = {
+    findAround()
+    around != null && {
+      if (math.abs(top - above) >= 0.5)
+        scrollAround(topOf(viewport) + top - edge - number(dom.window.getComputedStyle(around.nn).getPropertyValue("scroll-padding-top"), 0))
+      true
+    }
+  }
 }
 
-private[remote] object RowAnchor {
-  lazy val isNeeded: Boolean =
+private[remote] object RowViewport {
+  private lazy val isAnchorNeeded: Boolean =
     !js.Dynamic.global.CSS.supports("overflow-anchor", "auto").asInstanceOf[Boolean]
 }
 

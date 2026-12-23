@@ -192,7 +192,7 @@ class RemoteEditorSpec extends AnyFlatSpec with Matchers {
     withClass("ui-combo-box__item").size should (be >= 7 and be < 40)
 
     // It scrolls, in its own height.
-    page.tells(element("ui-table-viewport"), Watch.Viewport, 300, 240, 285, 240)
+    page.tells(element("ui-table-viewport"), Watch.Viewport, 300, 240, 285, 240, -1)
     page.scrolls(element("ui-table-viewport"), 36 * 50)
     val item = withClass("ui-combo-box__item").find(item => page.shown(item).asInstanceOf[HostElement].renderHtml().contains("City 52")).get
     page.click(item)

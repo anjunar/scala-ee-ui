@@ -428,7 +428,8 @@ final class Screen(line: Screen.Line, frame: PageFrame = PageFrame.None) {
     def pixels(style: String) = watched.element.style(style).filter(_.endsWith("px")).flatMap(_.stripSuffix("px").trim.toDoubleOption)
     val width  = if (known == null) pixels("width").getOrElse(ScreenWidth) else known._1
     val height = if (known == null) pixels("height").getOrElse(if (watched.kind == Watch.Viewport) ScreenHeight else RowHeight) else known._2
-    Seq(width, height, width, height)
+    // Its viewports scroll by themselves.
+    Seq(width, height, width, height) ++ (if (watched.kind == Watch.Viewport) Seq(-1.0) else Nil)
   }
 
   private[testkit] def resize(element: ScreenElement, width: Double, height: Double): Unit = acting {

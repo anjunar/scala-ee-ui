@@ -17,20 +17,20 @@ private[remote] final class BrowserSenses(tell: (Int, js.Array[Double], Boolean)
   import Gesture.exact
 
   /** What the user moves by hand, and the number of the watch. */
-  private var gestures = List.empty[(Int, Gesture)]
+  private var gestures  = List.empty[(Int, Gesture)]
+  private var viewports = List.empty[(HostElement, RowViewport)]
 
   def watch(number: Int, kind: Int, nodes: List[HostElement], numbers: List[Double]): Subscription = {
     val node = nodes.head
-    def tellSize(): Subscription =
-      node.onSize(size => tell(number, js.Array(exact(size.width), exact(size.height), exact(size.innerWidth), exact(size.innerHeight)), false))
     kind match {
-      case Watch.Size     => tellSize()
+      case Watch.Size =>
+        node.onSize(size => tell(number, js.Array(exact(size.width), exact(size.height), exact(size.innerWidth), exact(size.innerHeight)), false))
       case Watch.Viewport =>
-        val sizes = tellSize()
-        if (!RowAnchor.isNeeded) sizes
-        else {
-          val anchor = new RowAnchor(element(node), element(nodes(1)))
-          Subscription.onClose { sizes.close(); anchor.close() }
+        val viewport = new RowViewport(element(node), element(nodes(1)), tell(number, _, false))
+        viewports ::= (node, viewport)
+        Subscription.onClose {
+          viewports = viewports.filter(!_._2.eq(viewport))
+          viewport.close()
         }
       case Watch.Visible      => node.onVisible(isVisible => tell(number, js.Array(if (isVisible) 1.0 else 0.0), false))
       case Watch.NaturalWidth =>
@@ -60,6 +60,8 @@ private[remote] final class BrowserSenses(tell: (Int, js.Array[Double], Boolean)
       val element = DomNodes.raw(node).asInstanceOf[dom.Element]
       !gestures.exists((number, gesture) => gesture.moves(element, style) || gesture.tells(element, style) && !knows(number, answer))
     }
+
+  override def scrollTo(node: HostElement, top: Double): Boolean = viewports.exists((viewport, rows) => (viewport eq node) && rows.scrollTo(top))
 
   private def element(node: HostElement): dom.html.Element = DomNodes.raw(node).asInstanceOf[dom.html.Element]
 }
