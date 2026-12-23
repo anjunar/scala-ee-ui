@@ -9,6 +9,8 @@ Scala EE UI follows semantic versioning from 1.0.0 ([docs/compatibility.md](docs
   ended, as in a page of the browser's own. Scala EE Remote's earlier design, which is its base again, does.
 - **The nodes of a server render can be built on** (`scala-ee-ui-ssr`): `SsrHostElement` and `SsrTextNode` are open, for a tree that lives
   on and notes what changes (ARCHITECTURE 16.11). What they open to it is the family's own (`private[ui]`), and a server render is what it was.
+- **A list on a server that ends before the place its browser is at shows its last rows.** Where the rows were higher than thought it stood
+  some rows above the end until now, and Firefox and WebKit showed that.
 
 ## 1.2.0 (2026-12-23)
 

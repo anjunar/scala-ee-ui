@@ -296,6 +296,15 @@ final class VirtualListView[T] private (
       case _                                                          => resetMeasurements()
     }
     refreshItemState()
+    showEndIfShorter()
+  }
+
+  /** A list that ends before the place its browser is at shows its last rows. The browser goes to the new end by itself,
+    * but to where the page thought it would be, and the rows there are higher or lower than that.
+    */
+  private def showEndIfShorter(): Unit = {
+    val last = renderableCount - 1
+    if (isServed && !isPaging && last >= 0 && scrollTopProperty.get > geometry.topForIndex(last)) scrollTo(last)
   }
 
   override protected def resetMeasurements(): Unit = {

@@ -24,7 +24,7 @@ class LivingTreeSpec extends AnyFlatSpec with UiSuite with Matchers {
 
   private def list(cookies: String): (Browser, VirtualListView[String]) = {
     val browser = new Browser(cookies)
-    val page    = new Page
+    val page    = new Page(browser.entries)
     Runtime.mountRoot(page, browser, UiServer.environment())
     (browser, page.list)
   }
@@ -59,16 +59,30 @@ class LivingTreeSpec extends AnyFlatSpec with UiSuite with Matchers {
     browser.viewport.scrolledTo.last shouldBe 20000.0
     browser.viewport.scrolledToRow.map(_.textContent) should contain("Entry 500")
   }
+
+  it should "show its last rows once it ends before the place that the browser is at" in {
+    val (browser, list) = this.list("")
+    browser.show(height = 400)
+    list.scrollTopProperty.set(20000)
+    browser.rows should contain("Entry 500")
+
+    browser.entries.removeRange(600, 1000)
+    browser.viewport.scrolledToRow shouldBe None
+
+    browser.entries.removeRange(40, 600)
+    browser.rows should contain("Entry 39")
+    browser.viewport.scrolledToRow.map(_.textContent) should contain("Entry 39")
+  }
 }
 
 object LivingTreeSpec {
 
-  private final class Page extends ElementComponent {
+  private final class Page(entries: ListProperty[String]) extends ElementComponent {
     val tagName: String               = "main"
     var list: VirtualListView[String] = null
 
     override def compose(): Unit = DslLayer.render(this) {
-      list = virtualList(ListDataSource.of(ListProperty((0 until 1000).map(index => s"Entry $index")*))) {
+      list = virtualList(ListDataSource.of(entries)) {
         crawlable = true
         crawlId = "kept"
         estimateHeight = 40
@@ -82,6 +96,7 @@ object LivingTreeSpec {
   private final class Browser(before: String) extends AbstractComponent with RenderRoot {
     private val container = new Element("")
     private var last      = ""
+    val entries           = ListProperty((0 until 1000).map(index => s"Entry $index")*)
 
     private[ui] def nodeParent: NodeParent                     = container
     def isBrowser: Boolean                                     = false
