@@ -15,10 +15,10 @@
 // browser/      scala-ee-ui-browser (UI2): scalajs-ui 1.1.7's browser module on the core: DOM nodes and hosts, hydration,
 //               the HTML elements and their DSL, the document head, Rendering, fetch, the mutation guard (12, 19.1)
 // ssr/          scala-ee-ui-ssr: the string nodes and the server render, renderToString(Async), the server's head sink
-// remote/       scala-ee-ui-remote (1.2): Remote's backend (16.2): the mirror of a page that runs on the server, the
+// remote/       scala-ee-ui-remote (published with 1.2 alone): Remote's backend (16.2): the mirror of a page that runs on the server, the
 //               recorder that writes its batches, the player that shows them in a browser, and a page's turns on the JVM.
 //               No module a page is made of knows it (B-UI10)
-// remote-testkit  scala-ee-ui-remote-testkit (1.2): a browser's window without a browser, which shows a page of a
+// remote-testkit  scala-ee-ui-remote-testkit (published with 1.2 alone): a browser's window without a browser, which shows a page of a
 //               server's and in which a test does what a user does (16.9). JVM
 // remote-suites the forms' suites once more on Remote's backend, with the browser's part played (16.3)
 // browser-webauthn  scala-ee-ui-browser-webauthn: 1.1.7's WebAuthn module, the passkey ceremony and its JSON
@@ -427,7 +427,7 @@ lazy val remote = projectMatrix
   .in(file("remote"))
   .withId("remote")
   .dependsOn(browser, ssr % Test, browserControls % Test, browserForms % Test, browserRouter % Test)
-  .settings(name := "scala-ee-ui-remote")
+  .settings(name := "scala-ee-ui-remote", publish / skip := true)
   .jvmPlatform(
     scalaVersions = Seq(scalaV),
     settings = browserJvm ++ browserModule ++ Seq(
@@ -446,7 +446,7 @@ lazy val remoteTestkit = projectMatrix
   .in(file("remote-testkit"))
   .withId("remote-testkit")
   .dependsOn(remote, browserControls % Test, browserForms % Test, browserRouter % Test)
-  .settings(name := "scala-ee-ui-remote-testkit")
+  .settings(name := "scala-ee-ui-remote-testkit", publish / skip := true)
   .jvmPlatform(
     scalaVersions = Seq(scalaV),
     settings = browserJvm ++ browserModule
@@ -984,12 +984,13 @@ def jvmCommand(cp: Seq[java.io.File], main: String, args: Seq[String]): Seq[Stri
   Seq(sys.props("java.home") + "/bin/java", "-Xss4m", "-cp", cp.mkString(java.io.File.pathSeparator), main) ++ args
 
 // UI8, D7: the published artifacts (docs/release.md), for the JVM and Scala.js where a module has both rows. The Scala
-// Native rows are not published (XR-UI1); samples, programs, benchmarks and the site are not either.
+// Native rows are not published (XR-UI1); samples, programs, benchmarks and the site are not either. Neither are Remote's
+// modules since 1.3: Scala EE Remote has a backend of its own, with the same names (16.11).
 lazy val publishedProjects = Seq(
   "core", "coreJS", "testkit", "testkitJS", "forms", "formsJS", "cdi", "cdiJS", "rest", "restJS",
   "browser", "browserJS", "ssr", "ssrJS", "browser-webauthn", "browser-webauthnJS", "browser-router", "browser-routerJS",
   "browser-viewport", "browser-viewportJS", "browser-controls", "browser-controlsJS", "browser-forms", "browser-formsJS",
-  "browser-testkit", "browser-testkitJS", "remote", "remoteJS", "remote-testkit",
+  "browser-testkit", "browser-testkitJS",
   "javafx", "javafx-controls", "javafx-richtext", "javafx-terminal",
   "rules"
 )

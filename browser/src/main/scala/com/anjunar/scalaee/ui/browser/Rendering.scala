@@ -38,6 +38,12 @@ object Rendering {
     if (root == null) null else root.history
   }
 
+  /** The cookies of the browser that shows `component`, if it is not this window's and the tree can ask for them. */
+  private[ui] def cookies(using component: AbstractComponent): PageCookies | Null = {
+    val root = RenderTree.root(component)
+    if (root == null) null else root.cookies
+  }
+
   def asyncContext(using component: AbstractComponent): Option[AsyncRenderContext] = {
     val root = RenderTree.root(component)
     if (root == null) None else root.asyncContext
