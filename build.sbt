@@ -727,7 +727,8 @@ lazy val sampleJavafx = projectMatrix
   )
   .jvmPlatform(scalaVersions = Seq(scalaV), settings = javafxModule)
 
-// B-UI6: the JavaFX budgets (17.2), the program of spikes/b-ui6-baseline on this port. Run through `bench/b-ui6.ps1`.
+// B-UI6: the JavaFX budgets (17.2), the program that ran on scala-jfx too. The runner that compared the two is in
+// the history up to 9d70100 (bench/, spikes/b-ui6-baseline).
 lazy val javafxBench = projectMatrix
   .in(file("javafx-bench"))
   .withId("javafx-bench")
@@ -928,7 +929,7 @@ lazy val scanCheck   = taskKey[Unit]("5.3, 18.4: the class-file scan of the core
 lazy val sampleCheck  = taskKey[Unit]("22.4: the sample's check program on the JVM and Node.js")
 lazy val markupCheck  = taskKey[Unit]("B-UI3 for the statements and a whole document: S1's corpus on this kernel, compared with 1.1.7's markup")
 lazy val markupBench  = taskKey[Unit]("A-UI4 on Node.js: S1's server-render benchmark on this kernel")
-lazy val benchClasspath = taskKey[File]("B-UI6: writes the bench's class path to target/b-ui6/port.cp, for bench/b-ui6.ps1")
+lazy val benchClasspath = taskKey[File]("B-UI6: writes the bench's class path to target/b-ui6/port.cp")
 lazy val tier1Check   = taskKey[Unit]("Tier 1 for the browser's string backend on Node.js and the JVM (18.1); the DOM and the hydrating backend run in the Playwright suite")
 lazy val rulesPrepare = taskKey[Unit]("rulesCheck, step 1: the fixtures' inputs copied into rules/fixtures/work")
 lazy val rulesCompare = taskKey[Unit]("rulesCheck, step 3: the rewritten fixtures compared with their expected files")

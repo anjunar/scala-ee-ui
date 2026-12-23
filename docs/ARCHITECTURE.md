@@ -2130,6 +2130,9 @@ Since 1.1 `TaskApi` is one trait for both sides (A-U6, 11.4; E-UI16): `@Path` wi
 
 ## Appendix A — Evidence
 
+The throwaway code and the raw logs behind the finished phases, `spikes/`, `pilot/`, `bench/` and most of `u0/results/`, are no longer in
+the repository. They are in its history up to [`9d70100`](https://github.com/anjunar/scala-ee-ui/tree/9d70100662065bb44668c3de2ede5b84a28c1fcf); the reports stay.
+
 | Id | Kind | What | Where |
 |---|---|---|---|
 | E-UI0 | rec | The owner's request of 2026-12-07 in short, his correction in his words, the coordinator's brief, and this project's reading | `docs/evidence/E-UI0-owner-request.md` |

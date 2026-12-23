@@ -3,7 +3,7 @@
 scala-jfx's sources are the JavaFX modules of Scala EE UI: `scala-ee-ui-javafx` (core), `-javafx-controls`,
 `-javafx-richtext` and `-javafx-terminal`. Its own kernel is replaced by the shared one, so an application changes in
 two steps: the first makes it build again, the second, optional and line by line, makes it read better. JCommander
-went this way (`pilot/jcommander.patch`, 23 files; its 127 tests, its bean check and its native image pass as before).
+went this way ([its patch](https://github.com/anjunar/scala-ee-ui/blob/9d70100/pilot/jcommander.patch), 23 files; its 127 tests, its bean check and its native image pass as before).
 
 ## 1. To build again
 

@@ -23,16 +23,6 @@ node_modules
 /u0/scalajs-ui-1.1.7-scala39/
 /u0/scala-reflect-1.1.5-scala39/
 
-# UI3's copies of JCommander: the unchanged baseline and the pilot; the pilot's change is pilot/jcommander.patch
-/pilot/jcommander/
-/pilot/jcommander-baseline/
-# UI8's copies of scalajs-ember 1.0.4 (85a0b74, git archive): the unchanged baseline and the pilot; the change is pilot/ember.patch
-/pilot/ember/
-/pilot/ember-baseline/
-# UI8's copies of anjunar-stack (7ea314cd, git archive): the application's pilot; the change is pilot/anjunar-stack.patch.
-# The folder keeps the repository's name: its build refers to itself as ../anjunar-stack.
-/pilot/anjunar-stack/
-/pilot/anjunar-stack-baseline/
 rules/fixtures/work/
 site/target/
 site/dist/
