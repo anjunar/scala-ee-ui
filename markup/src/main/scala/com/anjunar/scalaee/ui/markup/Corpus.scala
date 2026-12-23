@@ -32,7 +32,7 @@ import scala.concurrent.{ExecutionContext, Future}
 
 /** B-UI3 for the statements (UI2, step 4): S1's corpus of trees and mutations (A-UI3), on the 2.0 kernel. Every step
   * prints the server render's markup; the lines are compared with 1.1.7's (`markup/golden/markup-1.1.7.txt`, printed by
-  * the same corpus compiled against 1.1.7's core in `spikes/s1-cursor`).
+  * the same corpus compiled against 1.1.7's core in `spikes/s1-cursor`, in the history up to 9d70100).
   *
   * The corpus is S1's, line for line, where the 2.0 API allows: state is Scala EE Property's (`removeAt` for 1.x's
   * `remove(index)`, `removeRange` for `remove(index, count)`, `insert(0, _)` for `prepend`), `foreachIndexed` hands a
