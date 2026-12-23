@@ -27,8 +27,7 @@ later version, it raises the others to that version too.
 |---|---|---|
 | `scala-ee-ui-core`, `-testkit`, `-forms`, `-cdi`, `-rest` (JVM, Scala.js) | yes | MiMa and TASTy-MiMa (JVM), TASTy-MiMa (Scala.js) |
 | `scala-ee-ui-browser`, `-ssr`, `-browser-webauthn`, `-browser-router`, `-browser-viewport`, `-browser-controls`, `-browser-forms`, `-browser-testkit` (Scala.js; since 1.2 the JVM) | yes | TASTy-MiMa (Scala.js); MiMa and TASTy-MiMa (JVM) from the baseline 1.2.0 on |
-| `scala-ee-ui-remote` (JVM, Scala.js; since 1.2) | yes: `LivePage`, `RemoteProtocolException`, and for a display `LivePageView` with `Handover` (its `Senses`, `Protocol` and gestures are not); the rest is `private[ui]`, and the protocol between server and player is no API, both come from one version | as the row above, from the baseline 1.2.0 on |
-| `scala-ee-ui-remote-testkit` (JVM; since 1.2) | yes: `Screen` | MiMa and TASTy-MiMa, from the baseline 1.2.0 on |
+| `scala-ee-ui-remote`, `-remote-testkit` (1.2 alone) | not published since 1.3, and so without a promise: Scala EE Remote has a backend of its own (ARCHITECTURE 16.11) | nothing |
 | `scala-ee-ui-javafx`, `-javafx-controls`, `-javafx-richtext`, `-javafx-terminal` (JVM) | yes | MiMa and TASTy-MiMa |
 | `scala-ee-ui-rules` (Scala 2.13) | no binary API: an application names the rule `ScalaEeUi` in its Scalafix configuration and compiles nothing against it; the rule's name and what it rewrites are the promise | `rulesCheck` |
 

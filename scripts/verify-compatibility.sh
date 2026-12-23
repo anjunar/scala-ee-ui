@@ -5,9 +5,9 @@
 #
 # Checked: the published libraries, their JVM rows with MiMa and TASTy-MiMa (core, testkit, forms, cdi, rest, the four
 # JavaFX modules, and from the baseline 1.2.0 on, their first release for the JVM, the eight browser modules) and their
-# Scala.js rows with TASTy-MiMa (core, testkit, forms, cdi, rest and the eight browser modules). Both rows of remote and
-# the one of remote-testkit from the baseline 1.2.0 on, their first release. The rule set
-# scala-ee-ui-rules is no API (build.sbt, "The API check of the family").
+# Scala.js rows with TASTy-MiMa (core, testkit, forms, cdi, rest and the eight browser modules). Not checked: remote and
+# remote-testkit, which 1.2.0 alone has published, and the rule set scala-ee-ui-rules, which is no API (build.sbt, "The
+# API check of the family").
 #
 # 1. Each baseline is built from the tag v<version>. Without the tag:
 #    - while this checkout's version (version.sbt) is not above the baseline (1.0.0-SNAPSHOT, or 1.0.0 on the release
@@ -146,11 +146,6 @@ if above "$newest" 1.1.99; then
 fi
 js=(coreJS testkitJS formsJS cdiJS restJS browserJS ssrJS browser-webauthnJS browser-routerJS browser-viewportJS
     browser-controlsJS browser-formsJS browser-testkitJS)
-# Remote's backend is there since 1.2.
-if above "$newest" 1.1.99; then
-  jvm+=(remote remote-testkit)
-  js+=(remoteJS)
-fi
 checks=()
 for p in "${jvm[@]}"; do checks+=("$p/mimaReportBinaryIssues"); done
 for p in "${jvm[@]}" "${js[@]}"; do checks+=("$p/tastyMiMaReportIssues"); done

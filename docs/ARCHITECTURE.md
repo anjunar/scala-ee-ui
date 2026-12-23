@@ -203,8 +203,8 @@ All **[P]**. Artifacts are `scala-ee-ui-*`, packages `com.anjunar.scalaee.ui.*`.
 | `scala-ee-ui-ssr` | Scala.js on Node.js; since 1.2 the JVM and a native image | browser | The string backend, `renderToString`, the asynchronous render, the incoming request | |
 | `scala-ee-ui-browser-router`, `-viewport`, `-controls`, `-forms`, `-webauthn` | Scala.js; since 1.2 the JVM, as the browser module | browser (and forms) | scalajs-ui's modules of the same names, as 2.0 keeps them (2.0, 4.1). The router has the page contracts since 1.2 (12.7). The controls hold the contract of a remotely loaded list (pages, changes, loader) without HTTP (UI2, D11). The browser's forms are controls on the neutral forms since UI4; scala-reflect has left the build **[V]** (E-UI12) | The REST loader of a remote list |
 | `scala-ee-ui-browser-testkit` | Scala.js; since 1.2 the JVM | browser | Test nodes and a test root for the browser modules' suites on Node.js and the JVM; a hydration is tested in the Playwright suite instead (UI2, D10) | |
-| `scala-ee-ui-remote` | JVM and Scala.js, since 1.2 | browser | Remote's backend (16.2): the mirror of a page that runs on a server, the recorder that writes its batches, the player that shows them in a browser, the turns of a page on the JVM | What carries the messages, the runtime and its client, which are the member `scala-ee-remote`'s |
-| `scala-ee-ui-remote-testkit` | JVM and Scala.js, since 1.2 | remote | `Screen`: a browser's window that is none, which shows a page that runs on a server and does what a user does (16.9) | A test framework, a connection |
+| `scala-ee-ui-remote` | JVM and Scala.js, published with 1.2 alone (16.11) | browser | Remote's backend (16.2): the mirror of a page that runs on a server, the recorder that writes its batches, the player that shows them in a browser, the turns of a page on the JVM | What carries the messages, the runtime and its client, which are the member `scala-ee-remote`'s |
+| `scala-ee-ui-remote-testkit` | JVM and Scala.js, published with 1.2 alone (16.11) | remote | `Screen`: a browser's window that is none, which shows a page that runs on a server and does what a user does (16.9) | A test framework, a connection |
 | `scala-ee-ui-javafx` | JVM, native image | core, `scala-ee-property-javafx`, `javafx-graphics` | The JavaFX backend, stage and scene, layouts, text, image, shapes, the capability DSL, the FX dispatcher | Controls |
 | `scala-ee-ui-javafx-controls` | JVM, native image | javafx, `javafx-controls` | The controls, cell hosts, dialogs | |
 | `scala-ee-ui-android` | JVM class files for ART | core; the Android SDK at compile time only | The Android backend on `android.view`, `android.widget` and `android.app`; the activity host; the main-looper dispatcher | AndroidX |
@@ -1648,14 +1648,14 @@ A browser says what it likes, and a page is there for many (Scala EE Remote's AR
 
 ### 16.11 A backend of its own
 
-Scala EE Remote went back to its earlier design on 2026-12-23 **[D]**: the first answer is HTML with everything on it, and a program of 9 KB takes that over. It does not record operations and play them (16.2). Its nodes are those of a server render, each of which also knows what its browser has been told, and they come from its own repository. It speaks this module's words, `EventRule`, `Watch`, `PageHistory`, so the components are the same in both, and needed two things more **[V]**:
+Scala EE Remote went back to its earlier design on 2026-12-23 **[D]**: the first answer is HTML with everything on it, and a program of 15 KB takes that over. It does not record operations and play them (16.2). Its nodes are those of a server render, each of which also knows what its browser has been told, and they come from its own repository. It speaks this module's words, `EventRule`, `Watch`, `PageHistory`, so the components are the same in both, and needed two things more **[V]**:
 
 - **The string backend's nodes are open.** `SsrHostElement` and `SsrTextNode` are classes that another may build on, and what a tree that lives on reads of them, its children, attributes and styles, is `private[ui]`. A server render makes these classes themselves and costs what it did.
 - **`RenderRoot.cookies`**, the cookies of the browser that shows the tree, if the tree can ask for them. A list with `crawlable` keeps its place in one, and does it on every page that has a keeper. In a page of 16.2 there is none, and a list begins at its top there, as before.
 
 A list that is told to go to a row says so to its viewport, `scrollTopTo(row)`. The answer of a backend that has none of its own is to bring the row into sight, as before; one that has puts it under the upper edge, where it is in a page of the browser's own.
 
-The module `scala-ee-ui-remote` and Scala EE Remote's `scala-ee-remote` have the same package and names of classes in common, and cannot be on one class path.
+The module `scala-ee-ui-remote` and Scala EE Remote's `scala-ee-remote` have the same package and names of classes in common, and cannot be on one class path. Remote keeps the package, since it implements what is `private[ui]` here. So `scala-ee-ui-remote` and `scala-ee-ui-remote-testkit` are published no more from 1.3 on **[D]** (2026-12-23); 1.2.0 stays on Maven Central for Remote 0.9.0. The modules are still in the build, where the markup check and a benchmark use them.
 
 ---
 
@@ -2229,4 +2229,4 @@ E-UI0 to E-UI4 are no experiments; E-UI5 to E-UI16 and E-UI20 to E-UI30 are, and
 | 0.28 | 2026-12-23 | 1.2 on the branch `remote` (E-UI30): status; the module `scala-ee-ui-remote-testkit`; 16.9 new, a page in a test: `Screen`; 16.10 new, what a page on a server guards against; Appendix A E-UI30 |
 | 0.29 | 2026-12-23 | 1.2 on the branch `remote` (E-UI30, 5): status; 16.7, a table without a height on a page on a server |
 | 0.30 | 2026-12-23 | 1.2: the branch `remote` is merged into `master`, where a second Remote of 2026-12-22 (drafts 0.21 and 0.22 there) was taken out before; what it had corrected in every page stays: status |
-| 0.31 | 2026-12-23 | 1.3: status; 16.11 new, a backend of its own: the open nodes of the string backend, `RenderRoot.cookies`, `scrollTopTo` with a row |
+| 0.31 | 2026-12-23 | 1.3: status; 16.11 new, a backend of its own: the open nodes of the string backend, `RenderRoot.cookies`, `scrollTopTo` with a row; `scala-ee-ui-remote` and its test kit are published no more (4, 16.11) |

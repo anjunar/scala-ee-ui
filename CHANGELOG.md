@@ -12,6 +12,9 @@ Scala EE UI follows semantic versioning from 1.0.0 ([docs/compatibility.md](docs
 - **A list on a server that ends before the place its browser is at shows its last rows.** Where the rows were higher than thought it stood
   some rows above the end until now, and Firefox and WebKit showed that.
 - **A table from right to left in a page on a server begins at its right edge**, and not at its last columns.
+- **`scala-ee-ui-remote` and `scala-ee-ui-remote-testkit` are published no more.** 1.2.0 is their only version, for Scala EE Remote 0.9.0,
+  and an application that has these stays with 1.2. What comes after 0.9 has a backend of its own under the same package and names, so
+  the two must not be on one class path (ARCHITECTURE 16.11).
 
 ## 1.2.0 (2026-12-23)
 
