@@ -91,9 +91,11 @@ private[browser] final class JsonReader(text: String) {
   }
 
   private def number(): Double = {
-    val number = JsonReader.Number.findPrefixOf(text.substring(at)).getOrElse(fail("a value"))
-    at += number.length
-    number.toDouble
+    // Where it stands: a copy of the rest for each number would make a long list of numbers slow.
+    val number = JsonReader.Number.matcher(text).region(at, text.length)
+    if (!number.lookingAt()) fail("a value")
+    at = number.end
+    number.group.toDouble
   }
 
   private def word(name: String, value: Any): Any = {
@@ -120,5 +122,5 @@ private[browser] final class JsonReader(text: String) {
 }
 
 private[browser] object JsonReader {
-  private val Number = "-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?".r
+  private val Number = "-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?".r.pattern
 }

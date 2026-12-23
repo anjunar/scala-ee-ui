@@ -31,9 +31,11 @@ private final class VirtualListCell[T](
       if (slot.item.isEmpty) addClass("ui-virtual-list-cell-loading")
       setAttribute("data-item-index", slot.index.toString)
       style {
-        position = "absolute"
-        left = "0"
-        top = owner.slotTopProperty(slot.index)
+        if (!owner.isServed) {
+          position = "absolute"
+          left = "0"
+          top = owner.slotTopProperty(slot.index)
+        }
         width = "100%"
         minHeight = owner.slotMinHeightProperty
         boxSizing = "border-box"
@@ -63,11 +65,20 @@ private final class VirtualListCell[T](
           observer.disconnect()
         })
       }
+    } else if (owner.isServed) {
+      owner.registerCell(this)
+      onSizeHandler { size =>
+        toldHeight = size.height
+        owner.rowMeasured(slot.index, this, size.height, owner.estimateHeightProperty.get)
+      }
     }
+
+  /** What the browser of a page on a server told last. */
+  private var toldHeight = 0.0
 
   /** The current rendered height, for the list to read back after it discarded its measurements. */
   private[virtuallist] def measuredHeight: Option[Double] =
-    domElement.map(heightOf).filter(_ > 0)
+    (if (owner.isServed) Some(toldHeight) else domElement.map(heightOf)).filter(_ > 0)
 
   private def heightOf(element: dom.html.Element): Double = element.offsetHeight.toDouble
 

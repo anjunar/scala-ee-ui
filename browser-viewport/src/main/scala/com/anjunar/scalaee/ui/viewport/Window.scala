@@ -11,7 +11,7 @@ import com.anjunar.scalaee.ui.html.Div
 import com.anjunar.scalaee.ui.html.Div.div
 import com.anjunar.scalaee.ui.html.TextComponent.text
 import com.anjunar.scalaee.ui.browser.UiEvent
-import com.anjunar.scalaee.ui.browser.{DomNodes, Rendering}
+import com.anjunar.scalaee.ui.browser.{DomNodes, EventRule, Rendering, Watch, WindowPlace}
 import com.anjunar.scalaee.ui.html.ElementComponent
 import com.anjunar.scalaee.property.Subscription
 import org.scalajs.dom
@@ -49,7 +49,8 @@ final class Window(conf: Viewport.WindowConf) extends ElementComponent {
       // Activate before a descendant's click handler can open another window. A bubbling click
       // would otherwise bring this parent back over the window that was just created.
       on("pointerdown") { _ => Viewport.touchWindow(conf) }
-      on("keydown") { _ => Viewport.touchWindow(conf) }
+      // Where the focus is, the keys are: a page on a server need not hear of each.
+      if (!isServed) on("keydown") { _ => Viewport.touchWindow(conf) }
       on("focusin") { _ => Viewport.touchWindow(conf) }
       onClick { _ => conf.onClick.foreach(_(this)) }
 
@@ -58,8 +59,9 @@ final class Window(conf: Viewport.WindowConf) extends ElementComponent {
 
         div {
           classes = Seq("ui-window__header")
+          letFingersDrag()
 
-          on("pointerdown") { event =>
+          if (!isServed) on("pointerdown") { event =>
             startDrag(event)
           }
 
@@ -75,8 +77,7 @@ final class Window(conf: Viewport.WindowConf) extends ElementComponent {
               classes = Seq("material-icons", "ui-window__chrome-button")
               buttonType("button")
 
-              onClick { event =>
-                event.stopPropagation()
+              on("click", EventRule.stop) { _ =>
                 conf.onClose.foreach(_(this))
                 conf.closeBehavior match {
                   case Viewport.WindowCloseBehavior.Remove => Viewport.closeWindow(conf)
@@ -105,7 +106,8 @@ final class Window(conf: Viewport.WindowConf) extends ElementComponent {
         ).foreach { case (name, horizontal, vertical) =>
           div {
             classes = Seq("ui-window__handle", s"ui-window__handle--$name")
-            on("pointerdown") { event => startResize(event, horizontal, vertical) }
+            letFingersDrag()
+            if (!isServed) on("pointerdown") { event => startResize(event, horizontal, vertical) }
           }
         }
       }
@@ -137,7 +139,42 @@ final class Window(conf: Viewport.WindowConf) extends ElementComponent {
         stopResize()
         stopDrag()
       })
+    } else if (isServed) {
+      own(Subscription.onClose { placing.close(); conf.place = _ => () })
+      conf.place = letBrowserPlace
+      letBrowserPlace(conf.leftPx.get)
     }
+
+  /** A finger here moves the window. Else the browser takes it for one that scrolls the page. */
+  private def letFingersDrag()(using part: Div): Unit = part.setStyle("touch-action", "none")
+
+  /** Whether the page runs on a server and a browser shows it, which then moves the window by itself. */
+  private lazy val isServed: Boolean = !Rendering.isBrowser(using this) && Rendering.isLive(using this)
+
+  private var placing: Subscription = Subscription.empty
+
+  /** The browser places the window, keeps it in sight and lets the user move it, and tells where it is by then. */
+  private def letBrowserPlace(offset: Double): Unit = {
+    def flag(is: Boolean): Double = if (is) 1.0 else 0.0
+    placing.close()
+    placing = host.watch(
+      Watch.Window,
+      Nil,
+      List(flag(!conf.userPositioned), flag(conf.placement == Viewport.WindowPlacement.Centered), offset, flag(conf.autoHeight))
+    ) { told =>
+      environment.dispatch {
+        // The browser shows them already.
+        List("left", "top", "width", "height").zip(told).foreach { (name, length) =>
+          if (name != "height" || !conf.autoHeight) host.showsStyle(name, s"${length.round}px")
+        }
+        conf.leftPx.set(told(0))
+        conf.topPx.set(told(1))
+        conf.widthProperty.set(told(2))
+        if (!conf.autoHeight) conf.heightProperty.set(told(3))
+        if (told(4) != 0) conf.userPositioned = true
+      }
+    }
+  }
 
   // The window's element in a browser render; none on a server.
   private def element: Option[dom.HTMLElement] =
@@ -191,8 +228,8 @@ final class Window(conf: Viewport.WindowConf) extends ElementComponent {
         val startY      = pointer.clientY.toDouble
         val startLeft   = conf.leftPx.get
         val startTop    = conf.topPx.get
-        val startWidth  = conf.widthProperty.get.min(1600.0).min(viewportWidth - 16.0)
-        val startHeight = conf.heightProperty.get.min(1024.0)
+        val startWidth  = conf.widthProperty.get.min(WindowPlace.Widest).min(viewportWidth - 2 * WindowPlace.Margin)
+        val startHeight = conf.heightProperty.get.min(WindowPlace.Highest)
         val pointerId   = pointer.pointerId
 
         val moveListener: js.Function1[dom.PointerEvent, Unit] = next =>
@@ -200,13 +237,13 @@ final class Window(conf: Viewport.WindowConf) extends ElementComponent {
             val dx    = next.clientX.toDouble - startX
             val dy    = next.clientY.toDouble - startY
             val width = horizontal match {
-              case -1 => (startWidth - dx).max(360.0).min(startLeft + startWidth - 8.0)
-              case 1  => (startWidth + dx).max(360.0).min(viewportWidth - startLeft - 8.0)
+              case -1 => (startWidth - dx).max(WindowPlace.Smallest).min(startLeft + startWidth - WindowPlace.Margin)
+              case 1  => (startWidth + dx).max(WindowPlace.Smallest).min(viewportWidth - startLeft - WindowPlace.Margin)
               case _  => startWidth
             }
             val height = vertical match {
-              case -1 => (startHeight - dy).max(360.0)
-              case 1  => (startHeight + dy).max(360.0)
+              case -1 => (startHeight - dy).max(WindowPlace.Smallest)
+              case 1  => (startHeight + dy).max(WindowPlace.Smallest)
               case _  => startHeight
             }
             if (horizontal != 0) {

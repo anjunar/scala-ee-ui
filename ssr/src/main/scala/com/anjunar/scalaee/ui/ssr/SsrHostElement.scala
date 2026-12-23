@@ -2,6 +2,7 @@ package com.anjunar.scalaee.ui.ssr
 
 import com.anjunar.scalaee.ui.browser.{
   CommentNode,
+  HostChecks,
   HostElement,
   HostMutationGuard,
   HtmlText,
@@ -16,7 +17,7 @@ import scala.collection.mutable
 
 final class SsrHostElement(val tagName: String) extends HostElement, SsrNode {
   // The root's host has no name and is never written itself (renderChildrenHtml).
-  if (tagName.nonEmpty) Checks.tagName(tagName)
+  if (tagName.nonEmpty) HostChecks.tagName(tagName)
 
   private val attrs      = new FewEntries[String]
   private val styles     = new FewEntries[String]
@@ -26,7 +27,7 @@ final class SsrHostElement(val tagName: String) extends HostElement, SsrNode {
 
   def setAttribute(name: String, value: String): Unit = {
     if (attrs.get(name).contains(value)) return
-    Checks.attributeName(name)
+    HostChecks.attributeName(name)
     HostMutationGuard.checkWrite(this)
     attrs(name) = value
   }
@@ -59,7 +60,7 @@ final class SsrHostElement(val tagName: String) extends HostElement, SsrNode {
   /** As `style.setProperty`: a name or a value that is not one declaration's is ignored, and what was set stays. */
   def setStyle(name: String, value: String): Unit = {
     HostMutationGuard.checkWrite(this)
-    if (Checks.isStyleName(name) && Checks.isStyleValue(value)) styles(name) = value
+    if (HostChecks.isStyleName(name) && HostChecks.isStyleValue(value)) styles(name) = value
   }
   def style(name: String): Option[String] = styles.get(name)
   def removeStyle(name: String): Unit     = {

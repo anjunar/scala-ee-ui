@@ -9,8 +9,6 @@ import com.anjunar.scalaee.ui.dsl.DslLayer
 import com.anjunar.scalaee.ui.dsl.DslLayer.render
 import com.anjunar.scalaee.ui.html.ElementComponent
 import com.anjunar.scalaee.ui.html.EventDsl.on
-import org.scalajs.dom
-
 
 class Input(val name: String, val standalone: Boolean = false)
     extends ElementComponent,
@@ -32,19 +30,10 @@ class Input(val name: String, val standalone: Boolean = false)
 
       setAttribute("name", name)
 
-      on("input") { event =>
-        val next = event.raw match {
-          case domEvent: dom.Event =>
-            domEvent.target match {
-              case input: dom.HTMLInputElement => Option(input.value).getOrElse("")
-              case _                           => nativeValue
-            }
-          case _ => nativeValue
-        }
-
+      on("input") { _ =>
         if (editableProperty.get) {
           dirtyProperty.set(true)
-          value.set(Option(next).getOrElse(""))
+          value.set(nativeValue)
         } else {
           setProperty("value", value.get)
         }
@@ -69,6 +58,8 @@ class Input(val name: String, val standalone: Boolean = false)
     }
   }
 
+  override def isSecret: Boolean = super.isSecret || Input.isSecret(attribute("type"), attribute("autocomplete"))
+
   override protected def setPlaceholder(text: String): Unit =
     setAttribute("placeholder", Option(text).getOrElse(""))
 
@@ -83,6 +74,14 @@ class Input(val name: String, val standalone: Boolean = false)
 
 object Input {
   export Editable.{editable, editable_=, editableProperty}
+
+  /** What a browser keeps for itself, too: passwords, codes that are good for once, and a card's data. */
+  private def isSecret(kind: Option[String], autocomplete: Option[String]): Boolean =
+    kind.exists(_.equalsIgnoreCase("password")) ||
+      autocomplete.exists { text =>
+        val token = text.trim.toLowerCase
+        token == "one-time-code" || token.endsWith("-password") || token.startsWith("cc-")
+      }
 
   private[forms] val stringToken: TypeToken[String] = summon[TypeToken[String]]
 

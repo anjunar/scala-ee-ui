@@ -2,17 +2,21 @@ package com.anjunar.scalaee.ui.control.table
 
 import com.anjunar.scalaee.ui.html.Div
 import com.anjunar.scalaee.ui.control.DomElements
-import com.anjunar.scalaee.property.{Subscriptions, Subscription}
+import com.anjunar.scalaee.property.{ReadOnlyProperty, Subscriptions, Subscription}
+import com.anjunar.scalaee.ui.browser.{EventRule, Keys}
 import org.scalajs.dom
 import scala.scalajs.js
 import scala.util.control.NonFatal
 
-/** Pointer capture owns only the gesture; Runtime owns the eventual component move. */
+/** Pointer capture owns only the gesture; Runtime owns the eventual component move. Sorting needs no
+  * browser: a click on the header, or `Enter` and Space while it has the focus.
+  */
 private[table] final class TableColumnReorderGesture[S](
     table: TableView[S],
     column: TableColumn[S, ?],
     header: Div,
     sort: Boolean => Boolean,
+    sortKeys: ReadOnlyProperty[EventRule],
     browser: Boolean
 ) extends Subscription {
   private var closed             = false
@@ -32,24 +36,27 @@ private[table] final class TableColumnReorderGesture[S](
   )
   subscriptions += (header.onDisposable("click") { event =>
     if (suppressClick) { event.preventDefault(); event.stopPropagation(); suppressClick = false }
-    else
-      event.raw match {
-        case click: dom.MouseEvent if !click.defaultPrevented && click.button == 0 =>
-          sort(click.shiftKey)
-        case _ => ()
-      }
+    else if (!event.isPrevented && event.button <= 0) { val _ = sort(event.shift) }
   })
+  subscriptions += (header.onDisposable("keydown", sortKeys) { event => val _ = sort(event.shift) })
   subscriptions += (column.reorderableProperty.onChange((_, _) => finish()))
   subscriptions += (table.visibleLeafColumns.onChange((_, _) => finish()))
+  if (table.isServed) {
+    // The browser of a page on a server does it by itself ([[Watch.Columns]]), but for what the keyboard says.
+    header.setAttribute("data-ui-column", table.numberOf(column).toString)
+    subscriptions += (column.reorderableProperty.observe { isReorderable =>
+      if (isReorderable) header.setAttribute("data-ui-moves", "") else header.removeAttribute("data-ui-moves")
+    })
+    subscriptions += (header.onDisposable("keydown", TableColumnReorderGesture.MoveKeys) { event =>
+      if (event.alt && event.shift && column.reorderable) moveBy(if (event.key == "ArrowLeft") -1 else 1)
+    })
+  }
+  private def moveBy(distance: Int): Unit = {
+    val _ = table.moveColumn(column, table.getVisibleLeafIndex(column) + table.horizontalColumnDelta(distance))
+  }
   if (browser) {
     subscriptions += (header.onDisposable("keydown") { event =>
       event.raw match {
-        case key: dom.KeyboardEvent
-            if !key.defaultPrevented && !key.isComposing && !key.repeat &&
-              !key.altKey && !key.ctrlKey && !key.metaKey &&
-              (key.key == "Enter" || key.key == " ") &&
-              key.target == DomElements.element(header).orNull =>
-          if (sort(key.shiftKey)) { event.preventDefault(); event.stopPropagation() }
         case key: dom.KeyboardEvent
             if key.altKey && key.shiftKey &&
               (key.key == "ArrowLeft" || key.key == "ArrowRight") =>
@@ -57,11 +64,7 @@ private[table] final class TableColumnReorderGesture[S](
           event.stopPropagation()
           if (column.reorderable) {
             finish()
-            table.moveColumn(
-              column,
-              table.getVisibleLeafIndex(column) +
-                table.horizontalColumnDelta(if (key.key == "ArrowLeft") -1 else 1)
-            )
+            moveBy(if (key.key == "ArrowLeft") -1 else 1)
           }
         case _ => ()
       }
@@ -147,4 +150,11 @@ private[table] final class TableColumnReorderGesture[S](
     }
   def isClosed: Boolean   = closed
   def skipPending(): Unit = ()
+}
+
+private[table] object TableColumnReorderGesture {
+  val SortKeys: EventRule = Keys("Enter", " ").plain.noRepeat.onlySelf.prevent.stop
+
+  /** With Alt and Shift. */
+  val MoveKeys: EventRule = Keys("ArrowLeft", "ArrowRight").onlySelf
 }

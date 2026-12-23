@@ -1,30 +1,33 @@
 package com.anjunar.scalaee.ui.control.virtualized
 
 import com.anjunar.scalaee.ui.control.data.ListDataSource
-import com.anjunar.scalaee.ui.browser.{Engine, Rendering}
-import com.anjunar.scalaee.ui.control.KeyboardEvents
+import com.anjunar.scalaee.ui.browser.{Css, Engine, HostElement, Rendering, UiEvent, Watch}
 import com.anjunar.scalaee.ui.component.AbstractComponent
 import com.anjunar.scalaee.ui.browser.UrlScope
 import com.anjunar.scalaee.ui.html.ClassDsl.classes
-import com.anjunar.scalaee.ui.html.EventDsl.{on, onClick}
+import com.anjunar.scalaee.ui.html.StyleDsl.{css, style}
+import com.anjunar.scalaee.ui.html.EventDsl.on
 import com.anjunar.scalaee.ui.html.Anchor.{anchor, href}
 import com.anjunar.scalaee.ui.statement.when
 import com.anjunar.scalaee.ui.html.Div
 import com.anjunar.scalaee.ui.html.Div.div
 import com.anjunar.scalaee.ui.html.TextComponent.text
 import com.anjunar.scalaee.ui.control.data.RemoteListDataSource
-import com.anjunar.scalaee.ui.browser.UiEvent
+import com.anjunar.scalaee.ui.browser.{EventRule, Keys}
 import com.anjunar.scalaee.ui.control.DomElements
 import com.anjunar.scalaee.ui.html.ElementComponent
 import com.anjunar.scalaee.property.{Subscriptions, Subscription, ListProperty, Property}
 import org.scalajs.dom
 
+import scala.collection.mutable
 import scala.concurrent.Future
 import scala.scalajs.js
 import scala.concurrent.ExecutionContext
 import com.anjunar.scalaee.ui.control.data.RemoteListChange
 import com.anjunar.scalaee.ui.control.data.RemoteSort
-import com.anjunar.scalaee.property.ReadOnlyProperty
+import com.anjunar.scalaee.property.{ReadOnlyProperty, computed}
+import com.anjunar.scalaee.ui.i18n.{LocaleFallback, RuntimeMessage}
+
 abstract class VirtualizedCollection[T](protected val dataSource: ListDataSource[T])
     extends ElementComponent {
 
@@ -74,10 +77,19 @@ abstract class VirtualizedCollection[T](protected val dataSource: ListDataSource
   protected var viewportMeasureScheduled = false
   private var viewportMeasureFrame       = 0
   protected var browserRendering         = false
+
   protected var hydrating                = false
   protected var initialScrollIndex       = -1
   protected var urlPagingStatePresent    = false
   private var displayModeConfigured      = false
+
+  /** Whether its pages are turned and loaded: in a browser, and on a server for a page that a browser shows. */
+  protected def live: Boolean = browserRendering || Rendering.isLive(using this)
+
+  /** Whether the page runs on a server while a browser shows it, which tells the page how large everything is and how far
+    * it is scrolled, and scrolls when the page wants it to (ARCHITECTURE 16.7). Asked from `compose` on.
+    */
+  private[control] final lazy val isServed: Boolean = !browserRendering && Rendering.isLive(using this)
 
   /** The item list as a remote list, or null.
     */
@@ -123,7 +135,13 @@ abstract class VirtualizedCollection[T](protected val dataSource: ListDataSource
     } else renderableCount
 
   protected def pagedVisibleRange: Boolean =
-    isPaging && !((!browserRendering || hydrating) && crawlWindow.nonEmpty && !urlPagingStatePresent)
+    isPaging && !showsCrawlWindow
+
+  /** Whether the crawl state decides the rows, which then do not move: in a server render, and while a browser claims
+    * its nodes. A page on a server that a browser shows turns its pages.
+    */
+  private def showsCrawlWindow: Boolean =
+    (!live || hydrating) && crawlWindow.nonEmpty && !urlPagingStatePresent
 
   protected def layoutIndex(index: Int): Int =
     if (pagedVisibleRange) math.max(0, index - pageStart) else index
@@ -150,7 +168,8 @@ abstract class VirtualizedCollection[T](protected val dataSource: ListDataSource
     mode match {
       case Some("scroll") => configureDisplayMode(CollectionDisplayMode.Scrolling)
       case Some("page")   => configureDisplayMode(CollectionDisplayMode.Paging)
-      case _              => ()
+      // As in a browser, which begins with a page only because the server's render has one.
+      case _ => if (isServed && !displayModeConfigured) displayModeProperty.set(CollectionDisplayMode.Scrolling)
     }
 
     if (!isPaging && offset > 0) {
@@ -175,12 +194,17 @@ abstract class VirtualizedCollection[T](protected val dataSource: ListDataSource
         case _ => pageStart + pageSize < renderableCount
       }
 
-  protected def pageStatusProperty: ReadOnlyProperty[String] =
-    itemStateRevisionProperty.map { _ =>
-      val total = pageCount(displayItemCount)
-      if (total == 0) "No items"
-      else s"Page ${math.min(pageIndexProperty.get + 1, total)} of $total"
+  protected def pageStatusProperty: ReadOnlyProperty[String] = {
+    val runtime = environment.i18n
+    computed {
+      val _       = itemStateRevisionProperty()
+      val total   = pageCount(displayItemCount)
+      val message =
+        if (total == 0) PagingTexts.empty
+        else PagingTexts.page(math.min(pageIndexProperty.get + 1, total), total)
+      runtime.resolver.resolve(message, LocaleFallback(runtime.trackedLocale))
     }
+  }
 
   protected def setPage(index: Int): Unit = {
     setPageOffset(math.max(0, index) * pageSize)
@@ -224,19 +248,24 @@ abstract class VirtualizedCollection[T](protected val dataSource: ListDataSource
     * links through every page. Hydration claims it unchanged, since the browser still pages until
     * hydration completes. Then [[enableDefaultBrowserScrolling]] switches to scrolling and the
     * footer is removed. An explicit paging choice (DSL, bridge or `<key>.mode=page`) keeps it.
+    *
+    * In a page that runs on a server nothing has to be claimed, and there is no pager where there is but one page.
     */
   protected def renderPagingFooter(
       cssPrefix: String
   )(using AbstractComponent): Unit =
-    when(displayModeProperty.map(_ == CollectionDisplayMode.Paging)) {
+    when(
+      if (isServed) itemStateRevisionProperty.map(_ => hasPreviousPage || hasNextPage)
+      else displayModeProperty.map(_ == CollectionDisplayMode.Paging)
+    ) {
       div {
         classes = Seq(s"$cssPrefix-footer", "ui-virtualized-footer")
-        renderPagingControl("Previous", pageDelta = -1)
+        renderPagingControl(PagingTexts.previous, pageDelta = -1)
         div {
           classes = Seq("ui-virtualized-page-status")
           text(pageStatusProperty) {}
         }
-        renderPagingControl("Next", pageDelta = 1)
+        renderPagingControl(PagingTexts.next, pageDelta = 1)
       }
     }
 
@@ -248,7 +277,7 @@ abstract class VirtualizedCollection[T](protected val dataSource: ListDataSource
     * prevents the navigation and pages in place instead. Only a disabled link has no href, which is
     * what the stylesheets key on through `aria-disabled`.
     */
-  private def renderPagingControl(label: String, pageDelta: Int)(using
+  private def renderPagingControl(label: RuntimeMessage, pageDelta: Int)(using
       parent: AbstractComponent
   ): Unit =
     anchor(label) { link ?=>
@@ -275,23 +304,17 @@ abstract class VirtualizedCollection[T](protected val dataSource: ListDataSource
 
       link.own(itemStateRevisionProperty.observe(_ => updateState()))
 
-      if (browserRendering) {
-        def activate(event: UiEvent): Unit = {
-          event.preventDefault()
-          if (enabled) setPageOffset(offset)
-        }
+      if (live) {
+        def activate(): Unit = if (enabled) setPageOffset(offset)
 
-        onClick(activate)
+        on("click", EventRule.prevent)(_ => activate())
         // role="button" promises Space activation; by itself a link only activates on Enter.
-        on("keydown") { event =>
-          if (KeyboardEvents.isPlain(event) && KeyboardEvents.key(event).contains(" "))
-            activate(event)
-        }
+        on("keydown", Keys(" ").plain.prevent)(_ => activate())
       }
     }
 
   protected def requestPageLoad(start: Int, end: Int): Unit =
-    if (browserRendering) {
+    if (live) {
       currentRemoteItems match {
         case null                                                                       => ()
         case remote if remote.errorProperty.get.nonEmpty                                => ()
@@ -398,12 +421,25 @@ abstract class VirtualizedCollection[T](protected val dataSource: ListDataSource
 
   protected def handleRemoteItemsChange(change: RemoteListChange[T]): Unit = {
     change match {
-      case RemoteListChange.Reset()       => resetMeasurements()
+      case RemoteListChange.Reset()       =>
+        resetMeasurements()
+        if (Option(currentRemoteItems).exists(_.isOtherQuery)) toFirstRow()
       case RemoteListChange.Structural(_) => resetMeasurements()
       case _                              => ()
     }
     bumpRemoteState()
     refreshItemState()
+  }
+
+  /** Where the user was in one answer is nowhere in another one. */
+  private def toFirstRow(): Unit = if (live && !hydrating) {
+    initialScrollIndex = -1
+    soughtRow = -1
+    pageIndexProperty.set(0)
+    if (scrollTopProperty.get != 0.0) {
+      scrollTopProperty.set(0.0)
+      scrollViewportTo(0.0)
+    }
   }
 
   // --- observers -----------------------------------------------------------
@@ -448,7 +484,7 @@ abstract class VirtualizedCollection[T](protected val dataSource: ListDataSource
         // A known empty result is already loaded. Only bootstrap sources that may still have
         // items; otherwise mounting a preloaded empty page repeats the route's request.
         if (
-          browserRendering && remote.loadedLength == 0 &&
+          live && remote.loadedLength == 0 &&
           !remote.totalCountProperty.get.contains(0) &&
           !remote.loadingProperty.get && remote.errorProperty.get.isEmpty
         ) discardResult(remote.reload())
@@ -464,6 +500,32 @@ abstract class VirtualizedCollection[T](protected val dataSource: ListDataSource
   ): Unit = ()
 
   // --- scrolling and measurement ------------------------------------------
+
+  /** What the viewport's `scroll` tells. */
+  private[control] def scrolled(event: UiEvent): Unit =
+    if (isServed) {
+      if (!growsWithPage) servedScrollTop(event.scrollTop)
+      onScrollLeftChanged(event.scrollLeft)
+    } else
+      event.raw match {
+        case raw: dom.Event =>
+          raw.currentTarget match {
+            case element: dom.html.Element => updateScrollState(element)
+            case _                         => ()
+          }
+        case _ => ()
+      }
+
+  private def servedScrollTop(top: Double): Unit = {
+    if (soughtRow >= 0 && !isRowMounted(soughtRow)) soughtRow = -1 // The user has gone elsewhere.
+    scrollTopProperty.set(math.max(0.0, top))
+  }
+
+  /** Scrolls the viewport, in whichever browser it is. */
+  private[control] def scrollViewportTo(top: Double): Unit = viewportHost.foreach(_.scrollTopTo(top))
+
+  private[control] def viewportHost: Option[HostElement] =
+    Option(viewportComponent).flatMap(_.hostNodeOption).collect { case host: HostElement => host }
 
   protected def updateScrollState(element: dom.html.Element): Unit = {
     scrollTopProperty.set(element.scrollTop)
@@ -544,7 +606,7 @@ abstract class VirtualizedCollection[T](protected val dataSource: ListDataSource
     * This appeared identically in afterCompose of all three controls: a ResizeObserver on the
     * viewport plus a window resize listener, both targeting scheduleViewportMeasure.
     */
-  protected def observeViewportSize(): Unit = {
+  protected def observeViewportSize(): Unit = if (browserRendering) {
     own(Subscription.onClose {
       if (viewportMeasureFrame != 0) dom.window.cancelAnimationFrame(viewportMeasureFrame)
       viewportMeasureFrame = 0
@@ -564,6 +626,105 @@ abstract class VirtualizedCollection[T](protected val dataSource: ListDataSource
     own(Subscription.onClose(dom.window.removeEventListener("resize", listener)))
   }
 
+  // --- rows of a page on a server ------------------------------------------
+
+  // There the rows stand one below the other, between two empty boxes in place of all the others. A row that turns out
+  // higher than was thought moves those below it at once, without an answer of the page's, and a scroll changes two
+  // heights and not every row's distance from the top.
+  private val spaceBefore = Property(0.0)
+  private val spaceAfter  = Property(0.0)
+
+  /** The rows, and in a page that runs on a server the space before and after them. */
+  private[control] def renderRows(rows: AbstractComponent ?=> Unit)(using AbstractComponent): Unit = {
+    def space(height: Property[Double]): Unit = div {
+      style { css("height", height.map(Css.px)) }
+      summon[Div].setAttribute("aria-hidden", "true")
+    }
+    if (isServed) space(spaceBefore)
+    rows
+    if (isServed) space(spaceAfter)
+  }
+
+  /** How high everything before the first row shown and after the last is. */
+  private[control] def setSpaces(before: Double, after: Double): Unit = {
+    spaceBefore.set(math.max(0.0, before))
+    spaceAfter.set(math.max(0.0, after))
+  }
+
+  // What the browser measures of many rows comes in one message, and is taken as one.
+  private val rowMeasurements      = mutable.LinkedHashMap.empty[Int, (AnyRef, Double)]
+  private val rowMeasurementsCount = Property(0)
+
+  /** The browser has measured the row at `index`, which was thought to be `estimate` high. What it says is a stranger's
+    * word: rows without a height would all have to be there at once.
+    */
+  private[control] def rowMeasured(index: Int, row: AnyRef, height: Double, estimate: Double): Unit = if (height > 0) {
+    rowMeasurements.update(index, (row, math.max(height, estimate / 8)))
+    rowMeasurementsCount.set(rowMeasurementsCount.get + 1)
+  }
+
+  /** Hands `take` the measured rows, by index, whenever there are some. */
+  private[control] def onRowsMeasured(take: Vector[(Int, AnyRef, Double)] => Unit): Unit =
+    own(rowMeasurementsCount.onChange { (_, _) =>
+      val measured = rowMeasurements.iterator.map { case (index, (row, height)) => (index, row, height) }.toVector
+      rowMeasurements.clear()
+      if (measured.nonEmpty && !isDisposed) take(measured)
+    })
+
+  // How high the rows before the one that is scrolled to are is known when they are there. The browser brings that row
+  // into sight then, and once more when it is no longer a placeholder.
+  private var soughtRow = -1
+
+  /** Whether there is a row for `index`. Asked on a page that runs on a server. */
+  private[control] def isRowMounted(index: Int): Boolean = false
+
+  /** Brings the row at `index` into sight as soon as it is there; `row` is what is there now. */
+  private[control] def seekRow(index: Int, row: Option[ElementComponent]): Unit = if (isServed) {
+    soughtRow = index
+    row.foreach(rowMounted(index, _))
+  }
+
+  private[control] def rowMounted(index: Int, row: ElementComponent): Unit = if (index == soughtRow) {
+    if (itemAt(index).nonEmpty) soughtRow = -1
+    row.hostNodeOption.collect { case host: HostElement => host }.foreach(_.reveal())
+  }
+
+  private var isRemeasuring = false
+
+  /** Has the rows measured once more after their heights were forgotten: the browser tells only what changes. */
+  private[control] def remeasureServed(measure: => Unit): Unit =
+    if (!isRemeasuring) {
+      isRemeasuring = true
+      environment.dispatcher.execute { () =>
+        isRemeasuring = false
+        if (!isDisposed) environment.run("measured rows")(measure)
+      }
+    }
+
+  // Whether the viewport is as high as all its rows, and the page around it scrolls.
+  private var growsWithPage = false
+
+  /** What [[observeViewportSize]] and [[scheduleViewportMeasure]] are in a page that runs on a server: the browser tells
+    * the viewport's size, and keeps what is seen of `rows` in its place when rows come or go above it. Of a viewport that
+    * nobody gave a height it tells what the window shows, as if it scrolled in one that high.
+    */
+  private[control] def observeServedViewport(rows: ElementComponent): Unit =
+    for {
+      viewport <- viewportHost
+      surface  <- rows.hostNodeOption.collect { case host: HostElement => host }
+    } own(viewport.watch(Watch.Viewport, List(surface), Nil) { size =>
+      environment.dispatch {
+        if (size(3) > VirtualizedCollection.TallestViewport)
+          Engine.warning(
+            s"A ${getClass.getSimpleName} of a page on a server is ${size(3).round} px high in the browser and shows " +
+              s"${VirtualizedCollection.TallestViewport.round} px of its rows. Give it or the window around it a height, or let it page."
+          )
+        if (size(4) >= 0) servedScrollTop(size(4)) else if (growsWithPage) servedScrollTop(0)
+        growsWithPage = size(4) >= 0
+        measureViewport(math.min(size(2), VirtualizedCollection.WidestViewport), math.min(size(3), VirtualizedCollection.TallestViewport))
+      }
+    })
+
   /** Continuously measures a header element's height and writes it to `target`. The three controls
     * differ only in which element and property they provide.
     */
@@ -571,7 +732,12 @@ abstract class VirtualizedCollection[T](protected val dataSource: ListDataSource
       header: AbstractComponent | Null,
       target: Property[Double]
   ): Unit =
-    domElement(header).foreach { element =>
+    if (isServed) header match {
+      case header: ElementComponent =>
+        header.onSizeHandler(size => if (math.abs(target.get - size.height) > 0.5) target.set(size.height))
+      case _ => ()
+    }
+    else domElement(header).foreach { element =>
       val measure = () => {
         val value = math.max(0.0, element.offsetHeight.toDouble)
         if (math.abs(target.get - value) > 0.5) target.set(value)
@@ -598,7 +764,7 @@ abstract class VirtualizedCollection[T](protected val dataSource: ListDataSource
     * would not be reproducible. Only the else branch differs and belongs to geometry.
     */
   protected def visibleRange(total: Int): (Int, Int) =
-    if ((!browserRendering || hydrating) && crawlWindow.nonEmpty && !urlPagingStatePresent) {
+    if (showsCrawlWindow) {
       val (offset, limit) = crawlWindow.get
       val start           = math.min(offset, total)
       (start, math.min(total, start + limit))
@@ -613,6 +779,13 @@ abstract class VirtualizedCollection[T](protected val dataSource: ListDataSource
   protected def crawlWindow: Option[(Int, Int)] = None
 
   // --- loading more --------------------------------------------------------
+
+  /** Loads what the visible range lacks: the page wherever pages are turned, the rows around a scroll position only
+    * where somebody scrolls.
+    */
+  protected def loadVisible(start: Int, end: Int): Unit =
+    if (isPaging) requestPageLoad(start, end)
+    else if (live) requestLazyLoadIfNecessary(start, end)
 
   /** Runs prefetching for the visible range.
     *
@@ -634,11 +807,14 @@ abstract class VirtualizedCollection[T](protected val dataSource: ListDataSource
           total,
           math.max(pageFrom + 1, ((requestTo + pageSize - 1) / pageSize) * pageSize)
         )
+        // What is there at either end is not asked for again: its rows would be made once more, under the user's hands.
+        var from = pageFrom
+        var to   = pageTo
+        while (from < to && remote.isRangeLoaded(from, from + 1)) from += 1
+        while (from < to && remote.isRangeLoaded(to - 1, to)) to -= 1
         // Deduplication belongs to RemoteListProperty: identical requests share a Future there. The
         // control need not keep bookkeeping for them.
-        if (pageTo > pageFrom && !remote.isRangeLoaded(pageFrom, pageTo)) {
-          discardResult(remote.ensureRangeLoaded(pageFrom, pageTo))
-        }
+        if (from < to) discardResult(remote.ensureRangeLoaded(from, to))
       case remote if canStillGrow =>
         val threshold = math.max(1, prefetchItemsProperty.get / 2)
         if (remote.loadedLength == 0) discardResult(remote.reload())
@@ -655,4 +831,13 @@ abstract class VirtualizedCollection[T](protected val dataSource: ListDataSource
     result.recover { case _ => () }(using ExecutionContext.parasitic)
     ()
   }
+}
+
+private[control] object VirtualizedCollection {
+
+  /** More than the largest screen shows: a page on a server makes no more rows, however high the browser says it is. */
+  final val TallestViewport = 8192.0
+
+  /** And no more columns of a grid. */
+  final val WidestViewport = 16384.0
 }

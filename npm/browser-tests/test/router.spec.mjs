@@ -111,3 +111,28 @@ test('a nested route claims its resolved parent and adopts its pending child', a
     text: 'parentchild', parentKept: true, childReplaced: true, loading: false,
   });
 });
+
+test('a page that is left gives way to the one it was opened from, as that was', async ({ page }) => {
+  const root = page.locator('#root');
+  const at = () => page.evaluate(() => location.pathname + location.search);
+  await page.evaluate(() => {
+    history.replaceState(null, '', '/list?q=ada');
+    routerFixtures.open(document.querySelector('#root'), '/list?q=ada');
+    routerFixtures.go('/item?id=1');
+  });
+  await expect(root).toHaveText('/item as /item?id=1');
+  const length = await page.evaluate(() => history.length);
+  // Twice, before the browser has gone.
+  await page.evaluate(() => { routerFixtures.leave('/list'); routerFixtures.leave('/list'); });
+  await expect(root).toHaveText('/list as /list?q=ada');
+  expect(await at()).toBe('/list?q=ada');
+  await page.evaluate(() => history.forward());
+  await expect(root).toHaveText('/item as /item?id=1');
+  expect(await page.evaluate(() => history.length)).toBe(length);
+  // From elsewhere, or for another search than it was: its entry becomes that page.
+  await page.evaluate(() => routerFixtures.leave('/list?q=bob'));
+  await expect(root).toHaveText('/list as /list?q=bob');
+  expect(await page.evaluate(() => history.length)).toBe(length);
+  await page.evaluate(() => history.back());
+  await expect(root).toHaveText('/list as /list?q=ada');
+});

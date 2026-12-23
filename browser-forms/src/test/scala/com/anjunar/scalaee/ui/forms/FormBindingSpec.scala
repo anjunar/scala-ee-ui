@@ -1,9 +1,7 @@
 package com.anjunar.scalaee.ui.forms
 
-import com.anjunar.scalaee.ui.ssr.{SsrRoot, UiServer}
 import com.anjunar.scalaee.ui.component.{AbstractComponent, Runtime}
 import com.anjunar.scalaee.reflection.TypeToken
-import com.anjunar.scalaee.ui.browser.testkit.UiSuite
 import com.anjunar.scalaee.ui.forms.Form.form
 import com.anjunar.scalaee.ui.forms.Input.input
 import org.scalatest.flatspec.AnyFlatSpec
@@ -11,20 +9,18 @@ import org.scalatest.matchers.should.Matchers
 
 import scala.compiletime.testing.typeCheckErrors
 
-class FormBindingSpec extends AnyFlatSpec with UiSuite with Matchers {
+class FormBindingSpec extends AnyFlatSpec with FormSuite with Matchers {
 
   "A form binding" should "fail loudly in development mode when a field name does not exist" in {
     val account = new Account()
 
     val failure = the[FormBindingException] thrownBy {
-      Runtime.mountRoot(
+      newPage().mount(
         new BindingRoot({
           form(account) {
             input("mail") {} // the model calls it "email"
           }
-        }),
-        new SsrRoot(),
-        UiServer.environment()
+        })
       )
     }
 
@@ -50,21 +46,20 @@ class FormBindingSpec extends AnyFlatSpec with UiSuite with Matchers {
     val account         = new Account()
     account.age.set(36)
 
-    val root = Runtime.mountRoot(
+    val page = newPage()
+    val root = page.mount(
       new BindingRoot({
         form(account) {
           ageInput = input(_.age) {}
         }
-      }),
-      new SsrRoot(),
-      UiServer.environment()
+      })
     )
 
     ageInput.value.get shouldBe "36"
-    ageInput.value.set("37")
+    page.enter(ageInput, "37")
     account.age.get shouldBe 37
 
-    ageInput.value.set("thirty")
+    page.enter(ageInput, "thirty")
     account.age.get shouldBe 37
     ageInput.validate() shouldBe false
     ageInput.messages.get shouldBe Vector("Enter a whole number")
@@ -80,14 +75,12 @@ class FormBindingSpec extends AnyFlatSpec with UiSuite with Matchers {
 
   it should "refuse a field written by name whose holder has another type" in {
     val failure = the[FormBindingException] thrownBy {
-      Runtime.mountRoot(
+      newPage().mount(
         new BindingRoot({
           form(new Account()) {
             input("age") {}
           }
-        }),
-        new SsrRoot(),
-        UiServer.environment()
+        })
       )
     }
 
@@ -98,15 +91,13 @@ class FormBindingSpec extends AnyFlatSpec with UiSuite with Matchers {
     val account = new Account()
 
     val failure = the[FormBindingException] thrownBy {
-      Runtime.mountRoot(
+      newPage().mount(
         new BindingRoot({
           form(account) {
             input("email") {}
             input("email") {}
           }
-        }),
-        new SsrRoot(),
-        UiServer.environment()
+        })
       )
     }
 
@@ -129,14 +120,12 @@ class FormBindingSpec extends AnyFlatSpec with UiSuite with Matchers {
     var formular: Form[Account] = null
     val account                 = new Account()
 
-    val root = Runtime.mountRoot(
+    val root = newPage().mount(
       new BindingRoot({
         formular = form(account) {
           input("email") {}
         }
-      }),
-      new SsrRoot(),
-      UiServer.environment()
+      })
     )
 
     formular.validateBindings() shouldBe empty
@@ -150,14 +139,12 @@ class FormBindingSpec extends AnyFlatSpec with UiSuite with Matchers {
     val account                 = new Account()
     account.email.set("ada@example.org")
 
-    val root = Runtime.mountRoot(
+    val root = newPage().mount(
       new BindingRoot({
         formular = form(account) {
           emailInput = input("email") {}
         }
-      }),
-      new SsrRoot(),
-      UiServer.environment()
+      })
     )
 
     emailInput.value.get shouldBe "ada@example.org"

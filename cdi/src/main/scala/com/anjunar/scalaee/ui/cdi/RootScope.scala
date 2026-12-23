@@ -37,11 +37,18 @@ object RootScope:
     * handler of the page sees it as a dispatched task does. Where a request is already active, the page joins it.
     */
   def page(container: Instance[Any]): RootScope =
-    val controller = container.select[RequestContextController].get
-    val activated  = controller.activate()
+    val controller = container.select[RequestContextController].handle
+    val activated  = controller.get.activate()
     new PageScope(controller, activated)
 
-  private final class PageScope(controller: RequestContextController, activated: Boolean) extends RootScope:
+  /** The end of a request that `controller` began. The container holds a controller until it is destroyed, and a server
+    * begins one for each page.
+    */
+  private[cdi] def end(controller: Instance.Handle[RequestContextController]): Unit =
+    try controller.get.deactivate()
+    finally controller.destroy()
+
+  private final class PageScope(controller: Instance.Handle[RequestContextController], activated: Boolean) extends RootScope:
     private var closed                                                  = false
     def run[T](body: => T): T                                           = body
     def executionContext(underlying: ExecutionContext): ExecutionContext = underlying
@@ -49,7 +56,7 @@ object RootScope:
     def close(): Unit =
       if !closed then
         closed = true
-        if activated then controller.deactivate()
+        if activated then end(controller) else controller.destroy()
 
 /** The scopes of server renders (12.3; UI5, D2). Made where no request is active, at start-up: it captures that empty
   * state, and each render's first turn runs inside it, so that a render never joins the request of the turn that started
@@ -61,8 +68,9 @@ final class RenderScopes(container: Instance[Any]):
   /** A render's scope: a request context activated inside the empty state and captured with it. */
   def begin(): RootScope =
     empty.run {
-      val controller = container.select[RequestContextController].get
-      if !controller.activate() then
+      val controller = container.select[RequestContextController].handle
+      if !controller.get.activate() then
+        controller.destroy()
         throw new IllegalStateException(
           "A request context was active where RenderScopes was made; make it where no request is active (12.3, F18)."
         )
@@ -70,7 +78,7 @@ final class RenderScopes(container: Instance[Any]):
     }
 
 /** A render's request: every task it is given runs inside the snapshot its first turn captured (2.0, 10.3; E-UI8). */
-private final class RenderScope(controller: RequestContextController, snapshot: Contexts.Snapshot) extends RootScope:
+private final class RenderScope(controller: Instance.Handle[RequestContextController], snapshot: Contexts.Snapshot) extends RootScope:
   private var closed = false
 
   def run[T](body: => T): T = snapshot.run(body)
@@ -91,4 +99,4 @@ private final class RenderScope(controller: RequestContextController, snapshot: 
   def close(): Unit =
     if !closed then
       closed = true
-      snapshot.run(controller.deactivate())
+      snapshot.run(RootScope.end(controller))

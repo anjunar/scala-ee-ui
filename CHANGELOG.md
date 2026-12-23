@@ -4,6 +4,72 @@ Scala EE UI follows semantic versioning from 1.0.0 ([docs/compatibility.md](docs
 
 ## Unreleased
 
+- **A page that runs on a server** (`scala-ee-ui-remote`, new, the first part of Scala EE Remote): the same components are
+  mounted on the JVM, each turn of the page writes what it changed as one small batch, and a player of 33 KB shows it in
+  the browser. It goes on over another connection where it was, and nothing is lost or done twice. Scala EE Remote carries
+  the messages (ARCHITECTURE 16.2, 16.4).
+- **Islands** (`scala-ee-ui-browser`, `-browser-forms`): `island("sales-chart", HeadEntry.module("/charts.js")) { … }` is an
+  element that a program of its own fills in the browser, with `give` for its properties and `on` for its events, in every
+  page and also in one that runs on a server; `islandInput` is one as a field of a form. `IslandElement.define` is the
+  program's side in Scala.js ([concepts](docs/guide/concepts.md), ARCHITECTURE 16.8). `UiEvent.detail` is the text that an
+  event of an element's own brings, `HeadEntry.module` and `HeadEntry.styleSheet` are new.
+- **A page on a server in a test** (`scala-ee-ui-remote-testkit`, new): `Screen` shows such a page without a browser and does what a
+  user does, `screen.field("Name").enter("Ada")`, `screen.button("Save").click()`. Scala EE Remote's test kit connects the two
+  (ARCHITECTURE 16.9).
+- **Styles of elements work under `style-src 'self'`** (`scala-ee-ui-browser`): a page in the browser sets them by the style's own
+  interface instead of the attribute, which a strict policy refuses.
+- **Windows are dragged with a finger** (`scala-ee-ui-browser-viewport`): the header and the handles of a window say `touch-action: none`. Without a
+  style sheet that said it, the browser took the finger for one that scrolls the page.
+- **Another search begins with its first row** (`scala-ee-ui-browser-controls`): `RemoteListProperty.reload` with another query brings a table, a list or a
+  grid back to its top, and to its first page if it pages. A reload of the same query stays where it is, as before. A source of one's own says it with
+  `RemoteListDataSource.isOtherQuery`.
+- **Fixed: windows in a viewport without a position** (`position: static` in an application's style sheet) were put as far off as the viewport
+  is from the top of the page.
+- **Fixed: each server render left some 700 bytes behind** (`scala-ee-ui-cdi`): the container kept the controller of its request until the
+  server ended. `RootScope.page` and `RenderScopes.begin` give it back now.
+- **Tables, windows and menus on a page on a server** (`scala-ee-ui-browser-controls`, `-viewport`, `-forms`): `tableView`,
+  `virtualList` and `dataGrid` scroll and load as in a browser, columns are made wider, moved and fitted, windows
+  dragged and made larger, all of it in the browser while the pointer moves. The keyboard, the editors of a table's cells, the
+  column menu, `comboBox` and `calendar` work there too (ARCHITECTURE 16.7).
+  One that nobody gave a height, and that the window scrolls, has the rows that the window shows.
+- **What an element tells and does** (`scala-ee-ui-browser`): `onSize { size => … }`, `onVisible { isVisible => … }`,
+  `component.host.measure()`, `focus()`, `selectText()`, `scrollTo(top, left)` and `reveal()`, in a page of the browser's own
+  and in one that runs on a server ([concepts](docs/guide/concepts.md)).
+- **A table's rows and cells are lighter**: the table tells them what concerns them, and they no longer follow it each by
+  itself. On a server, a page with 50 rows takes 1.0 MB where it took 2.5.
+- **Fixed: the keys of `calendar`** left the focus on the wrong day when they led into another month, and **the menu of a
+  table's columns** did not take the focus when it opened.
+- **A table that loads asks for the missing rows only.** It asked again for the ones it had beside them and made them a second
+  time, a moment after they had appeared. A `RemoteLoader` gets other values of `index` and `limit` than before.
+- **The pager is left out where a page on a server has one page of rows or none.**
+- **A page on a server goes to addresses** (`scala-ee-ui-remote`): its router drives the browser's address, history and
+  scrolling, its `DocumentHead` the title and the head of the document, and it has the browser load a file
+  (`LivePage.download`). `PageFrame` says what becomes of it where the page is shown (ARCHITECTURE 16.5).
+- **`Router.back`, and routes that keep their page** (`scala-ee-ui-browser-router`): `Router.back(path)` leaves a form for
+  the list it was opened from, searched and scrolled as it was, or replaces it where it was opened from elsewhere.
+  `Route.lasting("/orders/*")(load)` loads one page for all addresses below it, which follows the address in
+  `UrlScope.changes` ([concepts](docs/guide/concepts.md)).
+- **A page remembers for the one that follows it** (`scala-ee-ui-core`, `-forms`, `-browser-forms`): where a page's root has a
+  `PageMemory`, as with Scala EE Remote, a form over a model gives what was entered and not saved to the form of the page that is
+  built again, and says so in the form; `remembered("customer.tab", Tab.Contacts)` does it for any other value. A record that has
+  changed meanwhile is shown as it is, and the user decides. Passwords, codes and card data stay out, as does what says
+  `Control.secret()`. `form("name", model)` tells two forms over one type apart, `Form.saved()` is for one that stays open. In
+  every other page nothing changes ([concepts](docs/guide/concepts.md), ARCHITECTURE 12.9, 16.6).
+- **The pager speaks the page's language** (`scala-ee-ui-browser-controls`): "Previous", "Next", "No items" and "Page 1 of 3" are
+  `i18n` messages, `PagingTexts.translations` has them in German. Without a translation they are what they were.
+- **Listeners say beforehand what they want** (`scala-ee-ui-browser`): `on("keydown", Keys("ArrowDown").plain
+  .ignoreInside(EventRule.Fields).prevent) { … }`, `on("click", PrimaryClick.prevent) { … }`, a rule that follows a
+  property, `declare("submit", EventRule.prevent)` without a handler, and `onWindow`. The browser prevents and stops at
+  once, which a page that runs on a server needs; `UiEvent` tells key, modifiers, button, position, value and checked
+  without the browser's types. `debounce`, `throttle` and `oneAtATime` say how often. `on(name) { … }` with `preventDefault()` stays as it was for pages in the browser
+  ([concepts](docs/guide/concepts.md), ARCHITECTURE 16.3).
+- **Keyboard, router links, sorting and form fields without a browser's event**: `tabs`, `carousel`, `calendar`, the
+  pager, `comboBox`, a table's header, `routerLink`, `drawer`, `overlay`, `form` and `input` run on a page on a server too.
+  A key or click inside a field keeps its meaning only when that field is inside the control: an element around the
+  control that matches no longer counts.
+- **Lists turn their pages without a browser**: a `tableView`, `virtualList` or `dataGrid` on a page that a browser
+  shows and a server runs loads and shows the page asked for, by the pager, by `pageIndexProperty` and by
+  `pageSizeProperty`. `Rendering.isLive` tells a component whether its handlers run, `isBrowser` whether there is a DOM.
 - **The answers a page was rendered from travel with it** (`scala-ee-ui-rest`): `PageAnswers`, a filter of the JAX-RS
   client, keeps what the calls of a server render were answered, `embedIn` puts it into the document, and in the browser
   `PageAnswers.inPage()` answers the same calls from there while the page is taken over. No request goes out twice, and
@@ -20,6 +86,9 @@ Scala EE UI follows semantic versioning from 1.0.0 ([docs/compatibility.md](docs
   image, renders the pages itself, many at once, with the markup that Node.js writes, and the browser hydrates it. A
   page's sources need no change; its own futures get `environment.executionContext`
   ([getting started](docs/guide/getting-started.md), ARCHITECTURE 12.5).
+- **Trees share no reactive value**: many forms that a server on the JVM renders at once no longer break each other. The
+  locale of `I18nRuntime.Identity` and the empty violations of a control were holders that all trees registered with, from
+  several threads (ARCHITECTURE 12.5).
 - **`UiDispatcher.turn`** runs code as a turn of a tree's UI thread, for code that changes a tree from outside. Mounting
   and unmounting a root take a turn themselves.
 - **`UriComponent`** (`scala-ee-ui-browser`) encodes and decodes a part of a URL as JavaScript's `encodeURIComponent`

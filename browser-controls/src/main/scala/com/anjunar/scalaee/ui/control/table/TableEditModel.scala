@@ -206,7 +206,7 @@ final class TableEditModel[S] private[table] (val tableView: TableView[S]) {
 
   private[table] def cellEditableChanged(cell: TableCell[S, ?]): Unit = session match {
     case current: Session[?]
-        if !cell.editableProperty.get && current.row == cell.indexProperty.get &&
+        if !cell.isEditableNow && current.row == cell.shownIndex &&
           (current.column eq cell.tableColumn) =>
       cancelInternal(TableEditCancelReason.CellUnavailable)
     case _ => ()
@@ -221,9 +221,9 @@ final class TableEditModel[S] private[table] (val tableView: TableView[S]) {
     */
   private[table] def cellDisposed(cell: TableCell[S, ?]): Unit = session match {
     case current: Session[?]
-        if current.row == cell.indexProperty.get && (current.column eq cell.tableColumn) &&
+        if current.row == cell.shownIndex && (current.column eq cell.tableColumn) &&
           Option(cell.tableRow).exists(row =>
-            row.itemProperty.get.asInstanceOf[AnyRef] eq current.rowValue.asInstanceOf[AnyRef]
+            row.shownItem.asInstanceOf[AnyRef] eq current.rowValue.asInstanceOf[AnyRef]
           ) =>
       cancelInternal(
         if (tableView.isDisposed) TableEditCancelReason.Disposed

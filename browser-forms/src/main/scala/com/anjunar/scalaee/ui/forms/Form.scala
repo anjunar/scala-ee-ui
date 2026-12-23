@@ -7,7 +7,8 @@ import com.anjunar.scalaee.ui.context.Context
 import com.anjunar.scalaee.ui.dsl.DslLayer
 import com.anjunar.scalaee.ui.dsl.DslLayer.render
 import com.anjunar.scalaee.ui.html.ElementComponent
-import com.anjunar.scalaee.ui.html.EventDsl.on
+import com.anjunar.scalaee.ui.html.EventDsl.declare
+import com.anjunar.scalaee.ui.browser.EventRule
 import com.anjunar.scalaee.ui.forms.Form.FormContext
 import com.anjunar.scalaee.ui.i18n.I18n
 
@@ -18,7 +19,7 @@ import com.anjunar.scalaee.ui.i18n.I18n
 class Form[M](
     initialModel: M,
     override val modelToken: Option[TypeToken[M]],
-    override val name: String = "default"
+    override val name: String = Formular.Unnamed
 ) extends ElementComponent,
       Formular[M] {
 
@@ -33,7 +34,7 @@ class Form[M](
   /** The server's violations addressed to the form itself, in the tree's locale (D10). */
   val messages: ReadOnlyProperty[Vector[String]] = computed {
     val runtime = Control.runtime(this)
-    val locale  = Control.locale(runtime)
+    val locale  = runtime.trackedLocale
     ownViolations().map { violation =>
       val text = violation.template
         .flatMap(FormSupport.of(using this).render(_, violation.parameters, locale))
@@ -47,12 +48,25 @@ class Form[M](
 
   def setModel(model: M): Unit = value.set(model)
 
+  private var remembered = Option.empty[FormEntries]
+
+  /** What the user has entered and not saved, where the form's page keeps it for the page that follows (12.9): one that a
+    * server runs. The form says by itself what came back.
+    */
+  def entries: Option[FormEntries] = remembered
+
   override def compose(): Unit = {
     render(this) {
       FormContext.provide(this)
       checkModel()
+      // Before the controls are there: what comes back is in the model when they show it.
+      remembered = FormEntries.of(this)
       bindEditableState()
-      on("submit")(_.preventDefault())
+      declare("submit", EventRule.prevent)
+      remembered.foreach { entries =>
+        own(entries.mark.observe(setAttribute("data-ui-entries", _)))
+        FormNotice.notice(entries)
+      }
     }
   }
 }
@@ -66,6 +80,15 @@ object Form {
   /** A form over `model`, whose type Reflection describes (2.0, 6.3). */
   def form[M](model: M)(body: Form[M] ?=> Unit)(using parent: AbstractComponent, token: TypeToken[M]): Form[M] =
     DslLayer.child(new Form[M](model, Some(token)))(body)
+
+  /** The same with a name, which tells it from another form over a model of this type in the same page: what the user has
+    * entered in the one does not come back in the other (12.9).
+    */
+  def form[M](name: String, model: M)(body: Form[M] ?=> Unit)(using parent: AbstractComponent, token: TypeToken[M]): Form[M] =
+    DslLayer.child(new Form[M](model, Some(token), name))(body)
+
+  /** The model is saved, and the form stays open: there is nothing to keep of it any more ([[FormEntries.saved]]). */
+  def saved()(using form: Form[?]): Unit = form.entries.foreach(_.saved())
 
   /** A form without a model: its controls keep their own values (2.0, 7.4). */
   def form(body: Form[Any] ?=> Unit = {})(using AbstractComponent): Form[Any] =

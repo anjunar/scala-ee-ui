@@ -38,6 +38,11 @@ trait RemoteListDataSource[V] extends ListDataSource[V] {
   def observeIndexedChanges(listener: RemoteListChange[V] => Unit): Subscription =
     observeChanges(_ => listener(RemoteListChange.Reset()))
 
+  /** Whether the last replacement of the items has answered another question than the one before it, a new search. A control
+    * shows it from its first row on; after a reload of the same, which has the changes of a row, it stays where it is.
+    */
+  def isOtherQuery: Boolean = false
+
   /** Number of values that are currently materialized locally. */
   def loadedLength: Int
   def loadedLengthProperty: ReadOnlyProperty[Int]

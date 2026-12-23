@@ -55,6 +55,16 @@ object HeadEntry {
   def script(key: String, src: String, attributes: (String, String)*): HeadEntry =
     HeadEntry(key, "script", Seq("src" -> src) ++ attributes)
 
+  /** A program that the browser loads once, however often the entry comes and goes: the code of an island
+    * ([[Island]]).
+    */
+  def module(src: String): HeadEntry =
+    HeadEntry(s"module:$src", "script", Seq("type" -> "module", "src" -> src))
+
+  /** A style sheet, of which there can be several, as opposed to what `link` makes. */
+  def styleSheet(href: String): HeadEntry =
+    HeadEntry(s"stylesheet:$href", "link", Seq("rel" -> "stylesheet", "href" -> href))
+
   def inlineScript(key: String, source: String): HeadEntry =
     HeadEntry(key, "script", Nil, Some(source), rawText = true)
 

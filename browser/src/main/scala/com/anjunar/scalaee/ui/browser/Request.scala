@@ -1,5 +1,6 @@
 package com.anjunar.scalaee.ui.browser
 
+import com.anjunar.scalaee.property.ReadOnlyProperty
 import com.anjunar.scalaee.ui.component.AbstractComponent
 import com.anjunar.scalaee.ui.context.Context
 
@@ -163,6 +164,16 @@ object CrawlScope {
 trait UrlScope {
   def url: String
   def navigate(url: String, replace: Boolean): Unit
+
+  /** Leaves the page for the one at `url` that it was opened from, as `Router.back` does. A scope that knows no history
+    * replaces the address.
+    */
+  def back(url: String): Unit = navigate(url, replace = true)
+
+  /** The URL as it changes, for a component that stays while it does: on a route that lasts, the router's
+    * `Route.lasting`. None where a change of the address brings another component.
+    */
+  def changes: Option[ReadOnlyProperty[String]] = None
 }
 
 object UrlScope {

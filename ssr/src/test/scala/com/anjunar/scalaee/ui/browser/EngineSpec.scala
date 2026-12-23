@@ -68,6 +68,14 @@ class EngineSpec extends AnyFlatSpec with Matchers {
     Engine.parseJson("\"text\"") shouldBe "text"
   }
 
+  it should "be read in a time that grows with its length" in {
+    val numbers = (0 until 200000).toVector
+    val before  = System.nanoTime()
+    Engine.parseJson(numbers.mkString("[", ",", "]")).asInstanceOf[Seq[Any]].size shouldBe numbers.size
+    // A copy of the rest for each number took 16 seconds.
+    (System.nanoTime() - before) / 1000000 should be < 10000L
+  }
+
   it should "refuse what is not JSON" in {
     Seq("", "{", "[1,]", "{\"a\" 1}", "{a: 1}", "[1] 2", "01", "\"open", "\"\\x\"", "tru", "\"a\nb\"").foreach { malformed =>
       withClue(malformed) { an[Exception] should be thrownBy Engine.parseJson(malformed) }

@@ -66,6 +66,7 @@ trait Formular[M] extends FormController, Editable { self: AbstractComponent =>
 
     fields.put(control.name, control)
     controls.add(control)
+    FormEntries.above(this).foreach(_.joins(control))
     // A group has no model property of its own: its controls register here as well and bind individually.
     if (modelToken.nonEmpty && !control.isInstanceOf[FieldGroup]) bind(control)
     setControlEditable(control)
@@ -74,6 +75,7 @@ trait Formular[M] extends FormController, Editable { self: AbstractComponent =>
   override def unregister(control: Control[?]): Unit =
     fields.get(control.name).filter(_ eq control).foreach { _ =>
       fields.remove(control.name)
+      FormEntries.above(this).foreach(_.leaves(control))
       unboundControls.remove(control.name)
       bindingsByControl.remove(control).foreach(_.close())
       val index = controls.snapshot.indexWhere(_ eq control)
@@ -304,6 +306,12 @@ trait Formular[M] extends FormController, Editable { self: AbstractComponent =>
     unboundControls.put(control.name, message)
     FormBinding.fail(message)
   }
+}
+
+object Formular {
+
+  /** The name of a form that was given none. */
+  private[ui] final val Unnamed = "default"
 }
 
 /** A control that groups other controls without a model property of its own: a field set (D1). */

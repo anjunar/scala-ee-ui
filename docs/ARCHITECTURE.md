@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Draft 0.20 (2026-12-22): on `master` for 1.2, the answers a page was rendered from travel with it, so that the browser asks for nothing twice when it takes the page over (12.8; E-UI22). Draft 0.19 (2026-12-22): on `master` for 1.2, the pages of an application as a contract, a trait whose methods are the pages, so that a link to a page that is not there does not compile (12.7; E-UI21). Draft 0.18 (2026-12-22): on `master` for 1.2, the browser's modules have a JVM row, so a server on the JVM or in a native image renders the pages, with the markup of Node.js (12.5; E-UI20). Draft 0.17 (2026-12-12): the family's security review, UI-1 and UI-2: the server's markup refuses what the browser's DOM refuses, and JSON-LD cannot end its script or hide the rest of the page (12.2; E-UI19). Draft 0.16 (2026-12-08): the stack plan's A-U4: scalajs-ember 2.0 on UI 1.0.0, with the editor as `scalajs-ember-control`, is the local branch `2.0` of its checkout, its suites and the browser suite (939) passing; the stack's editor code, its 528 imports in eight feature frontends, and the user and newsletter frontends compile against it and their suites pass, after five gaps of the rule were closed (19.3; E-UI18). Draft 0.15 (2026-12-08): on `master` for 1.1, the stack plan's A-U2: a UI bundle runs in Javet as the Anjunar stack hosts it, and since 1.1 every task of a server render runs in Node.js's async context of its first turn, which a host that keeps a page's request in an `AsyncLocalStorage` needs; on 1.0.0 seven of eight pages that waited for a shared value called the service with the first page's cookie (12.3, 12.6; E-UI17). The stack's host keeps setting the headers of a page's calls, the bundle passes the public origin only (12.6, proposed). Draft 0.14 (2026-12-08): the stack plan's A-U5, documents only: `FormSession`'s whole document is the design since the owner's form of a save (A-RS11), JAX-RS's client module exists (11.4); a form on a contract (11.4); `RenderScopes` and CDI 1.1's `Contexts.unbound` (11.2, 12.3); why the sample keeps its producer (22.4). Draft 0.13 (2026-12-08): on `master` for 1.1, the stack plan's A-U6: `Calls` and `Latest` take a deferred call of a service's one trait, JAX-RS 1.1's, and the sample's `TaskApi` is a trait its server implements (11.4, 22.4; E-UI16). Draft 0.12 (2026-12-08): the family's API check built (18, `docs/compatibility.md`). Draft 0.11 (2026-12-07). The owner decided the eleven questions of 21.3 as recommended, the same day (E-UI4): among them, the browser module is scalajs-ui 2.0 (Q-UI1), and scalajs-ui and scala-jfx are carried over onto a new common kernel, not reimplemented (section 19). The spikes S2 and S1 of phase UI0 have passed (E-UI5, E-UI6), so both conditions of those decisions are met: the kernel behaves the same on the JVM, Node.js and Scala Native, and the DSL works without a cursor on scalajs-ui's own suites. U0's measurements are complete (E-UI7, E-UI8): interleaved server renders stay apart (A-UI7), and `cdiValidate` does not yet accept `scalajs-dom` (F15, XR-U1). The owner set the ceiling for a form page's bundle at twice U0's number, 477 KiB gzip (Q-U11, E-UI4). **Phase UI1 is done** (E-UI9, `docs/ui1/report.md`): `scala-ee-ui-core` and `scala-ee-ui-testkit` exist as product code, Tier 0 passes with one log on the JVM, Node.js and Scala Native, B-UI1, B-UI2 and the scans are met, and the sample's shared module is written. **Phase UI2 is done** (E-UI10, `docs/ui2/report.md`): the browser module, the server render and 1.1.7's router, viewport, controls, WebAuthn and forms run on the core; Tier 1 passes on the string, DOM and hydrating backends, B-UI3 and B-UI4 are met, the ported suites (406 tests) and the Playwright suite (76 runs) pass. Draft 0.6 took two of its decisions into 5.1 (D10, D11) and closed the note on F29 (6.7). **Phase UI3 is done** (E-UI11, `docs/ui3/report.md`): scala-jfx's sources run on the core as `scala-ee-ui-javafx`, `-javafx-controls`, `-javafx-richtext` and `-javafx-terminal`; Tier 1 passes on JavaFX (114 checks), scala-jfx's 73 tests pass, JCommander's pilot passes its suites and builds its native image as on scala-jfx, and B-UI6 holds (every row at most 1.05), so A-UI6 holds and MS6 is reached. Draft 0.7 records what the pilot found in 13.2 and 19.2. Everything not marked otherwise is still a proposal. **Phase UI4 is done** (E-UI12, `docs/ui4/report.md`): the neutral `scala-ee-ui-forms` on the JVM and Scala.js, and the browser's forms rebuilt on it with typed fields, converters, checks, live validation in the tree's locale and the server's violations; a misspelt field does not compile, `ui.forms.validators` and scala-reflect are gone,. At first B-U5's keystroke missed the ceiling by far, because Validation's live validation published every field on every change; the owner set the keystroke's ceiling to 3 times 1.1.7's (Q-UI12 (b) **[D]**) and had XR-UI8 applied in Validation the same day (its `e85ce7a`). Measured again, **B-U5 is met**: the mount 0.85 to 0.95 of 1.1.7's, a keystroke 1.8 times in Chromium and 2.5 in Firefox, 1.25 and 1.75 with layout, so **UI4 is done**. **Phase UI5 is done** (E-UI13, `docs/ui5/report.md`): `scala-ee-ui-cdi` and `scala-ee-ui-rest` on the JVM and Scala.js; the sample's data page, whose services are beans, is rendered on Node.js per request in a request scope of its own, calls the server through the JAX-RS proxy with the user's cookie, is hydrated without a structural change and calls through the same proxy in the browser; MS7 is reached. **Phase UI8 is done** up to the publication (E-UI14, `docs/ui8/report.md`): the rule set `ScalaEeUi` migrated 1.1.7's demo into the documentation site, ember (the editor's home) and one feature of the application, and what it left is counted; the site with its landing page in Scala renders every route on the server and hydrates it; G1 to G10 hold for 1.0's platforms; B-U1b on the product is +244.4 KiB gzip against 477; XR-UI10 and XR-UI11 are met. 1.0 is prepared and published locally, not signed or uploaded: MS8 waits for the family's publication by the owner. UI6 and UI7 follow after their proofs of concept (22.5). |
+| Status | Draft 0.29 (2026-12-23): on the branch `remote` for 1.3, a table without a height on a page on a server has the rows that the window shows (16.7; E-UI30, 5). Draft 0.28 (2026-12-23): on the branch `remote` for 1.3, a browser's window that is none, for the tests of a page on a server, and what the load test and the security review of Scala EE Remote changed here (16.9, 16.10; E-UI30). Draft 0.27 (2026-12-23): on the branch `remote` for 1.3, islands: an element that a program in the browser fills, with properties, events and a value, in a page of the browser's own and in one on a server, which has a long value once and then what is new in it (16.8; E-UI29). Draft 0.26 (2026-12-22): on the branch `remote` for 1.3, what a page on a server learns of its browser, what it has it do, and what the browser does by itself: tables that scroll, columns and windows that are dragged, and less than half of the memory for a page with a table (16.7; E-UI28). Draft 0.25 (2026-12-22): on the branch `remote` for 1.3, what a page remembers for the one that follows it, entries of forms and values with a name (12.9), and a display that hands over to the next (16.6; E-UI27). Draft 0.24 (2026-12-22): on the branch `remote` for 1.3, a page on a server goes to addresses and writes the document's head, a route can keep its page, and `Router.back` leaves a page for the one it was opened from (16.5, 12.7; E-UI26). Draft 0.23 (2026-12-22): on the branch `remote` for 1.3, a listener's pace and lock, and a page that goes on over another connection, for the connection that Scala EE Remote brings (16.4; E-UI25). Draft 0.22 (2026-12-22): on the branch `remote` for 1.3, listeners that say beforehand what they want and what the browser does at once, with what happened told the same on every backend; keyboard, router links, sorting and form fields run on a server's page (16.3; E-UI24). Draft 0.21 (2026-12-22): on the branch `remote` for 1.3, `scala-ee-ui-remote`: a page that runs on a server, recorded into batches and played in the browser (16.2; E-UI23). Draft 0.20 (2026-12-22): on `master` for 1.2, the answers a page was rendered from travel with it, so that the browser asks for nothing twice when it takes the page over (12.8; E-UI22). Draft 0.19 (2026-12-22): on `master` for 1.2, the pages of an application as a contract, a trait whose methods are the pages, so that a link to a page that is not there does not compile (12.7; E-UI21). Draft 0.18 (2026-12-22): on `master` for 1.2, the browser's modules have a JVM row, so a server on the JVM or in a native image renders the pages, with the markup of Node.js (12.5; E-UI20). Draft 0.17 (2026-12-12): the family's security review, UI-1 and UI-2: the server's markup refuses what the browser's DOM refuses, and JSON-LD cannot end its script or hide the rest of the page (12.2; E-UI19). Draft 0.16 (2026-12-08): the stack plan's A-U4: scalajs-ember 2.0 on UI 1.0.0, with the editor as `scalajs-ember-control`, is the local branch `2.0` of its checkout, its suites and the browser suite (939) passing; the stack's editor code, its 528 imports in eight feature frontends, and the user and newsletter frontends compile against it and their suites pass, after five gaps of the rule were closed (19.3; E-UI18). Draft 0.15 (2026-12-08): on `master` for 1.1, the stack plan's A-U2: a UI bundle runs in Javet as the Anjunar stack hosts it, and since 1.1 every task of a server render runs in Node.js's async context of its first turn, which a host that keeps a page's request in an `AsyncLocalStorage` needs; on 1.0.0 seven of eight pages that waited for a shared value called the service with the first page's cookie (12.3, 12.6; E-UI17). The stack's host keeps setting the headers of a page's calls, the bundle passes the public origin only (12.6, proposed). Draft 0.14 (2026-12-08): the stack plan's A-U5, documents only: `FormSession`'s whole document is the design since the owner's form of a save (A-RS11), JAX-RS's client module exists (11.4); a form on a contract (11.4); `RenderScopes` and CDI 1.1's `Contexts.unbound` (11.2, 12.3); why the sample keeps its producer (22.4). Draft 0.13 (2026-12-08): on `master` for 1.1, the stack plan's A-U6: `Calls` and `Latest` take a deferred call of a service's one trait, JAX-RS 1.1's, and the sample's `TaskApi` is a trait its server implements (11.4, 22.4; E-UI16). Draft 0.12 (2026-12-08): the family's API check built (18, `docs/compatibility.md`). Draft 0.11 (2026-12-07). The owner decided the eleven questions of 21.3 as recommended, the same day (E-UI4): among them, the browser module is scalajs-ui 2.0 (Q-UI1), and scalajs-ui and scala-jfx are carried over onto a new common kernel, not reimplemented (section 19). The spikes S2 and S1 of phase UI0 have passed (E-UI5, E-UI6), so both conditions of those decisions are met: the kernel behaves the same on the JVM, Node.js and Scala Native, and the DSL works without a cursor on scalajs-ui's own suites. U0's measurements are complete (E-UI7, E-UI8): interleaved server renders stay apart (A-UI7), and `cdiValidate` does not yet accept `scalajs-dom` (F15, XR-U1). The owner set the ceiling for a form page's bundle at twice U0's number, 477 KiB gzip (Q-U11, E-UI4). **Phase UI1 is done** (E-UI9, `docs/ui1/report.md`): `scala-ee-ui-core` and `scala-ee-ui-testkit` exist as product code, Tier 0 passes with one log on the JVM, Node.js and Scala Native, B-UI1, B-UI2 and the scans are met, and the sample's shared module is written. **Phase UI2 is done** (E-UI10, `docs/ui2/report.md`): the browser module, the server render and 1.1.7's router, viewport, controls, WebAuthn and forms run on the core; Tier 1 passes on the string, DOM and hydrating backends, B-UI3 and B-UI4 are met, the ported suites (406 tests) and the Playwright suite (76 runs) pass. Draft 0.6 took two of its decisions into 5.1 (D10, D11) and closed the note on F29 (6.7). **Phase UI3 is done** (E-UI11, `docs/ui3/report.md`): scala-jfx's sources run on the core as `scala-ee-ui-javafx`, `-javafx-controls`, `-javafx-richtext` and `-javafx-terminal`; Tier 1 passes on JavaFX (114 checks), scala-jfx's 73 tests pass, JCommander's pilot passes its suites and builds its native image as on scala-jfx, and B-UI6 holds (every row at most 1.05), so A-UI6 holds and MS6 is reached. Draft 0.7 records what the pilot found in 13.2 and 19.2. Everything not marked otherwise is still a proposal. **Phase UI4 is done** (E-UI12, `docs/ui4/report.md`): the neutral `scala-ee-ui-forms` on the JVM and Scala.js, and the browser's forms rebuilt on it with typed fields, converters, checks, live validation in the tree's locale and the server's violations; a misspelt field does not compile, `ui.forms.validators` and scala-reflect are gone,. At first B-U5's keystroke missed the ceiling by far, because Validation's live validation published every field on every change; the owner set the keystroke's ceiling to 3 times 1.1.7's (Q-UI12 (b) **[D]**) and had XR-UI8 applied in Validation the same day (its `e85ce7a`). Measured again, **B-U5 is met**: the mount 0.85 to 0.95 of 1.1.7's, a keystroke 1.8 times in Chromium and 2.5 in Firefox, 1.25 and 1.75 with layout, so **UI4 is done**. **Phase UI5 is done** (E-UI13, `docs/ui5/report.md`): `scala-ee-ui-cdi` and `scala-ee-ui-rest` on the JVM and Scala.js; the sample's data page, whose services are beans, is rendered on Node.js per request in a request scope of its own, calls the server through the JAX-RS proxy with the user's cookie, is hydrated without a structural change and calls through the same proxy in the browser; MS7 is reached. **Phase UI8 is done** up to the publication (E-UI14, `docs/ui8/report.md`): the rule set `ScalaEeUi` migrated 1.1.7's demo into the documentation site, ember (the editor's home) and one feature of the application, and what it left is counted; the site with its landing page in Scala renders every route on the server and hydrates it; G1 to G10 hold for 1.0's platforms; B-U1b on the product is +244.4 KiB gzip against 477; XR-UI10 and XR-UI11 are met. 1.0 is prepared and published locally, not signed or uploaded: MS8 waits for the family's publication by the owner. UI6 and UI7 follow after their proofs of concept (22.5). |
 | Project | `scala-ee-ui`, organisation `com.anjunar`, proposed root package `com.anjunar.scalaee.ui`, licence MIT. Proposed as a member of the Scala EE family (Q-UI5). |
 | Date | 2026-12-08 |
 | Responds to | The owner's request of 2026-12-07, "Scala EE UI – Multiplatform Native UI Architecture", with his correction that the DSL is to look very much like scalajs-ui and not like the request's own sketch; and the coordinator's brief the same day (E-UI0) |
@@ -203,6 +203,8 @@ All **[P]**. Artifacts are `scala-ee-ui-*`, packages `com.anjunar.scalaee.ui.*`.
 | `scala-ee-ui-ssr` | Scala.js on Node.js; since 1.2 the JVM and a native image | browser | The string backend, `renderToString`, the asynchronous render, the incoming request | |
 | `scala-ee-ui-browser-router`, `-viewport`, `-controls`, `-forms`, `-webauthn` | Scala.js; since 1.2 the JVM, as the browser module | browser (and forms) | scalajs-ui's modules of the same names, as 2.0 keeps them (2.0, 4.1). The router has the page contracts since 1.2 (12.7). The controls hold the contract of a remotely loaded list (pages, changes, loader) without HTTP (UI2, D11). The browser's forms are controls on the neutral forms since UI4; scala-reflect has left the build **[V]** (E-UI12) | The REST loader of a remote list |
 | `scala-ee-ui-browser-testkit` | Scala.js; since 1.2 the JVM | browser | Test nodes and a test root for the browser modules' suites on Node.js and the JVM; a hydration is tested in the Playwright suite instead (UI2, D10) | |
+| `scala-ee-ui-remote` | JVM and Scala.js, since 1.3 | browser | Remote's backend (16.2): the mirror of a page that runs on a server, the recorder that writes its batches, the player that shows them in a browser, the turns of a page on the JVM | What carries the messages, the runtime and its client, which are the member `scala-ee-remote`'s |
+| `scala-ee-ui-remote-testkit` | JVM and Scala.js, since 1.3 | remote | `Screen`: a browser's window that is none, which shows a page that runs on a server and does what a user does (16.9) | A test framework, a connection |
 | `scala-ee-ui-javafx` | JVM, native image | core, `scala-ee-property-javafx`, `javafx-graphics` | The JavaFX backend, stage and scene, layouts, text, image, shapes, the capability DSL, the FX dispatcher | Controls |
 | `scala-ee-ui-javafx-controls` | JVM, native image | javafx, `javafx-controls` | The controls, cell hosts, dialogs | |
 | `scala-ee-ui-android` | JVM class files for ART | core; the Android SDK at compile time only | The Android backend on `android.view`, `android.widget` and `android.app`; the activity host; the main-looper dispatcher | AndroidX |
@@ -1071,6 +1073,8 @@ UiServer.renderToString(new AppDocument(request)): Future[String]
 
 ### 12.2 Three backends, one component code
 
+(And a fourth in a module of its own, the mirror of a page that runs on a server: 16.2.)
+
 | | Nodes | Position | Used |
 |---|---|---|---|
 | DOM | created | inserted before the computed sibling | client render; everything after hydration |
@@ -1115,6 +1119,8 @@ def render(url: String): Future[String] =
 ```
 
 With another context a component's own `onComplete` runs on a thread of that context's, beside the tree; the framework's components (`FetchComponent`, the router's loaders, `Calls`) are right with any. Whatever the page has to show belongs into the future the render waits for: a second callback on the same future may run after the page is written. State that a program keeps in an `object` is shared by the pages of all threads and has to be safe for them.
+
+**No reactive value is shared between trees** **[V]** . In a browser an `object` belongs to one page; on a server it belongs to all visitors at once, and a holder is not made for several threads (Prop. section 16): two trees that register with it at the same time break its list of readers, and from then on every registration fails until the process ends. The kernel had two such values, the locale of `I18nRuntime.Identity` and the empty violations of a control that no form with a validator binds. Forms that 16 threads opened at once failed in 4,800 of 4,800 cases. Neither is shared now: the runtime without catalogues hands each reader a holder of its own and a tracked read of its locale registers nothing. `scanCheck` reads the JARs of the modules a page is made of and refuses a holder in an object; `ConcurrentFormsSpec` opens the forms.
 
 **The markup is the same**, character for character: `markupCheck` and `tier1Check` run their corpora on both and compare, and the blog's 21 public pages are byte for byte those of Node.js, so the browser hydrates either (E-UI20). Two differences are the application's to know: a whole `Double` it interpolates itself is `1.0` on the JVM and `1` in JavaScript (the framework writes its own as JavaScript does), and of 35 languages compared the calendar's names differ in five, by a space, a comma or a case (en-AU, fi, ru, uk, bg). A native image has only the languages it is built with: `-H:IncludeLocales=de,en`.
 
@@ -1171,6 +1177,22 @@ Hydration builds the same tree once more (12.2), so it needs the same data. Unti
 **Why on the level of HTTP.** The alternative is a cache of values at the call, `cached("post", slug)(api.read(slug))`, as the blog has one: every loader names a key, on both sides alike, and a mapper reads the value a second way. A filter needs neither, sees the calls of components and of loaders, and its replay runs through the client's own path, the mapper, the other filters and the errors included. The price is that the body stands in the document as it came, a list with members the page does not show too.
 
 `RenderRequestFilter` (11.4) and `PageAnswers` are independent and go together: the one makes an address absolute, the other, registered at a later priority, sees that address.
+
+### 12.9 What a page remembers
+
+A page that a server runs ends sooner than its user thinks: the server is started again, the tab was hidden for long, somebody presses reload. What the user has entered and not saved must not end with it **[V]** (E-UI27). The kernel, the forms and the browser's forms know what that is and how it gets into the next page; who keeps it between the two, and where, is not theirs. Scala EE Remote is the first that does (16.6).
+
+* **`PageMemory`** (core, `com.anjunar.scalaee.ui.memory`) is in the root's context. A component gives it an entry with a name and a function that says what is to be kept; `state` asks them all and is a list of names and texts. The next page's memory is made with that list, and a component of the same name takes what is its own. What nobody has taken yet stays in the state: its form may be in a window that is not open. Components with one name are counted in the order in which they are mounted.
+* **`remembered(name, initial)`** is a `Property` that begins with what it had. `Remembered[T]` writes and reads the value: given for texts, numbers, `Boolean`, `UUID`, for an `Option`, a `Seq` and a `Set` of them, and derived by an enum. A text that names no value any more is dropped. What is still the initial value takes no place.
+* **A form over a model keeps its entries by itself.** `FormEntries` watches the model from the moment the form gets it, and offers what comes back before the form's controls are there, so that they show it like any value. How a model is compared and written is a `FormMemory`, which the root provides as well: the core module of the forms knows no JSON.
+
+**A tree without a `PageMemory` is as before**: a page in the browser, a server render, JavaFX. `remembered` is a `Property` there, a form has no `entries`, and nothing is written to the DOM. A local page could be given one, with `sessionStorage` behind it; nobody has asked for it.
+
+**Nothing is overwritten.** A `FormMemory` answers what has become of the model since: it is another record, it has the entries already, it is what it was, or it has changed. In the last case the form shows it as it is, and `FormEntries.state` is `Changed` until the user takes the entries over or discards them. The browser's form shows this by itself, as `div.ui-form-notice` before its fields (`FormNotice`, its texts are `i18n` messages and there in German). A form that stays open after it was saved says `Form.saved()`; one that is closed, or gets another model, needs nothing.
+
+**What is secret stays in the page.** `Control.isSecret` is true for a password, a code that is good for once and a card's data, by the field's `type` and `autocomplete`, as a browser decides what it does not store; any other control says `Control.secret()`. The member of such a control is left out of what is written, in every row of a list, and also when the control is gone while its value is still in the model.
+
+**The name is the only way from one page to the next.** Two forms over models of one type in one page need names, `form("billing", address)`. A component's position in the tree would do without, and would be another one after each release.
 
 ---
 
@@ -1383,9 +1405,11 @@ The family is built for GraalVM native images, and Gluon's Substrate builds nati
 
 ## 16. Scala EE UI Remote
 
-**[R]** A variant in which the UI logic runs on a server and a thin client shows it, planned for 2027. It is to remain possible, nothing of it is to be built, and a local application is to pay nothing for it.
+### 16.1 Readiness
 
-What the local architecture already is, and Remote would need:
+**[R]** A variant in which the UI logic runs on a server and a thin client shows it, planned for 2027. It is to remain possible, nothing of it is to be built, and a local application is to pay nothing for it. That was 1.0's request. On 2026-12-22 the owner had it built, as a product of its own, the member `scala-ee-remote` **[D]**; its backend is a module of this repository (16.2), and the last clause stays.
+
+What the local architecture already is, and Remote needs:
 
 | Remote would need | Here |
 |---|---|
@@ -1398,7 +1422,227 @@ What the local architecture already is, and Remote would need:
 | The browser's components on a JVM | They run there since 1.2, for the server render (12.5) |
 | A container scope per session | A root may carry one (11.2) |
 
-What is deliberately absent: no ids on components, no serialisable state, no hooks in setters, no protocol, no module. The budget B-UI10 states it as a check: no class of Remote exists in a local application, and the kernel's mount benchmark is the same with and without the idea.
+What is deliberately absent from every module a page is made of: no ids on components, no serialisable state, no hooks in setters, no protocol. The budget B-UI10 states it as a check: no class of Remote exists in a local application, and the kernel's mount benchmark is the same with and without the idea.
+
+### 16.2 Recording and playing
+
+`scala-ee-ui-remote` is the fourth backend of the browser module's nodes **[V]** (E-UI23). The page's tree, its handlers and its state are on the server; the same components, unchanged, are mounted into a `RemoteTree` instead of a `DomRoot`.
+
+**The mirror is the truth, and a batch is a difference.** The backend's nodes are the mirror: they hold what the DOM's would. They note that they changed, and at the end of a turn the recorder writes one batch that brings the browser from what it has to what the mirror has. A node that is new goes out once and whole, a value that changed ten times goes out once, what came and went within the turn does not go out. No trees are compared: only the lists of children that changed are looked at, and of a list in a new order as few nodes move as its order allows. Because the batch comes from the mirror and not from a list of calls, a handler that throws in the middle of its work leaves both sides alike.
+
+**The order inside a batch** keeps every step possible in a DOM. Lists of children are put in order from the outside to the inside, so that no node goes into one of its own; what is gone is removed after that, when everything it held and the page keeps has left it; then the values; then the choice of each select whose options changed, since the browser had chosen for itself; at last the numbers of the nodes that are gone, which both sides forget. No number is given twice.
+
+| Operation | Form |
+|---|---|
+| insert, move, remove | `[0, parent, before, node...]`, `[1, parent, before, node]`, `[2, parent, node...]` |
+| a text; an attribute, a property, a style | `[3, node, text]`; `[4` or `5` or `6, node, name, value]`, `null` to remove |
+| listen, and no longer | `[7, node, event]`, `[8, node, event]`, each with the number of a rule if there is one (16.3) |
+| forget | `[9, first, last, ...]` |
+| a value of the browser's that is long | `[start, end, text]` in place of the whole, see 16.8 |
+| a rule, once and before everything else | `[10, rule, flags, pace, ignored, key...]` |
+| what is around the page | `[11]` to `[15]`, see 16.5 |
+| what the browser looks after, and what it is to do | `[16]` and `[17]`, see 16.7 |
+
+A batch is `[number, answered, operation...]`, a message of the browser's `[number, applied, [field, edits, value...], event, [details...], node, rule, node, rule...]`, both JSON (`Protocol`). A message `[applied]` only says which batches are shown (16.4). Both count from 1 without a gap. What was received before does nothing, a gap is refused. `LivePage.Version` and `LivePageView.Version` are the number of all this, for whoever carries the messages to compare.
+
+**A user's typing does not wait for the server.** The player counts the edits of each field; a message carries the count with the value, and what the server later says of `value`, `checked` or `selectedIndex` carries the count it knew. A field that the user has changed since keeps what it holds.
+
+**What comes from the browser is a stranger's.** A message of another form is refused and changes nothing. A message can name only an element the page listens to or a field; an event reaches an element only when a user could have used it, not one that is `disabled` itself or in a disabled field set, and a field takes a value only when a user could have changed it.
+
+**Live is not the browser.** `Rendering.isBrowser` asks for a DOM, `Rendering.isLive` whether handlers run:
+
+| | `isBrowser` | `isLive` |
+|---|---|---|
+| client render, hydration | yes | yes |
+| server render | no | no |
+| a page on a server that a browser shows | no | yes |
+
+A component that reads the DOM asks the first, one that only reacts asks the second. What a component wants to know of its element or to have done with it, it says to the element (16.7), and needs neither.
+
+**No comments.** A virtual component's nodes stand between two comments where the markup is read by somebody or a hydration claims it (6.3). A page on a server is built by its player, and has none: the components know where a node belongs. That is one node in five of a table, on both sides.
+
+**A page on the JVM** is a `LivePage`: its dispatcher (12.5) tells the end of each outermost turn, also of one whose code threw, and there the batch goes out. Any number of pages run at once, each in turns of its own.
+
+**What proves it.** The corpus of `markupCheck` and Tier 1 run over recorder and player, on string nodes on Node.js and the JVM and on the DOM in Chromium, Firefox and WebKit; trees that change at random are compared after every batch.
+
+**Not here**: what carries the messages, which is Scala EE Remote's.
+
+### 16.3 Events and fields
+
+A handler in a browser looks at the event, decides, and calls `preventDefault()` before the browser goes on. A handler on a server cannot: when it hears of the event the browser has scrolled, followed the link or sent the form. So a listener says beforehand what it wants, and the browser acts on that **[V]** (E-UI24):
+
+```scala
+on("keydown", Keys("ArrowDown", "ArrowUp").plain.ignoreInside(EventRule.Fields).prevent) { event => move(event.key) }
+on("click", PrimaryClick.prevent) { _ => open() }
+on("keydown", open.map(if (_) ClosingKeys else EventRule.never)) { _ => close() }
+declare("submit", EventRule.prevent)
+onWindow("keydown", Keys("Escape")) { _ => close() }
+```
+
+**An `EventRule` is a value.** It names the keys, what the event must not be (`plain`: no shortcut, no input method's, not prevented further inside; `noRepeat`), where it must not come from (`ignoreInside`, `onlySelf`), and what the browser does with an event it lets through (`prevent`, `stop`). It is no function, so it can be sent. A property in its place follows the page's state. In a local page the same rule runs in the listener itself, so the components have one form for both, and `KeyboardEvents`, which looked at the browser's event for each of them, is gone.
+
+**What happened is told without the browser's types.** `UiEvent` has `key`, `shift`, `ctrl`, `alt`, `meta`, `button`, `x`, `y`, `value`, `checked` and `isPrevented` on every backend; `value` and `checked` are the listening field's. `raw` stays for what only a browser has, and in a remote page it is no DOM event.
+
+**One event is one message.** A click on a button in a form reaches the listeners of both. The browser asks each rule on the way, and the message carries the way, from the inside to the outside, with the event once. The page's handlers run in that order in one turn, so one of them can still call `stopPropagation()`; `preventDefault()` in a handler comes too late and logs a warning that names the declaration. What no listener wants is not sent: a letter typed into a cell of a table that listens to arrow keys costs nothing.
+
+**The fields come before the event.** The player listens to `input` and `change` of every field by itself, counts the user's edits and sends what changed with the next event, so that a handler of `submit` finds what every field holds, one without a listener too. Of a group of radio buttons it reports all, since the choice of one takes the others'. A native reset is reported as the edit it is. Before the page or the user has said it, a field holds what its markup says, as in the DOM.
+
+**The server looks again** (A-R7 of the plan). A rule that the browser applied is applied to the message once more, as far as it can be read from it: the keys, the modifiers, the button. A listener whose rule has changed since hears of an event under the rule that held at the message's `applied`; eight of them are kept. A `<select>` takes only an option it has and that can be chosen, a field only a value of its kind, hidden, read-only and disabled fields none, and a refused value is answered with the one the page holds. If an element on the way was disabled when the message arrived, the event does nothing.
+
+**What it does not do.** A `<select multiple>` reports its first choice only; `comboBox` with `multiSelect` has them all.
+
+### 16.4 Time, and a connection that breaks
+
+Between a page on a server and its browser is a network: it takes time, and it breaks. `LivePage` and `LivePageView` are made for both; who carries the messages, and when a connection is given up, is Scala EE Remote's **[V]** (E-UI25).
+
+**A listener says how often.** `debounce(300.millis)` tells the last event after a pause, `throttle(100.millis)` the first at once and then the last of each interval. They are parts of the rule (16.3), so the browser waits and not the server, and in a local page they do the same.
+
+```scala
+on("input", EventRule.any.debounce(300.millis)) { event => search(event.value) }
+on("click", PrimaryClick.oneAtATime) { _ => pay() }
+```
+
+**What comes in runs is thinned by itself.** Of `input`, `scroll`, `pointermove` and their like only the last counts. In a remote page they go at most every 50 ms, and not before the page has answered the one before: a slow connection gets fewer messages and no queue. What waits goes ahead of any other event, so a handler of `submit` or of a click never runs before the `input` that came before it. While an input method composes, its runs wait.
+
+**`oneAtATime` lets the next event through when the first is answered.** A button that pays is pressed twice as easily on a slow connection as on a fast one. Every `submit` has it.
+
+**The browser shows that it waits.** What the user has clicked gets `data-remote-waiting` after 100 ms without an answer, and the page's element `aria-busy`. Typing, scrolling and the focus do not: they tell how something is, and the user expects nothing back.
+
+**What is under way is limited.** The browser confirms what it has shown, with its next message or after 8 KiB by `[applied]`. More than 64 KiB that are not confirmed, and the page makes no batch; what changes meanwhile goes out as one.
+
+**A connection breaks, the page does not.** `LivePage.connect(applied)(send)` takes a connection for a browser that has shown the batches up to `applied`; the page keeps the ones after it and sends them again. Without a connection it makes none. `LivePageView` keeps every message until it is answered and sends them again on the next connection, and the page takes each number once. So an order that was given is carried out once, whether the message or the answer was lost.
+
+**`suspend()` is for a connection that is gone for longer.** What the user did until then stays in the queue. From then on a click or a key does nothing, since nobody expects it to act minutes later; what tells how something is, a field's value first of all, is kept.
+
+### 16.5 What is around the page
+
+A page in the browser has an address line, a history, a scroll position and a document with a head. A page on a server has the same, at the other end of a wire **[V]** (E-UI26). `PageFrame` is what the player asks for it; who shows the page decides whether that is the window's own or what an application around it gives away.
+
+| Operation | |
+|---|---|
+| `[11, address, replaces, ways]` | the page has gone to an address of its own; before the changes it comes with |
+| `[12, node or 0, ways]` | scroll to a node, or to the top; after them |
+| `[13, [attribute...], entry...]` | everything the page wants in the head, in place of what it wanted before |
+| `[14, address]` | the browser loads a file from there, and the page stays |
+| `[15, address, ways]` | leave the page for the one at this address, if the entry shown was made from it |
+| a message `[number, applied, fields, address]` | the user has gone there, Back, Forward or by a link of the browser's own |
+
+**The router does not know where it runs.** It drives a `RouterHistory`; on a live root that is no browser's it drives the root's (`RenderRoot.history`). An address, its page and its title leave in one batch, when the page is there: the address line does not run ahead of what is shown. An entry that is replaced in the turn that made it was never there, so a page that forwards leaves none.
+
+**The user is there first.** While a click is on its way to the server, the user may have gone Back. Every navigation says how many of the user's ways the page knew (`ways`), and the browser passes over one that does not know the last. The page hears of each way in its order and is then where the browser is. The history needs no lock and no undoing.
+
+**An address is a path of this server.** `LivePage.isAddress` takes what begins with a `/` that neither another one nor a backslash follows, without a space or a control character, on both ends: neither side can send the other to another origin.
+
+**The head is written as a whole**, and only when it has changed: `DocumentHead` keeps its entries, and the browser compares the ones it has by their keys. What the document brought along and the page never named stays.
+
+**A route that lasts keeps its page.** `Route.lasting("/erp/*")(load)` loads once for all addresses below it, and tells its component where it is (`UrlScope.changes`). A page of a server's within an application of the browser's needs it, since each address would open another page; a page with its own tabs or steps in the address has use for it anywhere.
+
+**`Router.back(path)`** is for a form that has been saved. The entry of a page remembers the address it was made from. If that is `path`, the browser goes back to it: the list is searched and scrolled as it was, and Back does not lead into the form again. Otherwise, on a bookmark for one, the entry shown becomes `path`. A `path` without a query is that page whatever its query was. For a page on a server only the browser knows what its entries were made from, so the page asks and hears of the outcome as of a way of the user's.
+
+### 16.6 A display that hands over to the next
+
+A page on a server may be gone when its browser comes back. Another one is built with what the first remembered (12.9), and plays into another element. The user has one of them before him all the time, and is to notice nothing **[V]** (E-UI27).
+
+**What to remember is asked at the end of a turn.** `LivePage` takes a function that is called then, after which anything may be different. The state goes to the browser beside the batches. When it arrives, `LivePageView.keep()` notes the last message that the page had answered by then: what the user typed later is not in it.
+
+**`LivePageView.handOver()`** takes from a display what no server knows, once it is suspended: the values that the page has not kept, the focus with its selection, and everything that is scrolled. `Handover.fits(next)` says whether the next display has a place for all of it and about as much text, so that it can be shown without a gap; `give(next)` puts it in, and again with each call what had no place before. A value goes in with `input` and `change`, so the page takes it as the user's. An element is found by its `id`, a field by its name and its number among those of that name, everything else by its way from the top.
+
+**A form in which the user has to decide holds them back.** The form says so on its element, `data-ui-entries`: `kept`, `changed` or `taken`. While it is `changed`, what was typed over the record of somebody else is not typed into theirs. It goes in with `taken`, and is dropped with `kept`.
+
+**When nothing was kept** (`keepNothing()`: the state could not be read), a typed value goes only where the next page shows what the user typed it over.
+
+### 16.7 Senses, commands and behaviours
+
+How large an element is, how far it is scrolled, whether anybody sees it: only the browser knows. To focus it, to scroll it: only the browser can. And what follows the pointer has to be there with the next frame, which no answer from a server is **[V]** (E-UI28). So a page on a server has three things more:
+
+| | | |
+|---|---|---|
+| **Senses** | the browser tells how something is, first and then whenever it changes | `onSize`, `onVisible`, the `scroll` event's `scrollTop` |
+| **Commands** | the page has it do something once | `host.focus()`, `selectText()`, `scrollTo(top, left)`, `reveal()` |
+| **Behaviours** | the browser does it by itself and tells how it ended | a column, a window, an overlay beside its anchor, rows that stay where they are |
+
+**The element has them, on every backend.** `onSize { size => … }` in a component's block, and `host.measure()`, a `Future`, are the same in a page of the browser's own. On a page that nobody sees nothing of it happens, and `measure()` has no answer.
+
+| Operation, message | Form |
+|---|---|
+| look after something, and no longer | `[16, watch, kind, [node...], [number...]]`, `[16, watch]` |
+| a command | `[17, node, command]` or `[17, node, command, number]`, after everything else of the batch |
+| what the watches tell | `[number, applied, [field...], [[watch, number...], ...]]` |
+
+**A watch tells the last only**, all of them in one message, and the next when that one is answered. A table's rows, measured at once, are one message. What is scrolled is told after the heights that were measured before: how far a list is scrolled says nothing without them. A report of another length, of a watch that is over or of a number that is none does nothing.
+
+**The user keeps the focus.** A page gives the focus where the user's own action asked for it. If the user has gone elsewhere since that message went out, the command does nothing.
+
+**A gesture runs in the browser, by what the elements say of themselves.** `data-ui-column` on a header or its handle is the number of a column, `--ui-w3` the width of the third, a style of the table. The player changes that one style while the pointer moves; every cell names it, so header and rows are as wide in the same frame, whatever the way to the server takes. It tells the width as it goes, and the page's policy answers: how the other columns share the rest, and how far this one may go. **The page's word on a style that the user is changing waits** until the page has heard the last of it; so a column never jumps back to where it was a moment ago. A window tells where it is when the pointer goes up.
+
+**Rows stand one below the other, between two empty boxes** in place of all that are not there. A row that turns out higher than was thought moves the ones below at once, and the browser's own scroll anchoring keeps what is seen where it is; the player does it in a browser that has none (WebKit). The page is told the heights and corrects the boxes. `scrollTo(index)` in a list of unknown heights scrolls to where the row is thought to be, and has the browser bring it into sight once it is there.
+
+**Tables, lists and grids scroll on a page on a server** as they do in a browser, and load what is seen; `paging = true` pages. The pager is left out where there is one page or none. **A table that nobody gave a height** is as high as all its rows, as on a phone, where the page scrolls and nothing in it; in a browser it would make them all. The player tells of its viewport what the window shows, or the box that scrolls: as high as the window, and scrolled by what is above it. The page has the rows of that place and knows no difference, `scrollTo` scrolls the window, and what is seen stays where it is when rows come in above, for which no browser's own scroll anchoring sees through a viewport. Only in a window without an end, as a frame that grows with its document, it stops at 8192 pixels and says so in the log.
+
+**The rest of the controls** say what they want in the same words: the editors in a table's cells, the column menu, `comboBox` whose list lies at its field, the tabs, the calendar, overlays and windows. `imageCropper` needs the browser's canvas and does not run on a page on a server; an island (16.8) is the way to have one there.
+
+**The memory of a page** is what the server holds for each open tab, and a table is most of it. The table tells its rows and cells what concerns them, and none of them follows the table by itself: a row of a hundred cells follows the focus with one listener and not with three hundred. That holds on every backend. On a page on a server a row has its cells in slots without an entry of a keyed list for each. A page with a table of 50 rows and five columns takes 0.96 MB, where it took 2.5. 0.4 of that are the properties of the rows and cells, eight of a cell, which are part of the API of 1.x whether somebody asks for them or not; made on demand they would leave 0.6 (E-UI28, 2).
+
+**What it does not do.** Widths and places that the user gave to columns and windows are the page's state; a page that is built again (16.6) has them only if the application remembers them. A carousel on a page on a server does not advance by itself. Tab in the column menu closes it and goes no further.
+
+### 16.8 Islands
+
+An editor for documents, a map, a chart: what draws at the speed of the hand, or needs what only a browser has, runs in the browser. In a page that runs on a server it needs a place, and in any other page a border: an element of which the page knows the properties and the events, and nothing of what is in it **[V]** (E-UI29).
+
+```scala
+island("sales-chart", HeadEntry.module("/charts.js")) {
+  give("points", points.map(_.asJson))
+  on("picked") { event => month.set(event.detail) }
+}
+```
+
+**It is a custom element**, so the browser itself joins the element and its program, in whichever order they come, and anybody's will do. This library's own are filled with `IslandElement.define("sales-chart")(island => …)` in a Scala.js program: `property` is a holder that the page fills, `tell` an event with a text, `field` a value, `view` what the user sees beside it, `show` mounts a component of Scala EE UI. The program is another one than the page's and is built by itself; the two share no class, only texts, numbers and booleans. A text may be JSON.
+
+| | The page says | The island says |
+|---|---|---|
+| properties | `give(name, value or holder)` | |
+| events | `on(name)`, any of its own | `tell(name, text)`; the page reads `event.detail` |
+| a value | `value`, `disabled`, `readOnly` | `changed()`, which is an `input`; it writes the value down when somebody asks |
+| the focus | `focus()` | `focus` and `blur` of the element, whatever in it has the focus |
+
+**`islandInput(tagName, code*)(_.member) { … }` is one as a field of a form**, bound, checked and remembered like an `input`. A control with functions of its own extends `IslandInput` and is bound with `IslandInput.bound`. The form has the value when the user pauses for half a second, leaves the island or does anything else in the page: writing down a document takes longer than a key.
+
+**Its code is in the document's head as long as it is there**: `HeadEntry.module` and `HeadEntry.styleSheet`, each once however many islands ask for it. An island is filled when the page has said what it had to say about it and the document's style sheets are loaded, three seconds later in any case: an editor that measures itself without its styles measures something else. Until then nothing that the page says is lost, the focus included.
+
+**A server that renders the page writes the empty element.** A browser that takes the page over leaves alone what an island's program may have put into it by then.
+
+**On a page on a server** the player treats an island as it does a field, by its name with a hyphen, and goes no further into it: what happens inside reaches the page only as the island tells it. `disabled` and `readOnly` are looked at again there.
+
+**A long value goes to the server once.** From 1024 characters on the browser says where the text begins and ends as the last one did, and what is new in between: `[start, end, text]`. The page puts it together with what the browser said last, and refuses what cannot be. A sentence typed into a document of a megabyte is a message of a sentence. How long a value may be is `LivePage`'s `longestText`.
+
+**A display that hands over** (16.6) gives the next one the island's value, and what the island says of itself with `view`: a text, for the cursor or for what is open. The island there begins anew with both. What it does not say is gone, an editor's history of changes for one.
+
+**What it does not do.** Components of the page do not go into an island, and a page cannot call one: it gives it a property. `IslandElement` puts what it is filled with into the element itself and not into a shadow tree, so the page's styles reach it.
+
+### 16.9 A page in a test
+
+`scala-ee-ui-remote-testkit` has `Screen`, a browser's window that is none **[V]** (E-UI30). It plays the batches of a `LivePage` with the player that a browser has, on nodes of its own, and says to the page what a user does there, as the browser would. What brings the messages from one to the other is Scala EE Remote's test kit (its ARCHITECTURE 8.1), on the JVM and without a network.
+
+```scala
+screen.field("Name").enter("Ada")
+screen.button("Save").click()
+assert(screen.text.contains("Saved"))
+```
+
+**A test finds what a user finds**: a button by its name, a field by its label or its placeholder, everything else by a CSS selector. What nobody could click, because it is hidden, disabled or gone, is refused with the reason. A click takes the focus along, says `change` for the field that was left, follows a label to its field, checks a box and sends a form; a key moves nothing by itself. The rules of a listener (16.3) hold as in a browser: what is to be prevented is, and what is thinned there by time is told at once here.
+
+**It has no layout and no style sheets.** An element is as large as its own style says, or as the test says with `showAs`; a list has 600 pixels for its rows and 32 for each, so that a table shows some of its rows and gets the others by `scrollTo`. What the browser does by itself (16.7), dragging a column, a test cannot do, and it tells the page the result instead. An island (16.8) is an empty element: the test fires its events and enters its value.
+
+### 16.10 What a page on a server guards against
+
+A browser says what it likes, and a page is there for many (Scala EE Remote's ARCHITECTURE 7.3). Of that, this belongs here **[V]** (E-UI30):
+
+- **Styles go by the style's own interface**, in the browser module and in the player: `setAttribute("style", …)` is what `style-src 'self'` refuses, `style.cssText` it allows. The markup of a server render still has the attribute, so a page that is rendered on a server and has styles of its elements needs `'unsafe-inline'` or none.
+- **A window is as large as a window can be.** A table makes the rows and the columns that are in sight, and on a server the browser says how large that is: at most 16 384 by 8192 pixels are believed.
+- **Long texts have one limit for the whole page**, `longestText`, not one for each field.
+- **A message names a field once**, an address is written down as an address, in ASCII, and a number that cannot be ends the page.
+- **A handler's time is the page's time**, whoever has started it: `TurnDispatcher` says since when somebody has the turn and who, for timers and for the answers of calls too.
+- **The controller of a request is given back.** `RootScope` and `RenderScopes` (11.2) destroy the `RequestContextController` they have asked the container for. The container kept it until its own end, some 700 bytes for each server render.
 
 ---
 
@@ -1438,7 +1682,7 @@ All ceilings are **[P]**. Baselines are measured on the predecessors with the sa
 | B-UI7 | Android: the release APK of the sample application after R8; a cold start to the first frame; the bootstrap of a container with ten beans on ART | — | information from S3; the owner sets ceilings after it |
 | B-UI8 | Frames while a virtualised list of 10,000 rows scrolls, on JavaFX, Android and iOS. As a count: rebinding a recycled cell in bound mode is one write to the cell's holder and one native write per bound property whose value differs, with no mount. As a time: the longest pause of the UI thread during the scroll, on iOS including garbage collection | — | the count is exact. The time: under one frame of the device, 16.7 ms at 60 Hz; confirmed or changed by the owner after S3 and S4 (A-UI18) |
 | B-UI9 | Release. After an unmount no listener of the tree remains on a holder that outlives it and no timer of it runs. JavaFX: the root is collectable. Android: the activity is collectable after `onDestroy`. iOS: the handle table holds no entry of the subtree, and every retained object was released once | — | exact |
-| B-UI10 | Remote costs nothing. No artifact, class or field exists for it; the seams it would use are the ones the local backends use | — | exact: the scan finds no type of Remote, and B-UI1 is the measure of the seams |
+| B-UI10 | Remote costs nothing to an application that does not use it. It is a module of its own that no module a page is made of knows; the seams it uses are the ones the local backends use | — | exact: the scan finds no type of Remote in the JARs of those modules, and B-UI1 is the measure of the seams |
 
 **B-UI2 in detail.** The headless backend records every native operation, so "targeted" is a number and not an impression:
 
@@ -1473,7 +1717,7 @@ G9, "not slower than the predecessors", is B-UI1 to B-UI8.
 | Tier | What | Runs on |
 |---|---|---|
 | 0. Kernel conformance | The scenarios of 18.2 against the headless backend of `scala-ee-ui-testkit`. A scenario prints a log of lifecycle events and native operations. The log is a golden file and is the same on every platform, as the family's conformance programs are **(doc)** | JVM, Node.js, Scala Native; nothing but Property is needed |
-| 1. Backend conformance | The same scenarios against each real backend, through a probe (18.3) | The DOM in real browsers; the string backend with a hydration round trip; a JavaFX scene; an Android emulator; the iOS simulator |
+| 1. Backend conformance | The same scenarios against each real backend, through a probe (18.3) | The DOM in real browsers; the string backend with a hydration round trip; since 1.3 a page on a server and its player, on string nodes and in real browsers (16.2); a JavaFX scene; an Android emulator; the iOS simulator |
 | 2. Ported suites | scalajs-ui's 589 tests in 81 suites and its Playwright suite **(src)**; scala-jfx's two tiers **(doc)** (JFX 6) | as today |
 | 3. Applications | The sample application (22); the documentation site; JCommander | per platform |
 
@@ -1698,7 +1942,7 @@ Its suites and its native-image build are the acceptance of phase UI3. **Reached
 
 **ADR-UI16 — iOS: Scala Native, the Objective-C runtime's C API, a C shim, a handle table.** Decision: 15.2 to 15.4. Reasons: the request (Scala Native, UIKit, the smallest bridge); nothing maintained binds Objective-C; the runtime's C API is small and stable. Rejected: an Objective-C or Swift wrapper per widget, which is a large bridge; a binding generator in 1.0 (Q-UI9); the route of 15.8. Waits for S4.
 
-**ADR-UI17 — Readiness for Remote is seams, not code.** Decision: section 16. Reasons: the request. Rejected: ids, serialisable state or a recording backend now.
+**ADR-UI17 — Readiness for Remote is seams, not code.** Decision: section 16. Reasons: the request. Rejected: ids, serialisable state or a recording backend now. The backend came with 1.3, in a module of its own on these seams (16.2); what it asked of the others is `isLive` and the end of a turn.
 
 **ADR-UI18 — A conformance suite on a headless backend defines the kernel's behaviour.** Decision: section 18. Reasons: the request; the family's practice of conformance programs with golden output; five backends are not kept equal by review. Rejected: suites per backend only, which today say the same thing twice in two vocabularies.
 
@@ -1909,8 +2153,17 @@ Since 1.1 `TaskApi` is one trait for both sides (A-U6, 11.4; E-UI16): `@Path` wi
 | E-UI20 | exp | 1.2, the browser's modules on the JVM: 405 tests of the ported suites there, 8 left out as they imitate the browser's events, and the same suites on Node.js; `markupCheck` and `tier1Check` with the same output on both; 200 pages at once equal to those rendered alone; ember's editor (258 tests); the blog's 21 public pages byte for byte those of Node.js on the JVM and in a native image, hydrated in Chrome without a further call; the API check against 1.0.0, 1.1.0 and 1.1.1 (31 checks) | `docs/evidence/E-UI20-jvm-rendering.md` |
 | E-UI21 | exp | 1.2, pages as a contract: 26 tests on Node.js and the JVM, 30 pieces of code that must not compile; a build that compiles only what a change concerns, with the table at the call of `routes` (stale) and beside the contract (right); the blog's 18 pages and all its links on a contract, 28 addresses byte for byte as before, the editorial pages in Chrome; a page removed there is a compile error at each of its seven links; the API check against 1.0.0, 1.1.0 and 1.1.1 | `docs/evidence/E-UI21-page-contracts.md` |
 | E-UI22 | exp | 1.2, a page's answers travel with it: 8 tests on Node.js and 7 on the JVM; the template's application in Chrome, a list and a form without one GET when they are opened, the form usable a round trip earlier; the API check against 1.0.0, 1.1.0 and 1.1.1 | `docs/evidence/E-UI22-page-answers.md` |
+| E-UI23 | exp | 1.3, a page on a server, recorded and played: 27 tests on the JVM, 25 of them on Node.js too, among them 7,200 batches of trees that change at random and 2,400 pages on 16 threads; the 48 states of `markupCheck` and Tier 1's 99 checks over recorder and player, in three browsers as on string nodes; the player's size | `docs/evidence/E-UI23-recording-and-playing.md` |
+| E-UI24 | exp | 1.3, declared listeners, neutral events and fields: 14 tests of the rules and 16 of a page on a server on the JVM and Node.js, the seven suites of the forms on the remote backend (41), one page with every kind of field in the browser and behind a wire, in three browsers (51 runs); every check of the browser module as before; the player at 18.8 KB | `docs/evidence/E-UI24-events-and-fields.md` |
+| E-UI25 | exp | 1.3, a listener's pace and lock, and a page that goes on over another connection: 18 tests of the rules on Node.js and 17 on the JVM, new ones of `LivePage` with a connection that breaks; 28 checks in the browser, in three browsers (84 runs), 7 of them over a wire that is slow or cut; the player at 24.5 KB | `docs/evidence/E-UI25-time-and-connections.md` |
+| E-UI26 | exp | 1.3, what is around a page on a server: the browser's history, scrolling and head over the wire, `Route.lasting` and `Router.back`; 15 tests of a page's navigation and 4 of the lasting route on the JVM and Node.js, 2 of the way back on Node.js and one in three browsers; the whole way in `scala-ee-remote` (E-R4) | `docs/evidence/E-UI26-navigation.md` |
+| E-UI27 | exp | 1.3, what a page remembers for the one that follows it, and a display that hands over to the next: 19 tests on the JVM and Node.js, 6 of them on the remote backend too, and 11 of the whole way in `scala-ee-remote` in three browsers (E-R5); every other check as before | `docs/evidence/E-UI27-what-a-page-remembers.md` |
+| E-UI28 | exp | 1.3, senses, commands and behaviours: 37 tests of tables, lists, windows and editors of a page on a server on the JVM and Node.js, 3 of the controls in the browser, in three browsers; the whole way in `scala-ee-remote` with 100 ms there and back (E-R6); the memory of a page with a table, before and after; two errors of the controls in the browser found and fixed | `docs/evidence/E-UI28-senses-commands-behaviours.md` |
+| E-UI29 | exp | 1.3, islands: 10 tests of a page on a server with islands on the JVM and Node.js, 22 checks in the browser, in three browsers (66 runs), in the page's own program, after a server render and over a wire; the whole way in `scala-ee-remote`, with Ember's document editor as the first island (E-R7) | `docs/evidence/E-UI29-islands.md` |
 
-E-UI0 to E-UI4 are no experiments; E-UI5 to E-UI16 and E-UI20 to E-UI22 are, and each report (for E-UI15, E-UI16 and E-UI20 to E-UI22 its file) says how to repeat it. Evidence of siblings cited in this document: E-P11, E-P39 (Property); E-U3 (scalajs-ui 2.0).
+| E-UI30 | exp | 1.3, a page in a test, and what a page on a server guards against: 8 tests of `Screen` on the JVM and Node.js, 13 of the test kit in `scala-ee-remote` on top of it (E-R8); the review's findings here, each with its test; a style under `style-src 'self'` in three browsers | `docs/evidence/E-UI30-tests-and-guards.md` |
+
+E-UI0 to E-UI4 are no experiments; E-UI5 to E-UI16 and E-UI20 to E-UI30 are, and each report (for E-UI15, E-UI16 and E-UI20 to E-UI30 its file) says how to repeat it. Evidence of siblings cited in this document: E-P11, E-P39 (Property); E-U3 (scalajs-ui 2.0).
 
 ## Appendix B — Sources
 
@@ -1953,3 +2206,12 @@ E-UI0 to E-UI4 are no experiments; E-UI5 to E-UI16 and E-UI20 to E-UI22 are, and
 | 0.18 | 2026-12-22 | 1.2 on `master` (E-UI20): status; 12.5 rewritten, the browser's modules on the JVM: no split, `Engine`, a turn as the UI thread, the execution context a page is given, what differs; 5.1 platforms; 10.1 `UiDispatcher.turn` and the JVM's row; 12.6, the application's server as the host; 16; Appendix A E-UI20 |
 | 0.19 | 2026-12-22 | 1.2 on `master` (E-UI21): status; 12.7 new, pages as a contract: `@At`, `PageContract`, `PageAddress`, `PathValue`, `QueryValue`, why a trait, why the table is written beside it; 5.1, the router's row; 8.5, what macros write; Appendix A E-UI21 |
 | 0.20 | 2026-12-22 | 1.2 on `master` (E-UI22): status; 12.8 new, the answers a page was rendered from: `PageAnswers`, what is kept, why on the level of HTTP; 5.1, the row of `scala-ee-ui-rest`; Appendix A E-UI22 |
+| 0.21 | 2026-12-22 | 1.3 on the branch `remote` (E-UI23): status; 16 split, 16.1 readiness as it was and what was decided since, 16.2 new, recording and playing: the mirror, the order inside a batch, the protocol, typing, what a message may do, `isLive`, `LivePage`, what is not there yet; 5.1, the row of `scala-ee-ui-remote`; 12.2, the fourth backend; B-UI10's wording; 18.1, Tier 1; ADR-UI17; Appendix A E-UI23 |
+| 0.22 | 2026-12-22 | 1.3 on the branch `remote` (E-UI24): status; 16.3 new, events and fields: `EventRule`, `declare`, `onWindow`, the neutral members of `UiEvent`, one message per event, fields before the event, what the server asks again; 16.2, the rule's operation, the form of a message, what is not there yet; Appendix A E-UI24 |
+| 0.23 | 2026-12-22 | 1.3 on the branch `remote` (E-UI25): status; 16.4 new, time and a connection that breaks: pace, runs, `oneAtATime`, what shows that it waits, what is under way, going on, `suspend()`; 16.2, the rule's pace, the confirmation, the version, what is not here; Appendix A E-UI25 |
+| 0.24 | 2026-12-22 | 1.3 on the branch `remote` (E-UI26): status; 16.5 new, what is around the page: `PageFrame`, the operations 11 to 15, the router's history on a server, whose way counts, what an address is, the head, `Route.lasting`, `Router.back`; 16.2, what is not here; Appendix A E-UI26 |
+| 0.25 | 2026-12-22 | 1.3 on the branch `remote` (E-UI27): status; 12.9 new, what a page remembers: `PageMemory`, `remembered`, `FormEntries`, `FormNotice`, secrets; 16.6 new, a display that hands over to the next; 16.2, what is not here; Appendix A E-UI27 |
+| 0.26 | 2026-12-22 | 1.3 on the branch `remote` (E-UI28): status; 16.7 new, senses, commands and behaviours: `onSize`, `onVisible`, `measure`, `focus`, `reveal`, the operations 16 and 17, gestures in the player, tables that scroll on a server, the memory of a page; 16.2, no comments, what is not here; 16.3, what it does not do; Appendix A E-UI28 |
+| 0.27 | 2026-12-23 | 1.3 on the branch `remote` (E-UI29): status; 16.8 new, islands: `Island`, `IslandInput`, `IslandElement`, the change of a long value; 16.2 and 16.7, what is not here; Appendix A E-UI29 |
+| 0.28 | 2026-12-23 | 1.3 on the branch `remote` (E-UI30): status; the module `scala-ee-ui-remote-testkit`; 16.9 new, a page in a test: `Screen`; 16.10 new, what a page on a server guards against; Appendix A E-UI30 |
+| 0.29 | 2026-12-23 | 1.3 on the branch `remote` (E-UI30, 5): status; 16.7, a table without a height on a page on a server |

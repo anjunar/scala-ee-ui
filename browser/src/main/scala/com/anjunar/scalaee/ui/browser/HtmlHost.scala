@@ -71,7 +71,7 @@ trait HtmlHost extends ChildHost {
       case other                     => other.createHostNode()
     }
 
-  override private[ui] def usesMarkers: Boolean = true
+  override private[ui] def usesMarkers: Boolean = nodeParent.usesComments
 
   override private[ui] def markVirtual(child: AbstractComponent, before: Option[HostNode]): Markers | Null = {
     if (!AnchorLabels.hasRange(child)) return null

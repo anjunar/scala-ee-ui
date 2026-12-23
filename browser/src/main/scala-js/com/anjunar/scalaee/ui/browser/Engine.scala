@@ -55,6 +55,13 @@ private[ui] object Engine {
     LocalDate.of(now.getFullYear().toInt, now.getMonth().toInt + 1, now.getDate().toInt)
   }
 
+  /** A value of the browser's as JSON, empty for one that has none, such as an element. */
+  def toJson(value: Any): String =
+    try js.JSON.stringify(value.asInstanceOf[js.Any]).asInstanceOf[Any] match {
+      case json: String => json
+      case _            => ""
+    } catch { case _: js.JavaScriptException => "" }
+
   /** `json` with objects as `Map`, arrays as `Vector`, and its strings, numbers, booleans and `null` as they are. */
   def parseJson(json: String): Any = {
     def value(node: Any): Any =

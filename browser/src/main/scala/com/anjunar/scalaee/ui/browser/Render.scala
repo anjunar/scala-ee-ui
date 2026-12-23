@@ -17,6 +17,9 @@ trait RenderRoot extends HtmlHost with PendingWork {
   /** Whether this render builds live DOM nodes, not a server render's string nodes. */
   def isBrowser: Boolean
 
+  /** Whether the tree's handlers run ([[Rendering.isLive]]). */
+  def isLive: Boolean = isBrowser
+
   /** The futures the render waits for, where it waits for any. */
   def asyncContext: Option[AsyncRenderContext]
 
@@ -30,6 +33,9 @@ trait RenderRoot extends HtmlHost with PendingWork {
     * render without a window answers its own, as 1.x's test cursors did.
     */
   def browserUrl: Option[String] = if (isBrowser) RenderRoot.windowUrl() else None
+
+  /** The history of the browser that shows the tree, if it is not this window's. */
+  private[ui] def history: PageHistory | Null = null
 }
 
 object RenderRoot {
@@ -116,22 +122,27 @@ private[ui] object RenderTree {
   }
 
   /** Whether `component` is in a browser render: the nearest node says so, the root where there is none. */
-  def isBrowser(component: AbstractComponent): Boolean = {
+  def isBrowser(component: AbstractComponent): Boolean = ask(component)(_.isBrowser, _.isBrowser)
+
+  /** Whether the handlers of `component`'s tree run, asked in the same way. */
+  def isLive(component: AbstractComponent): Boolean = ask(component)(_.isLive, _.isLive)
+
+  private def ask(component: AbstractComponent)(node: HtmlNode => Boolean, root: RenderRoot => Boolean): Boolean = {
     var current: AbstractComponent | Null = component
     while (current != null) {
       val c = current.nn
       c._host match {
-        case node: HtmlNode => return node.isBrowser
+        case host: HtmlNode => return node(host)
         case _              => ()
       }
       c._markers match {
-        case markers: BrowserMarkers => return markers.start.isBrowser
+        case markers: BrowserMarkers => return node(markers.start)
         case _                       => ()
       }
       current = c._parent
       if (current == null) {
         c._rootHost match {
-          case root: RenderRoot => return root.isBrowser
+          case host: RenderRoot => return root(host)
           case _                => ()
         }
       }

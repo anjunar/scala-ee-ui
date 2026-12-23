@@ -28,6 +28,39 @@ class TurnDispatcherSpec extends AnyFlatSpec with Matchers {
     dispatcher.isUiThread shouldBe false
   }
 
+  "The end of a turn" should "be told in the turn, once for the outermost, also when it failed" in {
+    var ends                       = 0
+    var inTurn                     = true
+    lazy val pages: TurnDispatcher = new TurnDispatcher(() => { ends += 1; inTurn &= pages.isUiThread })
+
+    pages.turn { pages.turn(()); pages.turn(()); ends shouldBe 0 }
+    ends shouldBe 1
+    an[IllegalStateException] should be thrownBy pages.turn(throw new IllegalStateException("expected by the test"))
+    ends shouldBe 2
+    inTurn shouldBe true
+    pages.isUiThread shouldBe false
+  }
+
+  it should "be told for a task, a timer, and what found the dispatcher in one of its turns" in {
+    val ends  = new java.util.concurrent.LinkedBlockingQueue[String]()
+    var what  = ""
+    val pages = new TurnDispatcher(() => if (what.nonEmpty) { ends.add(what); what = "" })
+    def told(name: String) = ends.poll(20, TimeUnit.SECONDS) shouldBe name
+
+    pages.execute(() => what = "task")
+    told("task")
+    pages.schedule(5.millis) { what = "timer" }
+    told("timer")
+    // A list or a nested tree takes its later turns on the dispatcher it was made with.
+    val nested = pages.turn(UiServer.environment().dispatcher)
+    nested.execute(() => what = "nested")
+    told("nested")
+    val answer = scala.concurrent.Promise[Unit]()
+    answer.future.foreach(_ => what = "future")(using pages.executionContext)
+    answer.success(())
+    told("future")
+  }
+
   "Tasks" should "run one after the other in the order they were given, each in a turn" in {
     val dispatcher = new TurnDispatcher
     val order      = new ConcurrentLinkedQueue[Int]()
@@ -95,5 +128,20 @@ class TurnDispatcherSpec extends AnyFlatSpec with Matchers {
     val after = runs.get
     Thread.sleep(60)
     runs.get shouldBe after
+  }
+
+  "A dispatcher" should "know since when somebody has the turn, and who" in {
+    val pages = new TurnDispatcher
+    pages.busySince shouldBe 0
+    pages.busyThread shouldBe None
+    val seen = new java.util.concurrent.LinkedBlockingQueue[(Long, Option[Thread], Thread)]()
+    pages.schedule(1.milli) { pages.turn(()); seen.add((pages.busySince, pages.busyThread, Thread.currentThread)) }
+    val (since, thread, mine) = seen.poll(20, TimeUnit.SECONDS)
+    since should not be 0
+    (System.nanoTime() - since) should be >= 0L
+    thread shouldBe Some(mine)
+    pages.turn(()) // after the timer's
+    pages.busySince shouldBe 0
+    pages.busyThread shouldBe None
   }
 }

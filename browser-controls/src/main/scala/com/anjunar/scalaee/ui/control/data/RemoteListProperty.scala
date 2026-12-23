@@ -84,6 +84,19 @@ final class RemoteListProperty[V, Query](
   def query_=(value: Query): Unit =
     queryProperty.set(value)
 
+  // The query whose answer replaced the items last, the one that only sorts them anew, and whether the last was another one.
+  private var answered: Option[Query] = Option.when(initialItems.nonEmpty)(initialQuery)
+  private var resorted: Option[Query] = None
+  private var isAnother               = false
+
+  override def isOtherQuery: Boolean = isAnother
+
+  private def replacedBy(query: Query): Unit = {
+    isAnother = answered.exists(_ != query) && !resorted.contains(query)
+    answered = Some(query)
+    resorted = None
+  }
+
   def supportsSorting: Boolean = sortUpdater.nonEmpty
 
   def supportsRangeLoading: Boolean = rangeQueryUpdater.nonEmpty
@@ -126,7 +139,9 @@ final class RemoteListProperty[V, Query](
       case Some(updateSorting) =>
         val normalizedSorting = sorting.toVector
         sortingProperty.set(normalizedSorting)
-        reload(updateSorting(queryProperty.get, normalizedSorting))
+        val sorted = updateSorting(queryProperty.get, normalizedSorting)
+        resorted = Some(sorted)
+        reload(sorted)
       case None =>
         Future.failed(IllegalStateException("This RemoteListProperty does not support remote sorting"))
     }
@@ -292,7 +307,10 @@ final class RemoteListProperty[V, Query](
           // range again in the interval before it is installed -- so apply first, release second.
           val outcome = result match {
             case Success(page) =>
-              Try(if (isCurrent) applyPage(page, replaceExisting, expectedOffset, sequential))
+              Try(if (isCurrent) {
+                if (replaceExisting) replacedBy(query)
+                applyPage(page, replaceExisting, expectedOffset, sequential)
+              })
             case Failure(error) =>
               Try(if (isCurrent) errorProperty.set(Some(error))).flatMap(_ => Failure(error))
           }

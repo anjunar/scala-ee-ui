@@ -54,6 +54,16 @@ val total = computed { price() * quantity() }    // reads inside computed are tr
 text(label) {}
 ```
 
+A page that a server runs is built again after a restart or a reload. What should still be there then gets a name; in every other
+page it is nothing but the property:
+
+```scala
+val tab = remembered("customer.tab", Tab.Contacts)      // enum Tab derives Remembered
+```
+
+The entries of a form over a model come back by themselves, without passwords. A form that stays open after it was saved says
+`Form.saved()`, a field that is nobody else's business `Control.secret()`.
+
 Writes inside one event handler are batched: listeners see the end state once. Lists, sets and maps have their own
 holders (`ListProperty`, `SetProperty`, `MapProperty`), which the statements below render incrementally.
 
@@ -71,6 +81,70 @@ Control flow is a component too, so that what it shows comes and goes with its l
 | `dynamic(value) { v => ... }` | a block rebuilt whenever `value` changes |
 
 They are in `com.anjunar.scalaee.ui.statement` and the same on every platform.
+
+## Events (browser)
+
+`onClick` and `on("keydown")` take a handler. A listener that wants only some of the events, or that keeps the browser
+from doing what it does by itself, says so with a rule (since 1.3):
+
+```scala
+on("keydown", Keys("ArrowDown", "ArrowUp").plain.ignoreInside(EventRule.Fields).prevent) { event => move(event.key) }
+on("click", PrimaryClick.prevent) { _ => open() }
+declare("submit", EventRule.prevent)
+onWindow("keydown", Keys("Escape")) { _ => close() }
+```
+
+`plain` leaves shortcuts and what an input method composes alone, `ignoreInside` what happens in a text field inside the
+element, `prevent` and `stop` are `preventDefault()` and `stopPropagation()`. A property in place of the rule follows the
+page's state. The handler reads `event.key`, `event.shift`, `event.button`, `event.value`, `event.checked` and the like;
+`event.raw` is the browser's own event, for code that runs in a browser only.
+
+A rule also says how often: `debounce(300.millis)` tells the last event after a pause, for a search while the user types,
+`throttle(100.millis)` one in each interval, and `oneAtATime` none before the last one is done, for a button that pays on a
+page on a server.
+
+The same can be written with `preventDefault()` in the handler as long as the page runs in the browser. On a page that
+runs on a server the browser has gone on when the handler hears of the event, so there the rule is the only way.
+
+How large an element is and whether anybody sees it, the element tells (since 1.3), first and then whenever it changes:
+
+```scala
+div {
+  onSize { size => columns.set((size.width / 240).toInt.max(1)) }
+  onVisible { isVisible => if (isVisible) loadMore() }
+}
+```
+
+`component.host` can be asked and told: `measure()` answers with a `Future`, `focus()`, `selectText()`,
+`scrollTo(top, left)` and `reveal()` do what they say. All of it works in a page that runs on a server too, where the DOM
+is out of reach.
+
+### Islands (since 1.3)
+
+What another program in the browser draws, an editor, a map, a chart, is an *island* in the page: a custom element with
+properties and events, of which the page knows nothing else.
+
+```scala
+island("sales-chart", HeadEntry.module("/charts.js"), HeadEntry.styleSheet("/charts.css")) {
+  give("points", points.map(_.asJson))
+  on("picked") { event => month.set(event.detail) }
+}
+```
+
+The page has it the same whether it runs in the browser or on a server. The program loads when the first such element is
+there. It may be anybody's custom element, or one of your own in Scala.js, linked as a program by itself:
+
+```scala
+@main def charts(): Unit = IslandElement.define("sales-chart") { island =>
+  val points = island.property("points", "[]")
+  island.show(new SalesChart(points, month => island.tell("picked", month)))
+}
+```
+
+One that the user writes in is a field: `islandInput("note-pad", HeadEntry.module("/pad.js"))(_.note) {}` binds it to a
+member of the form's model, and its program calls `island.field(write = () => pad.text)(show = pad.text = _)` once and
+`island.changed()` whenever the user has changed something. What the user sees beside the value, where the cursor is for one, it
+hands over with `island.view(write)(restore)`: a page on a server that is built again brings the island up anew.
 
 ## Lifetime
 
@@ -189,6 +263,12 @@ cannot be read (`/products/abc`) is answered as "not found" before a page loads 
   any other type takes a given `PathValue.of(write)(read)` in its companion or the contract's.
 * `@At("/products/:id", inside = "products")` renders the page in the `routerOutlet()` of the page `products`.
 * `routerLink("https://...")` and routes with a path as text (`Route.view`) stay.
+
+**A form that is saved** goes back to the list with `Router.back(Pages(_.products()))`: through the browser's history if it
+was opened from there, so that the list is searched and scrolled as it was, and otherwise in place of the form.
+
+**A page that stays while the address changes**, for its tabs or for a part of the application that has its own router, is
+`Route.lasting("/orders/*")(load)`: loaded once, it reads the address in `UrlScope.current.get.changes`.
 
 ## Where the platforms differ
 

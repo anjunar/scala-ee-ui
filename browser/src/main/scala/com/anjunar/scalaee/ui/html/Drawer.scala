@@ -1,11 +1,12 @@
 package com.anjunar.scalaee.ui.html
 
 import com.anjunar.scalaee.property.{computed, Property}
+import com.anjunar.scalaee.ui.browser.{EventRule, Keys}
 import com.anjunar.scalaee.ui.component.AbstractComponent
 import com.anjunar.scalaee.ui.dsl.DslLayer.{child, render, renderInto}
 import com.anjunar.scalaee.ui.html.ClassDsl.{classIf, classes}
 import com.anjunar.scalaee.ui.html.Div.div
-import com.anjunar.scalaee.ui.html.EventDsl.{onClick, onWindowKeyDown}
+import com.anjunar.scalaee.ui.html.EventDsl.{onClick, onWindow}
 import com.anjunar.scalaee.ui.html.StyleDsl.*
 
 final class Drawer extends ElementComponent {
@@ -74,10 +75,9 @@ final class Drawer extends ElementComponent {
       }
     }
 
-    onWindowKeyDown { event =>
-      if (event.key == "Escape" && openProperty.get) {
-        openProperty.set(false)
-      }
+    val escape = Keys("Escape")
+    onWindow("keydown", openProperty.map(open => if (open) escape else EventRule.never)) { _ =>
+      openProperty.set(false)
     }
   }
 }

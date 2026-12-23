@@ -1,15 +1,12 @@
 package com.anjunar.scalaee.ui.control.table
 
-import com.anjunar.scalaee.ui.browser.Rendering
+import com.anjunar.scalaee.ui.browser.{Keys, Rendering}
 import com.anjunar.scalaee.ui.html.ElementComponent
-import org.scalajs.dom
 import com.anjunar.scalaee.ui.component.AbstractComponent
 import com.anjunar.scalaee.ui.html.ClassDsl.addClass
 import com.anjunar.scalaee.ui.dsl.DslLayer
 import com.anjunar.scalaee.ui.html.EventDsl.on
-import com.anjunar.scalaee.ui.control.DomElements
 
-import scala.scalajs.js
 private final class TableCheckBoxEditor[S](cell: TableCheckBoxCell[S]) extends ElementComponent {
   override val tagName: String = "input"
 
@@ -37,44 +34,28 @@ private final class TableCheckBoxEditor[S](cell: TableCheckBoxCell[S]) extends E
     syncDisabled()
 
     on("change") { _ => commitToggle(nativeChecked) }
-    on("keydown") { event =>
-      event.raw match {
-        case key: dom.KeyboardEvent if !key.defaultPrevented && !key.isComposing =>
-          key.key match {
-            case "Enter" =>
-              key.preventDefault(); key.stopPropagation()
-              commitToggle(!nativeChecked)
-            case "Escape" if cell.editing =>
-              key.preventDefault(); key.stopPropagation()
-              Option(cell.tableView).foreach { table =>
-                if (table.cancelEdit()) {
-                  setProperty("checked", Option(cell.itemProperty.get).contains(true))
-                  table.focusGridAfterEditor()
-                }
-              }
-            case "Tab" if cell.editing =>
-              key.preventDefault(); key.stopPropagation()
-              val row    = cell.indexProperty.get
-              val column = cell.tableColumn
-              Option(cell.tableView).foreach { table =>
-                if (table.commitEdit(nativeChecked))
-                  Option(column).fold(table.focusGridAfterEditor())(
-                    table.moveFocusAfterEdit(row, _, key.shiftKey)
-                  )
-              }
-            case _ => ()
+    on("keydown", cell.editingProperty.map(if (_) TableRowKeyboard.InEditor else TableCheckBoxEditor.Toggles)) { event =>
+      event.key match {
+        case "Enter"  => commitToggle(!nativeChecked)
+        case "Escape" =>
+          Option(cell.tableView).foreach { table =>
+            if (table.cancelEdit()) {
+              setProperty("checked", Option(cell.itemProperty.get).contains(true))
+              table.focusGridAfterEditor()
+            }
           }
-        case _ => ()
+        case _ =>
+          val row    = cell.indexProperty.get
+          val column = cell.tableColumn
+          Option(cell.tableView).foreach { table =>
+            if (table.commitEdit(nativeChecked))
+              Option(column).fold(table.focusGridAfterEditor())(
+                table.moveFocusAfterEdit(row, _, event.shift)
+              )
+          }
       }
     }
-    own(cell.editingProperty.onChange { (_, editing) =>
-      if (editing && Rendering.isBrowser(using this))
-        DomElements.element(this).orNull match {
-          case input: dom.HTMLInputElement =>
-            input.focus(js.Dynamic.literal(preventScroll = true).asInstanceOf[dom.FocusOptions])
-          case _ => ()
-        }
-    })
+    own(cell.editingProperty.onChange((_, editing) => if (editing && Rendering.isLive(using this)) host.focus()))
   }
 
   private def commitToggle(value: Boolean): Unit =
@@ -88,4 +69,8 @@ private final class TableCheckBoxEditor[S](cell: TableCheckBoxCell[S]) extends E
     }
 
   private def nativeChecked: Boolean = host.property[Boolean]("checked").contains(true)
+}
+
+private object TableCheckBoxEditor {
+  private val Toggles = Keys("Enter").withoutAlt.prevent.stop
 }

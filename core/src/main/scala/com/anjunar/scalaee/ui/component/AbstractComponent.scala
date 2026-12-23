@@ -3,8 +3,6 @@ package com.anjunar.scalaee.ui.component
 import com.anjunar.scalaee.property.Subscription
 import com.anjunar.scalaee.ui.context.Context
 
-import scala.collection.mutable
-
 /** A node of the logical tree (6.1). scala-jfx's `AbstractComponent` with Property's `Subscription` in place of
   * JavaFX's, the parent as a nullable field, and the tree's environment (6.6).
   */
@@ -14,8 +12,8 @@ abstract class AbstractComponent:
   private[ui] var _parent: AbstractComponent | Null   = null
   private[ui] var _mountHost: ChildHost | Null        = null
   private[ui] var _detachedFlag: Boolean              = false
-  private[ui] val _children                           = mutable.ArrayDeque.empty[AbstractComponent]
-  private[ui] val _detached                           = new mutable.ArrayBuffer[AbstractComponent](1)
+  private[ui] val _children                           = new Children
+  private[ui] var _detached: Children | Null          = null
   private[ui] var _contextValues: Map[Context[?], AnyRef] = Map.empty
   private[ui] var _environment: UiEnvironment | Null  = null
   private[ui] var _rootHost: ChildHost | Null         = null
@@ -30,7 +28,9 @@ abstract class AbstractComponent:
 
   final def parent: Option[AbstractComponent]        = Option(_parent)
   final def children: IndexedSeq[AbstractComponent]  = _children.toVector
-  final def detachedChildren: IndexedSeq[AbstractComponent] = _detached.toVector
+  final def detachedChildren: IndexedSeq[AbstractComponent] =
+    val detached = _detached
+    if detached == null then Vector.empty else detached.toVector
   final def isBound: Boolean                         = _bound
   final def isDisposed: Boolean                      = _disposed
   def isVirtual: Boolean                             = false
@@ -119,17 +119,19 @@ abstract class AbstractComponent:
       if primary == null then primary = error
       else if primary ne error then primary.addSuppressed(error)
 
-    var i = _detached.length - 1
-    while i >= 0 do
-      val detachedChild = _detached(i)
-      try Runtime.detachTopmostPhysical(detachedChild)
-      catch case error: Throwable => record(error)
-      try detachedChild.disposeTree()
-      catch case error: Throwable => record(error)
-      i -= 1
-    _detached.clear()
+    val detached = _detached
+    if detached != null then
+      var i = detached.length - 1
+      while i >= 0 do
+        val detachedChild = detached(i)
+        try Runtime.detachTopmostPhysical(detachedChild)
+        catch case error: Throwable => record(error)
+        try detachedChild.disposeTree()
+        catch case error: Throwable => record(error)
+        i -= 1
+      _detached = null
 
-    i = _children.length - 1
+    var i = _children.length - 1
     while i >= 0 do
       try _children(i).disposeTree()
       catch case error: Throwable => record(error)

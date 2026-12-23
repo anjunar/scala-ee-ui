@@ -1,10 +1,11 @@
 package com.anjunar.scalaee.ui.browser
 
-import com.anjunar.scalaee.property.Subscription
+import com.anjunar.scalaee.property.{ReadOnlyProperty, Subscription}
 import com.anjunar.scalaee.ui.component.HostNode
 import com.anjunar.scalaee.ui.html.{BrowserHeadSink, HeadSink}
 import org.scalajs.dom
 
+import scala.concurrent.Future
 import scala.scalajs.js
 
 // The DOM backend's nodes (12.2): 1.x's DomHostElement, DomTextNode and DomCommentNode, which now also create the nodes
@@ -63,6 +64,12 @@ final class DomHostElement(private[ui] val node: dom.Element) extends HostElemen
     }
   }
 
+  override private[ui] def setStyles(text: String): Unit = {
+    HostMutationGuard.checkWrite(this)
+    val styles = node.asInstanceOf[js.Dynamic].style
+    if (js.isUndefined(styles)) setAttribute("style", text) else styles.cssText = text
+  }
+
   /** The inline value, not the computed one — the same scope as `setStyle`. */
   def style(name: String): Option[String] =
     node match {
@@ -108,6 +115,26 @@ final class DomHostElement(private[ui] val node: dom.Element) extends HostElemen
     node.addEventListener(eventName, listener)
     Subscription.onClose(node.removeEventListener(eventName, listener))
   }
+
+  override def onWindow(eventName: String, rule: EventRule | ReadOnlyProperty[EventRule])(handler: UiEvent => Unit): Subscription =
+    if (!UiBrowser.hasWindow) Subscription.empty
+    else {
+      val window                                  = dom.window
+      val listener: js.Function1[dom.Event, Unit] = event => EventRule.now(rule).at(this)(new DomUiEvent(event))(handler)
+      window.addEventListener(eventName, listener)
+      Subscription.onClose(window.removeEventListener(eventName, listener))
+    }
+
+  override def onSize(handler: ElementSize => Unit): Subscription = Senses.onSize(node, handler)
+  override def onVisible(handler: Boolean => Unit): Subscription  = Senses.onVisible(node, handler)
+  override def measure(): Future[ElementSize]                     = Future.successful(Senses.sizeOf(node))
+
+  override def focus(): Unit                                   = Senses.focus(node)
+  override def selectText(): Unit                              = Senses.selectText(node)
+  override def reveal(): Unit                                  = Senses.reveal(node)
+  override private[ui] def scrollTopTo(top: Double): Unit      = node.scrollTop = top
+  override private[ui] def scrollLeftTo(left: Double): Unit    = node.scrollLeft = left
+  override private[ui] def scrollTopBy(distance: Double): Unit = node.scrollTop += distance
 
   def renderHtml(): String = node.outerHTML
 

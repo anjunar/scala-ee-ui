@@ -26,7 +26,6 @@ import com.anjunar.scalaee.ui.html.TextComponent.text
 import com.anjunar.scalaee.ui.html.Ul.ul
 import com.anjunar.scalaee.ui.html.VBox.vbox
 import com.anjunar.scalaee.ui.markup.Compat.*
-import com.anjunar.scalaee.ui.ssr.SsrRoot
 import com.anjunar.scalaee.ui.statement.{dynamic, foreach, foreachIndexed, when, Foreach}
 
 import scala.concurrent.{ExecutionContext, Future}
@@ -39,11 +38,17 @@ import scala.concurrent.{ExecutionContext, Future}
   * `remove(index)`, `removeRange` for `remove(index, count)`, `insert(0, _)` for `prepend`), `foreachIndexed` hands a
   * holder of the index instead of an `Int` (F29), and 1.x's `keyedChildren(values)(key)(create)(update)` is the keyed
   * `foreach` over a holder of the sequence.
+  *
+  * @param stage
+  *   the backend the trees are on: a server render for B-UI3, a page on a server and its browser for Remote (16.2)
+  * @param out
+  *   takes each line
   */
-object Corpus {
+final class Corpus(stage: Stage, out: String => Unit = println(_)) {
+  import stage.{renderAsync, renderDocumentAsync, ssr}
 
-  private def show(scenario: String, step: String, root: SsrRoot): Unit =
-    println(s"CMP|$scenario|$step|${root.collectHtml()}")
+  private def show(scenario: String, step: String, root: Screen): Unit =
+    out(s"CMP|$scenario|$step|${root.collectHtml()}")
 
   def sync(): Unit = {
     static()
@@ -68,13 +73,13 @@ object Corpus {
                   )
                   text("]") {}
                 }
-      _ = println(s"CMP|fetch|loaded|$loaded")
+      _ = out(s"CMP|fetch|loaded|$loaded")
       failed <- renderAsync {
                   fetch[String](() => Future.failed(new IllegalStateException("boom")))(value =>
                     text(value) {}
                   )(error => span { text(error.getMessage) {} })
                 }
-      _ = println(s"CMP|fetch|failed|$failed")
+      _ = out(s"CMP|fetch|failed|$failed")
       document <- renderDocumentAsync(documentEntries) {
                     div {
                       classes = "root"
@@ -85,7 +90,7 @@ object Corpus {
                       when(Property(false)) { paragraph { text("details") {} } }
                     }
                   }
-      _ = println(s"CMP|document|async|$document")
+      _ = out(s"CMP|document|async|$document")
     } yield ()
 
   /** A whole document's head (added in UI2 for the demo page): the escaping of text and attributes, raw script text,
@@ -264,12 +269,13 @@ object Corpus {
     show("stranger", "mounted", root)
     items.add("c")
     show("stranger", "add c", root)
-    println(s"CMP|stranger|add c, children|${list.children.map(_.getClass.getSimpleName).mkString(",")}")
+    out(s"CMP|stranger|add c, children|${list.children.map(_.getClass.getSimpleName).mkString(",")}")
   }
 }
 
 /** A-UI4 on Node.js and the JVM: the server render's backend, so only the kernel's own work differs. S1's benchmark. */
 object Bench {
+  import ServerStage.ssr
   private val n = 10000
 
   private def leaves(): (Long, Long) = {
