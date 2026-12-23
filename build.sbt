@@ -18,6 +18,8 @@
 // remote/       scala-ee-ui-remote (1.3): Remote's backend (16.2): the mirror of a page that runs on the server, the
 //               recorder that writes its batches, the player that shows them in a browser, and a page's turns on the JVM.
 //               No module a page is made of knows it (B-UI10)
+// remote-testkit  scala-ee-ui-remote-testkit (1.3): a browser's window without a browser, which shows a page of a
+//               server's and in which a test does what a user does (16.9). JVM
 // remote-suites the forms' suites once more on Remote's backend, with the browser's part played (16.3)
 // browser-webauthn  scala-ee-ui-browser-webauthn: 1.1.7's WebAuthn module, the passkey ceremony and its JSON
 // browser-router    scala-ee-ui-browser-router: 1.1.7's router, its links and outlets, on the browser module
@@ -438,6 +440,18 @@ lazy val remote = projectMatrix
   .jsPlatform(
     scalaVersions = Seq(scalaV),
     settings = jsCompatibility ++ since13 ++ browserModule :+ platformSources("remote", "scala-js")
+  )
+
+// A window for a page's tests (16.9): it stands in for LivePageView where there is no browser. A page on a server is
+// the JVM's, and so is this.
+lazy val remoteTestkit = projectMatrix
+  .in(file("remote-testkit"))
+  .withId("remote-testkit")
+  .dependsOn(remote, browserControls % Test, browserForms % Test, browserRouter % Test)
+  .settings(name := "scala-ee-ui-remote-testkit")
+  .jvmPlatform(
+    scalaVersions = Seq(scalaV),
+    settings = browserJvm ++ since13 ++ browserModule :+ (mimaPreviousArtifacts ~= (_.filterNot(isBefore13)))
   )
 
 // The neutral form session (5.1, 11.3; UI4): what 2.0's sections 7 and 8 decided, below the platforms. Reflection's
@@ -976,7 +990,7 @@ lazy val publishedProjects = Seq(
   "core", "coreJS", "testkit", "testkitJS", "forms", "formsJS", "cdi", "cdiJS", "rest", "restJS",
   "browser", "browserJS", "ssr", "ssrJS", "browser-webauthn", "browser-webauthnJS", "browser-router", "browser-routerJS",
   "browser-viewport", "browser-viewportJS", "browser-controls", "browser-controlsJS", "browser-forms", "browser-formsJS",
-  "browser-testkit", "browser-testkitJS", "remote", "remoteJS",
+  "browser-testkit", "browser-testkitJS", "remote", "remoteJS", "remote-testkit",
   "javafx", "javafx-controls", "javafx-richtext", "javafx-terminal",
   "rules"
 )
@@ -988,7 +1002,7 @@ lazy val root = project
       browser.projectRefs ++ ssr.projectRefs ++ markup.projectRefs ++ sampleWeb.projectRefs ++ browserTests.projectRefs ++
       browserBench.projectRefs ++ sizePlain.projectRefs ++ sizeMapper.projectRefs ++ sizePlayer.projectRefs ++ browserConformance.projectRefs ++ browserWebAuthn.projectRefs ++
       browserRouter.projectRefs ++ browserViewport.projectRefs ++ browserControls.projectRefs ++ forms.projectRefs ++
-      browserForms.projectRefs ++ browserTestkit.projectRefs ++ remote.projectRefs ++ remoteSuites.projectRefs ++ cdi.projectRefs ++ rest.projectRefs ++
+      browserForms.projectRefs ++ browserTestkit.projectRefs ++ remote.projectRefs ++ remoteTestkit.projectRefs ++ remoteSuites.projectRefs ++ cdi.projectRefs ++ rest.projectRefs ++
       javafx.projectRefs ++ javafxControls.projectRefs ++ javafxRichtext.projectRefs ++ javafxTerminal.projectRefs ++ javafxBench.projectRefs ++
       sampleJavafx.projectRefs ++ site.projectRefs ++ siteStarter.projectRefs ++ siteSnippets.projectRefs :+ (rules: ProjectReference))*
   )
