@@ -2,7 +2,7 @@
 
 Scala EE UI follows semantic versioning from 1.0.0 ([docs/compatibility.md](docs/compatibility.md)).
 
-## Unreleased
+## 1.2.0 (2026-12-23)
 
 - **A page that runs on a server** (`scala-ee-ui-remote`, new, the first part of Scala EE Remote): the same components are
   mounted on the JVM, each turn of the page writes what it changed as one small batch, and a player of 33 KB shows it in

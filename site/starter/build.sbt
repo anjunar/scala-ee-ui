@@ -7,4 +7,4 @@ scalaVersion                    := "3.9.0"
 scalaJSUseMainModuleInitializer := true
 scalaJSLinkerConfig ~= (_.withModuleKind(ModuleKind.ESModule))
 Compile / fastLinkJS / scalaJSLinkerOutputDirectory := baseDirectory.value / "public"
-libraryDependencies += "com.anjunar" %% "scala-ee-ui-browser" % "1.1.1"
+libraryDependencies += "com.anjunar" %% "scala-ee-ui-browser" % "1.2.0"
