@@ -13,6 +13,20 @@ Scala EE UI follows semantic versioning from 1.0.0 ([docs/compatibility.md](docs
   page and also in one that runs on a server; `islandInput` is one as a field of a form. `IslandElement.define` is the
   program's side in Scala.js ([concepts](docs/guide/concepts.md), ARCHITECTURE 16.8). `UiEvent.detail` is the text that an
   event of an element's own brings, `HeadEntry.module` and `HeadEntry.styleSheet` are new.
+- **A page on a server in a test** (`scala-ee-ui-remote-testkit`, new): `Screen` shows such a page without a browser and does what a
+  user does, `screen.field("Name").enter("Ada")`, `screen.button("Save").click()`. Scala EE Remote's test kit connects the two
+  (ARCHITECTURE 16.9).
+- **Styles of elements work under `style-src 'self'`** (`scala-ee-ui-browser`): a page in the browser sets them by the style's own
+  interface instead of the attribute, which a strict policy refuses.
+- **Windows are dragged with a finger** (`scala-ee-ui-browser-viewport`): the header and the handles of a window say `touch-action: none`. Without a
+  style sheet that said it, the browser took the finger for one that scrolls the page.
+- **Another search begins with its first row** (`scala-ee-ui-browser-controls`): `RemoteListProperty.reload` with another query brings a table, a list or a
+  grid back to its top, and to its first page if it pages. A reload of the same query stays where it is, as before. A source of one's own says it with
+  `RemoteListDataSource.isOtherQuery`.
+- **Fixed: windows in a viewport without a position** (`position: static` in an application's style sheet) were put as far off as the viewport
+  is from the top of the page.
+- **Fixed: each server render left some 700 bytes behind** (`scala-ee-ui-cdi`): the container kept the controller of its request until the
+  server ended. `RootScope.page` and `RenderScopes.begin` give it back now.
 - **Tables, windows and menus on a page on a server** (`scala-ee-ui-browser-controls`, `-viewport`, `-forms`): `tableView`,
   `virtualList` and `dataGrid` scroll and load as in a browser, columns are made wider, moved and fitted, windows
   dragged and made larger, all of it in the browser while the pointer moves. The keyboard, the editors of a table's cells, the
