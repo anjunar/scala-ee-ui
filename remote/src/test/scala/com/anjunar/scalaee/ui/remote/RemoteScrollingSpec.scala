@@ -107,6 +107,19 @@ class RemoteScrollingSpec extends AnyFlatSpec with Matchers {
       page.errors shouldBe empty
     }
 
+    it should "have the rows of a screen more on either side, of a tall one not all" in {
+      val shown = new Shown(control(ListDataSource.of(members(100000))))
+      import shown.*
+      sized(600, 10 * height)
+      rows.last should be >= 20
+      scrolls(50000 * height)
+      rows.head should (be >= 49960 and be <= 49990)
+      rows.last should (be >= 50020 and be <= 50050)
+      sized(600, 200 * height)
+      rows.last - rows.head should be < 200 + (2 * 800 / height + 60).toInt
+      page.errors shouldBe empty
+    }
+
     it should "not take any height for true" in {
       val shown = new Shown(control(ListDataSource.of(members(100000))))
       shown.sized(1e9, 1e12)

@@ -110,9 +110,11 @@ trait CrawlableCollection[T] { self: VirtualizedCollection[T] =>
     *
     * Releasing hydrating is essential: while it remains pending, the control keeps rendering the
     * crawl slice and loads nothing more.
+    *
+    * A position beyond the items that are known so far waits for the load that tells of them.
     */
   override protected def onViewportMeasured(): Unit =
-    if (initialScrollIndex > 0) {
+    if (initialScrollIndex > 0 && !(remoteLoading && initialScrollIndex >= renderableCount)) {
       val nextScrollTop = topForIndex(initialScrollIndex)
       hydrating = false
       scrollViewportTo(nextScrollTop)

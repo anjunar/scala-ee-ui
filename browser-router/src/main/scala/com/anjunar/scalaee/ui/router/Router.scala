@@ -460,9 +460,8 @@ class Router private[router] (
           // loop, so this is where it ends.
           renderToken += 1
           pendingLoads = 0
-          responseStatusProperty.set(failure.status)
-          componentProperty.set(config.fallback(failure))
-          finishPage(renderToken)
+          report(error, context.state)
+          fallBack(failure, renderToken)
 
         case None =>
           renderFailure(RouteFailure.LoadFailed(error, context), hydrating)
@@ -508,12 +507,25 @@ class Router private[router] (
           asyncCursorContext
         )
 
-      case None =>
-        responseStatusProperty.set(failure.status)
-        componentProperty.set(config.fallback(failure))
-        finishPage(token)
+      case None => fallBack(failure, token)
     }
   }
+
+  /** The fallback tells the visitor nothing of why a page failed, so the error goes to the page's error handler. An
+    * application that names an error route has the error in its [[RouteContext.failure]].
+    */
+  private def fallBack(failure: RouteFailure, token: Int): Unit = {
+    failure match {
+      case RouteFailure.LoadFailed(error, context) => report(error, context.state)
+      case _: RouteFailure.NotMatched              => ()
+    }
+    responseStatusProperty.set(failure.status)
+    componentProperty.set(config.fallback(failure))
+    finishPage(token)
+  }
+
+  private def report(error: Throwable, state: RouterState): Unit =
+    environment.errors.handle(error, s"route ${state.path}")
 
   /** The route chain [[RouterConfig.onFailure]] points at, if it points anywhere.
     *

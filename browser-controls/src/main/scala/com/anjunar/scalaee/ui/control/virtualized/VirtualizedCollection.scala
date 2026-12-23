@@ -232,7 +232,9 @@ abstract class VirtualizedCollection[T](protected val dataSource: ListDataSource
       // may release the control's local `hydrating` flag before an async hydration session as a
       // whole has completed.
       val total         = displayItemCount
-      val initialOffset = if (total <= 0) 0 else visibleRange(total)._1
+      // Without a server's slice to take over, the control itself has to look where the last visit ended.
+      val lastOffset    = if (hydrating || urlPagingStatePresent) 0 else crawlWindow.fold(0)(_._1)
+      val initialOffset = if (lastOffset > 0) lastOffset else if (total <= 0) 0 else visibleRange(total)._1
       Rendering.afterHydration {
         if (!isDisposed && !displayModeConfigured && isPaging) {
           initialScrollIndex = initialOffset
@@ -414,6 +416,8 @@ abstract class VirtualizedCollection[T](protected val dataSource: ListDataSource
     if (itemsUpdateInProgress) return
     bumpItemState()
     recomputeVisible()
+    // The position to begin at may have waited for these items.
+    if (initialScrollIndex > 0 && viewportComponent != null) scheduleViewportMeasure()
   }
 
   protected def itemsUpdateInProgress: Boolean =
@@ -771,7 +775,13 @@ abstract class VirtualizedCollection[T](protected val dataSource: ListDataSource
     } else if (isPaging) {
       pageRange(total)
     } else {
-      geometry.visibleRange(total, scrollTopProperty.get, viewportHeightProperty.get)
+      val top    = scrollTopProperty.get
+      val height = viewportHeightProperty.get
+      if (!isServed) geometry.visibleRange(total, top, height)
+      else {
+        val ahead = math.min(height, VirtualizedCollection.FarthestAhead)
+        (geometry.visibleRange(total, top - ahead, height)._1, geometry.visibleRange(total, top + ahead, height)._2)
+      }
     }
 
   /** Slice to show during server rendering, or None. CrawlableCollection overrides this.
@@ -840,4 +850,10 @@ private[control] object VirtualizedCollection {
 
   /** And no more columns of a grid. */
   final val WidestViewport = 16384.0
+
+  /** On a server the rows of one screen more on either side are there before anybody has scrolled to them: what is asked
+    * for when it is seen comes after the way to the server and back. How far that has to reach depends on how fast the user
+    * scrolls and not on how high the list is, so a tall one has no more than this.
+    */
+  final val FarthestAhead = 800.0
 }

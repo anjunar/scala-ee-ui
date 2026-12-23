@@ -1340,10 +1340,13 @@ final class TableView[S] private (
           .foreach(rule => on("keydown", rule) { event => val _ = navigate(event) })
       }
       if (browserRendering) {
+        // A click focuses the table before it is over. It says itself which row it means, and that row must not have moved
+        // away from under the pointer by then.
         on("focusin") { event =>
           event.raw match {
             case raw: dom.FocusEvent
-                if domElement(this).exists(_ == raw.target) && scrollNavigationMounted =>
+                if domElement(this).exists(table => table == raw.target && table.matches(":focus-visible")) &&
+                  scrollNavigationMounted =>
               focusSomeRow(0)
               scrollTo(focusModel.focusedIndex)
             case _ => ()

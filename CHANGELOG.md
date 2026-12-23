@@ -20,6 +20,12 @@ Scala EE UI follows semantic versioning from 1.0.0 ([docs/compatibility.md](docs
   interface instead of the attribute, which a strict policy refuses.
 - **Windows are dragged with a finger** (`scala-ee-ui-browser-viewport`): the header and the handles of a window say `touch-action: none`. Without a
   style sheet that said it, the browser took the finger for one that scrolls the page.
+- **The first click into a scrolled table selects the row that was clicked.** The focus that the click brings scrolled the
+  table to its focused row, the first one, before the click was over, and nothing was selected. Now only a focus that a key
+  brings does that.
+- **A virtual list with `crawlable` that is mounted without a server render** goes to where the last visit ended.
+- **The router says why a route could not be loaded**: where no error route takes a failure, the fallback shows the
+  visitor nothing of it, and the page's error handler gets the error. Until now it was lost.
 - **Another search begins with its first row** (`scala-ee-ui-browser-controls`): `RemoteListProperty.reload` with another query brings a table, a list or a
   grid back to its top, and to its first page if it pages. A reload of the same query stays where it is, as before. A source of one's own says it with
   `RemoteListDataSource.isOtherQuery`.
@@ -31,7 +37,8 @@ Scala EE UI follows semantic versioning from 1.0.0 ([docs/compatibility.md](docs
   `virtualList` and `dataGrid` scroll and load as in a browser, columns are made wider, moved and fitted, windows
   dragged and made larger, all of it in the browser while the pointer moves. The keyboard, the editors of a table's cells, the
   column menu, `comboBox` and `calendar` work there too (ARCHITECTURE 16.7).
-  One that nobody gave a height, and that the window scrolls, has the rows that the window shows.
+  One that nobody gave a height, and that the window scrolls, has the rows that the window shows. The rows of a screen more on
+  either side are there before anybody scrolls to them.
 - **What an element tells and does** (`scala-ee-ui-browser`): `onSize { size => … }`, `onVisible { isVisible => … }`,
   `component.host.measure()`, `focus()`, `selectText()`, `scrollTo(top, left)` and `reveal()`, in a page of the browser's own
   and in one that runs on a server ([concepts](docs/guide/concepts.md)).
