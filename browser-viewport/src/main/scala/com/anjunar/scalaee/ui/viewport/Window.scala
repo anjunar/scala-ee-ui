@@ -59,6 +59,7 @@ final class Window(conf: Viewport.WindowConf) extends ElementComponent {
 
         div {
           classes = Seq("ui-window__header")
+          letFingersDrag()
 
           if (!isServed) on("pointerdown") { event =>
             startDrag(event)
@@ -105,6 +106,7 @@ final class Window(conf: Viewport.WindowConf) extends ElementComponent {
         ).foreach { case (name, horizontal, vertical) =>
           div {
             classes = Seq("ui-window__handle", s"ui-window__handle--$name")
+            letFingersDrag()
             if (!isServed) on("pointerdown") { event => startResize(event, horizontal, vertical) }
           }
         }
@@ -142,6 +144,9 @@ final class Window(conf: Viewport.WindowConf) extends ElementComponent {
       conf.place = letBrowserPlace
       letBrowserPlace(conf.leftPx.get)
     }
+
+  /** A finger here moves the window. Else the browser takes it for one that scrolls the page. */
+  private def letFingersDrag()(using part: Div): Unit = part.setStyle("touch-action", "none")
 
   /** Whether the page runs on a server and a browser shows it, which then moves the window by itself. */
   private lazy val isServed: Boolean = !Rendering.isBrowser(using this) && Rendering.isLive(using this)

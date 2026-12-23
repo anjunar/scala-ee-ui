@@ -30,6 +30,17 @@ private[ui] object WindowPlace {
     * absolutely positioned children. The page may have scrolled past the viewport, and the viewport its own content.
     */
   def visiblePart(viewport: dom.HTMLElement): js.Array[Double] = {
+    // An application's style sheet may have taken its position from the viewport (`static`): its children lie in whatever is
+    // around it then, and in the document if nothing is.
+    var around: dom.Element | Null = viewport
+    while (around != null && dom.window.getComputedStyle(around.nn).position == "static")
+      around = around.nn.asInstanceOf[dom.HTMLElement].offsetParent
+    val from   = if (around == null) dom.document.documentElement else around.nn
+    val origin = from.getBoundingClientRect()
+    // How far the document has scrolled is in its rectangle already.
+    val fromX = origin.left + from.clientLeft - (if (around == null) 0.0 else from.scrollLeft)
+    val fromY = origin.top + from.clientTop - (if (around == null) 0.0 else from.scrollTop)
+
     val rect   = viewport.getBoundingClientRect()
     val left   = rect.left + viewport.clientLeft
     val top    = rect.top + viewport.clientTop
@@ -37,8 +48,8 @@ private[ui] object WindowPlace {
     val startX = math.max(0.0, left)
     val startY = math.max(0.0, top)
     js.Array(
-      startX - left + viewport.scrollLeft,
-      startY - top + viewport.scrollTop,
+      startX - fromX,
+      startY - fromY,
       math.max(0.0, math.min(root.clientWidth.toDouble, left + viewport.clientWidth) - startX),
       math.max(0.0, math.min(root.clientHeight.toDouble, top + viewport.clientHeight) - startY)
     )
