@@ -1,10 +1,13 @@
 package com.anjunar.scalaee.ui.control
 
-import com.anjunar.scalaee.property.{ListProperty, Subscription}
+import com.anjunar.scalaee.property.{ListProperty, Property, Subscription}
 import com.anjunar.scalaee.ui.browser.testkit.UiSuite
 import com.anjunar.scalaee.ui.browser.{AsyncRenderContext, ElementSize, Engine, HostElement, HydrationSession, NodeParent, PageCookies, RenderRoot, TextNode, Watch}
 import com.anjunar.scalaee.ui.component.{AbstractComponent, HostNode, Runtime}
 import com.anjunar.scalaee.ui.control.data.ListDataSource
+import com.anjunar.scalaee.ui.control.table.TableColumn.{cellValueFactory, cellValueFactory_=, column}
+import com.anjunar.scalaee.ui.control.table.TableView.tableView
+import com.anjunar.scalaee.ui.control.table.{TableColumn, TableDirection, TableView}
 import com.anjunar.scalaee.ui.control.virtuallist.VirtualListView
 import com.anjunar.scalaee.ui.control.virtuallist.VirtualListView.*
 import com.anjunar.scalaee.ui.dsl.DslLayer
@@ -73,6 +76,13 @@ class LivingTreeSpec extends AnyFlatSpec with UiSuite with Matchers {
     browser.rows should contain("Entry 39")
     browser.viewport.scrolledToRow.map(_.textContent) should contain("Entry 39")
   }
+
+  "A table in a living tree" should "begin at its right edge if it is read from there" in {
+    val browser = new Browser("")
+    Runtime.mountRoot(new RightToLeft(browser.entries), browser, UiServer.environment())
+    browser.tableViewport.report(Watch.Viewport, Vector(600, 400, 600, 400, -1))
+    browser.tableViewport.scrolledLeftTo should contain theSameElementsAs Seq(300.0)
+  }
 }
 
 object LivingTreeSpec {
@@ -88,6 +98,17 @@ object LivingTreeSpec {
         estimateHeight = 40
         overscanPx = 0
         cellRenderer = (entry: String | Null, _: Int) => text(String.valueOf(entry)) {}
+      }
+    }
+  }
+
+  private final class RightToLeft(entries: ListProperty[String]) extends ElementComponent {
+    val tagName: String = "main"
+
+    override def compose(): Unit = DslLayer.render(this) {
+      val _ = tableView(ListDataSource.of(entries)) {
+        TableView.direction = TableDirection.RightToLeft
+        Seq("Name", "Size", "Date").foreach(name => column[String, String](name) { TableColumn.prefWidth = 300; cellValueFactory = row => Property(row.value) })
       }
     }
   }
@@ -109,6 +130,7 @@ object LivingTreeSpec {
       def set(text: String): Unit = last = text
     }
 
+    def tableViewport: Element = container.below.find(_.hasClass("ui-table-viewport")).get
     def viewport: Element      = container.below.find(_.hasClass("ui-virtual-list-viewport")).get
     def cells: Vector[Element] = container.below.filter(_.hasClass("ui-virtual-list-cell"))
     def rows: Vector[String]   = cells.map(_.textContent)
@@ -125,6 +147,7 @@ object LivingTreeSpec {
     val sizes           = mutable.ArrayBuffer.empty[ElementSize => Unit]
     val scrolledTo      = mutable.ArrayBuffer.empty[Double]
     var scrolledToRow   = Option.empty[Element]
+    val scrolledLeftTo  = mutable.ArrayBuffer.empty[Double]
 
     override def isLive: Boolean                                      = true
     override private[ui] def newElement(tagName: String): HostElement = new Element(tagName)
@@ -138,6 +161,7 @@ object LivingTreeSpec {
       Subscription.onClose { watches -= kind }
     }
     override private[ui] def scrollTopTo(top: Double): Unit        = scrolledTo += top
+    override private[ui] def scrollLeftTo(left: Double): Unit      = scrolledLeftTo += left
     override private[ui] def scrollTopTo(inner: HostElement): Unit = scrolledToRow = Some(inner.asInstanceOf[Element])
 
     def report(kind: Int, numbers: Vector[Double]): Unit = watches(kind)(numbers)

@@ -878,7 +878,11 @@ final class TableView[S] private (
       }
 
   override protected def onViewportMeasured(): Unit = {
-    hasServedSize = isServed
+    if (isServed && !hasServedSize) {
+      hasServedSize = true
+      // From right to left it begins at the other end, which nobody knew until now.
+      applyLogicalHorizontalOffset()
+    }
     // Releasing hydration may move the surface from the server's absolute crawl slice to a layout
     // relative to the page. Rows that stay mounted follow the geometry revision for their `top`,
     // so the release publishes one -- as VirtualListView and DataGrid do.

@@ -11,6 +11,7 @@ Scala EE UI follows semantic versioning from 1.0.0 ([docs/compatibility.md](docs
   on and notes what changes (ARCHITECTURE 16.11). What they open to it is the family's own (`private[ui]`), and a server render is what it was.
 - **A list on a server that ends before the place its browser is at shows its last rows.** Where the rows were higher than thought it stood
   some rows above the end until now, and Firefox and WebKit showed that.
+- **A table from right to left in a page on a server begins at its right edge**, and not at its last columns.
 
 ## 1.2.0 (2026-12-23)
 
