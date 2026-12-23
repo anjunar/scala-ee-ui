@@ -93,3 +93,52 @@ test('the cells of a table are edited in place', async ({ page }) => {
   expect(await row(1)).toBe('Bea false author Archive 43');
   await expect(page.locator('.ui-table-view')).toBeFocused();
 });
+
+test('another search begins with its first row, the same one stays where it is', async ({ page }) => {
+  await page.evaluate(() => controlFixtures.search(document.querySelector('#root')));
+  const rows = page.locator('.ui-table-viewport');
+  await expect(rows).toContainText('Member 0');
+  await rows.evaluate(it => { it.scrollTop = 20000; });
+  await expect(rows).toContainText('Member 500');
+  await page.evaluate(() => controlFixtures.look(''));
+  await page.waitForTimeout(200);
+  expect(await rows.evaluate(it => it.scrollTop)).toBe(20000);
+  await expect(rows).toContainText('Member 500');
+  await rows.evaluate(it => { it.scrollTop = 330; });
+  await page.waitForTimeout(100);
+  await page.evaluate(() => controlFixtures.look('!'));
+  await expect.poll(() => rows.evaluate(it => it.scrollTop)).toBe(0);
+  await expect(rows).toContainText('Member 0!');
+});
+
+test('a window is in the middle wherever its viewport lies, also one without a position', async ({ page }) => {
+  await page.evaluate(() => {
+    const root = document.querySelector('#root');
+    root.style.cssText = 'margin: 80px 0 0 30px; width: 700px';
+    document.head.append(Object.assign(document.createElement('style'), { textContent: '.scalajs-ui-viewport { position: relative } .still .scalajs-ui-viewport { position: static }' }));
+  });
+  const middle = page.locator('.ui-window');
+  const places = [];
+  for (const [viewport, scrolled] of [['', 0], ['still', 0], ['', 500], ['still', 500], ['still around', 500]]) {
+    await page.evaluate(([viewport, scrolled]) => {
+      const root = document.querySelector('#root');
+      root.className = viewport;
+      root.style.position = viewport.includes('around') ? 'relative' : '';
+      controlFixtures.window(root);
+      window.scrollTo(0, scrolled);
+      window.dispatchEvent(new Event('resize'));
+    }, [viewport, scrolled]);
+    await expect(middle).toBeVisible();
+    await page.waitForTimeout(50);
+    const { x, y, width, height } = await middle.boundingBox();
+    const size = page.viewportSize();
+    const around = await page.locator('#root').boundingBox();
+    const top = Math.max(0, around.y);
+    places.push([viewport, scrolled, Math.round(x), Math.round(y)]);
+    // It has been put before the page was scrolled: it is in sight then, and in the middle otherwise.
+    if (scrolled === 0) expect(Math.abs(y + height / 2 - (top + size.height) / 2), places.join('; ')).toBeLessThan(2);
+    expect(Math.abs(x + width / 2 - around.x - around.width / 2), places.join('; ')).toBeLessThan(2);
+    expect(y, places.join('; ')).toBeGreaterThanOrEqual(top);
+    expect(y + height, places.join('; ')).toBeLessThanOrEqual(size.height);
+  }
+});

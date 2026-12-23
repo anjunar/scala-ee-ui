@@ -421,12 +421,25 @@ abstract class VirtualizedCollection[T](protected val dataSource: ListDataSource
 
   protected def handleRemoteItemsChange(change: RemoteListChange[T]): Unit = {
     change match {
-      case RemoteListChange.Reset()       => resetMeasurements()
+      case RemoteListChange.Reset()       =>
+        resetMeasurements()
+        if (Option(currentRemoteItems).exists(_.isOtherQuery)) toFirstRow()
       case RemoteListChange.Structural(_) => resetMeasurements()
       case _                              => ()
     }
     bumpRemoteState()
     refreshItemState()
+  }
+
+  /** Where the user was in one answer is nowhere in another one. */
+  private def toFirstRow(): Unit = if (live && !hydrating) {
+    initialScrollIndex = -1
+    soughtRow = -1
+    pageIndexProperty.set(0)
+    if (scrollTopProperty.get != 0.0) {
+      scrollTopProperty.set(0.0)
+      scrollViewportTo(0.0)
+    }
   }
 
   // --- observers -----------------------------------------------------------
@@ -698,7 +711,7 @@ abstract class VirtualizedCollection[T](protected val dataSource: ListDataSource
             s"A ${getClass.getSimpleName} of a page on a server is ${size(3).round} px high in the browser and shows the first " +
               s"${VirtualizedCollection.TallestViewport.round} px of its rows. Give it a height, so that it scrolls, or let it page."
           )
-        measureViewport(size(2), math.min(size(3), VirtualizedCollection.TallestViewport))
+        measureViewport(math.min(size(2), VirtualizedCollection.WidestViewport), math.min(size(3), VirtualizedCollection.TallestViewport))
       }
     })
 
@@ -814,4 +827,7 @@ private[control] object VirtualizedCollection {
 
   /** More than the largest screen shows: a page on a server makes no more rows, however high the browser says it is. */
   final val TallestViewport = 8192.0
+
+  /** And no more columns of a grid. */
+  final val WidestViewport = 16384.0
 }

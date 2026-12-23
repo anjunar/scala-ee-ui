@@ -3,7 +3,7 @@ package com.anjunar.scalaee.ui.remote
 import com.anjunar.scalaee.property.{ListProperty, Property}
 import com.anjunar.scalaee.ui.browser.{EventRule, Watch}
 import com.anjunar.scalaee.ui.component.AbstractComponent
-import com.anjunar.scalaee.ui.control.data.{ListDataSource, RemoteListProperty, RemoteLoader, RemotePage}
+import com.anjunar.scalaee.ui.control.data.{ListDataSource, RemoteListProperty, RemoteLoader, RemotePage, RemoteSort}
 import com.anjunar.scalaee.ui.control.datagrid.DataGrid
 import com.anjunar.scalaee.ui.control.table.{ColumnResizePolicy, TableColumn, TableSelectionMode, TableView}
 import com.anjunar.scalaee.ui.control.table.TableColumn.*
@@ -110,6 +110,18 @@ class RemoteScrollingSpec extends AnyFlatSpec with Matchers {
     page.errors shouldBe empty
   }
 
+  it should "not show all there is to a window without an end" in {
+    val shown = new Shown(DataGrid.dataGrid[String](ListDataSource.of(members(100000))) {
+      DataGrid.itemWidthPx = 1000
+      DataGrid.itemHeightPx = 1000
+      DataGrid.gapPx = 0
+      DataGrid.cellRenderer = (item: String | Null, _: Int) => text(if (item == null) "?" else item.nn) {}
+    })
+    shown.sized(1e9, 1e12)
+    shown.rows.last should be < 1000
+    shown.page.errors shouldBe empty
+  }
+
   "Rows of their own height" should "be measured in the browser" in {
     val shown = new Shown(table(ListDataSource.of(members(1000))) { variableRowHeight = true })
     import shown.*
@@ -154,6 +166,40 @@ class RemoteScrollingSpec extends AnyFlatSpec with Matchers {
     asked.last._1 should (be > 300 and be <= 500)
     rows should contain(500)
     page.html should include("""aria-rowcount="1001"""")
+    page.errors shouldBe empty
+  }
+
+  it should "begin with the first row of another search, and stay where it is when it asks the same again" in {
+    final case class Search(word: String, index: Int = 0, limit: Int = 50, by: Seq[RemoteSort] = Nil)
+    var hits   = 1000
+    val source = RemoteListProperty[String, Search](
+      loader = RemoteLoader { search =>
+        val until = math.min(hits, search.index + search.limit)
+        Future.successful(RemotePage((search.index until until).map(i => s"Member $i."), Some(search.index), None, Some(hits), Some(until < hits)))
+      },
+      initialQuery = Search(""),
+      executionContext = ExecutionContext.parasitic,
+      sortUpdater = Some((search, sorting) => search.copy(by = sorting)),
+      rangeQueryUpdater = Some((search, index, limit) => search.copy(index = index, limit = limit))
+    )
+    val shown = new Shown(table(source)({}))
+    import shown.*
+    def isAtTheTop = page.commands.contains(Seq(page.idOf(viewport), Protocol.ScrollTop)) // no number is 0
+    sized(600, 320)
+    scrolls(500 * 32)
+    page.turn(source.reload())
+    isAtTheTop shouldBe false
+    rows should contain(500)
+
+    hits = 40
+    page.turn(source.reload(_.copy(word = "a")))
+    isAtTheTop shouldBe true
+    rows.head shouldBe 0
+    // The browser has done it, and somebody scrolls again.
+    scrolls(0)
+    scrolls(20 * 32)
+    page.turn(source.applySorting(Seq(RemoteSort("name", ascending = false))))
+    isAtTheTop shouldBe false
     page.errors shouldBe empty
   }
 

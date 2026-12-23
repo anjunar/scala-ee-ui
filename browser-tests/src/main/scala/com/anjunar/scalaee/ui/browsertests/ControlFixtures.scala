@@ -4,13 +4,19 @@ import com.anjunar.scalaee.property.{ListProperty, Property}
 import com.anjunar.scalaee.ui.browser.UiBrowser
 import com.anjunar.scalaee.ui.component.{AbstractComponent, AbstractCustomComponent, Runtime}
 import com.anjunar.scalaee.ui.control.calendar.Calendar
+import com.anjunar.scalaee.ui.control.data.{RemoteListProperty, RemoteLoader, RemotePage}
 import com.anjunar.scalaee.ui.control.table.TableColumn.*
+import com.anjunar.scalaee.ui.control.table.TableView
 import com.anjunar.scalaee.ui.control.table.TableView.*
 import com.anjunar.scalaee.ui.control.table.forms.TableComboBoxCell.comboBoxCell
+import com.anjunar.scalaee.ui.html.Div.div
+import com.anjunar.scalaee.ui.html.StyleDsl.*
+import com.anjunar.scalaee.ui.html.TextComponent.text
 import com.anjunar.scalaee.ui.viewport.Viewport
 import org.scalajs.dom
 
 import java.time.LocalDate
+import scala.concurrent.Future
 import scala.scalajs.js
 import scala.scalajs.js.annotation.{JSExport, JSExportTopLevel}
 
@@ -62,6 +68,35 @@ object ControlFixtures {
         }
       }
     }
+  }
+
+  private var members: RemoteListProperty[String, (String, Int, Int)] = null
+
+  /** A table that asks for its rows, 1000 for no word and 40 for any. */
+  @JSExport def search(target: dom.Element): Unit = {
+    members = RemoteListProperty[String, (String, Int, Int)](
+      loader = RemoteLoader { (word, index, limit) =>
+        val hits  = if (word.isEmpty) 1000 else 40
+        val until = math.min(hits, index + limit)
+        Future.successful(RemotePage((index until until).map(i => s"Member $i$word"), Some(index), None, Some(hits), Some(until < hits)))
+      },
+      initialQuery = ("", 0, 50),
+      rangeQueryUpdater = Some((query, index, limit) => (query._1, index, limit))
+    )
+    show(target) {
+      val _ = tableView[String](members) {
+        rowHeight = 40
+        summon[TableView[String]].setStyle("height", "300px")
+        column[String, String]("Name") { cell { item => text(item) {} } }
+      }
+    }
+  }
+  @JSExport def look(word: String): Unit = { val _ = members.reload((word, 0, 50)) }
+
+  /** A window in the middle, and room for the page to scroll. */
+  @JSExport def window(target: dom.Element): Unit = show(target) {
+    val _ = div { style { height = "3000px" } }
+    val _ = Viewport.addWindow(Viewport.WindowConf("Offer", 400, 360, placement = Viewport.WindowPlacement.Centered) {})
   }
 
   /** What the row of this number holds. */
