@@ -20,6 +20,6 @@ project has one maintainer, so an answer can take some days.
 
 | Version | Security fixes |
 |---|---|
-| 1.1.x | yes, in the next patch release; please use the latest one |
-| 1.0.x | please move to 1.1, which is binary compatible with 1.0 |
-| `master` (1.2.0-SNAPSHOT) | yes, first of all |
+| 1.2.x | yes, in the next patch release; please use the latest one |
+| 1.0.x, 1.1.x | please move to 1.2, which is binary compatible with both |
+| `master` (1.3.0-SNAPSHOT) | yes, first of all |

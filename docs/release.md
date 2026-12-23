@@ -105,3 +105,10 @@ This member alone, on the owner's order, for JCommander: `FxRuntime.applicationI
 compatible with 1.0.0 and 1.1.0. The release commit and the tag `v1.1.1` are on `1.1.x`, which goes on as
 1.1.2-SNAPSHOT; the bundle was uploaded from that tag as `AUTOMATIC`. `project/compatibility-baselines.txt` lists 1.1.1
 from here on.
+
+## 1.2.0, released on 2026-12-23
+
+This member and `sbt-scala-ee-dev` 1.2.0, on the owner's order, for Scala EE Remote 0.9.0, which builds on the new module
+`scala-ee-ui-remote`. It is built against the siblings' 1.1.0 and Scala EE Servlet 1.1.1. The release commit and the tag `v1.2.0` are on
+`master`, which goes on as 1.3.0-SNAPSHOT; `1.2.x` begins at the tag, as 1.2.1-SNAPSHOT. The bundle was uploaded from the tag as
+`USER_MANAGED` and published once Central had validated it. `project/compatibility-baselines.txt` lists 1.2.0 from here on.
