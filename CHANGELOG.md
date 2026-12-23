@@ -2,6 +2,14 @@
 
 Scala EE UI follows semantic versioning from 1.0.0 ([docs/compatibility.md](docs/compatibility.md)).
 
+## Unreleased
+
+- **A page on a server may have its lists' places kept in its browser** (`scala-ee-ui-browser`, `-browser-controls`): a render root whose
+  tree can ask for the browser's cookies has `tableView`, `virtualList` and `dataGrid` with `crawlable` begin where the last visit
+  ended, as in a page of the browser's own. Scala EE Remote's earlier design, which is its base again, does.
+- **The nodes of a server render can be built on** (`scala-ee-ui-ssr`): `SsrHostElement` and `SsrTextNode` are open, for a tree that lives
+  on and notes what changes (ARCHITECTURE 16.11). What they open to it is the family's own (`private[ui]`), and a server render is what it was.
+
 ## 1.2.0 (2026-12-23)
 
 - **A page that runs on a server** (`scala-ee-ui-remote`, new, the first part of Scala EE Remote): the same components are

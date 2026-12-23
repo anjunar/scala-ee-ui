@@ -115,6 +115,9 @@ trait HostElement extends HtmlNode, NodeParent {
   private[ui] def scrollTopTo(top: Double): Unit   = ()
   private[ui] def scrollLeftTo(left: Double): Unit = ()
 
+  /** Scrolls what is in the element until `inner`, one of it, is at the upper edge, or at least in sight. */
+  private[ui] def scrollTopTo(inner: HostElement): Unit = inner.reveal()
+
   /** From where it is by now: what changed its height above the part that is seen does not move what is seen. */
   private[ui] def scrollTopBy(distance: Double): Unit = ()
 

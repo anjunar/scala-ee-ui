@@ -11,7 +11,7 @@ import com.anjunar.scalaee.ui.html.EventDsl.{on, onClick}
 import com.anjunar.scalaee.ui.html.StyleDsl.*
 import com.anjunar.scalaee.ui.html.StyleProxy
 import com.anjunar.scalaee.ui.statement.when
-import com.anjunar.scalaee.ui.html.Div
+import com.anjunar.scalaee.ui.html.{Div, ElementComponent}
 import com.anjunar.scalaee.ui.html.Div.div
 import com.anjunar.scalaee.ui.html.TextComponent.text
 import com.anjunar.scalaee.ui.browser.{HostMutationGuard, HostWriteBlocked}
@@ -468,7 +468,7 @@ final class TableView[S] private (
       )
     }
 
-  override private[control] def isRowMounted(index: Int): Boolean = mountedRows.contains(index)
+  override private[control] def mountedRow(index: Int): Option[ElementComponent] = mountedRows.get(index)
 
   private[table] def registerRow(row: TableRow[S]): Unit = {
     val index = row.shownIndex
@@ -841,7 +841,7 @@ final class TableView[S] private (
           scrollTopProperty.set(next)
           scrollViewportTo(next)
         } else recomputeVisible()
-        if (variableRowHeightProperty.get) seekRow(index, mountedRows.get(index))
+        if (variableRowHeightProperty.get) seekRow(index)
         onScrollToProperty.get.foreach(_(index))
       }
     }
@@ -1291,10 +1291,7 @@ final class TableView[S] private (
     configure(using this)
     initializeCrawlState()
     initializeUrlState()
-    if (browserRendering && !isPaging && crawlState.offset > 0) {
-      initialScrollIndex = crawlState.offset
-      if (!hydrating) scrollTopProperty.set(topForIndex(crawlState.offset))
-    }
+    startAtKeptPlace()
     installObservers()
     installRowObservers()
 
@@ -1603,9 +1600,13 @@ final class TableView[S] private (
 
   override def afterCompose(): Unit =
     if (isServed) {
+      if (hasKeeper) initializeBrowserCrawlState()
       observeHeaderHeight(contentHeaderComponent, contentHeaderHeightProperty)
       observeServedViewport(rowsSurface.nn)
-      onRowsMeasured(measured => applyRowMeasurements(measured.map((index, row, height) => (index, row.asInstanceOf[TableRow[S]], height))))
+      onRowsMeasured { measured =>
+        applyRowMeasurements(measured.map((index, row, height) => (index, row.asInstanceOf[TableRow[S]], height)))
+        persistVisibleScrollOffset()
+      }
       scrollNavigationMounted = true
       rowFocusPrefix = Some(TableRowKeyboard.nextServedRowPrefix())
       updateActiveRow()

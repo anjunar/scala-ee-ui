@@ -2,7 +2,7 @@ package com.anjunar.scalaee.ui.ssr
 
 import com.anjunar.scalaee.ui.browser.{HostMutationGuard, HtmlText, TextNode}
 
-final class SsrTextNode(private var value: String) extends TextNode, SsrNode {
+class SsrTextNode(private var value: String) extends TextNode, SsrNode {
   def setText(next: String): Unit =
     if (value != next) {
       HostMutationGuard.checkWrite(this)

@@ -15,7 +15,10 @@ import com.anjunar.scalaee.ui.html.HeadSink
 
 import scala.collection.mutable
 
-final class SsrHostElement(val tagName: String) extends HostElement, SsrNode {
+/** An element of a server render. A backend whose trees live on, as Scala EE Remote's do, builds its elements on this one
+  * and notes what changes; everywhere else this class is what is made.
+  */
+class SsrHostElement(val tagName: String) extends HostElement, SsrNode {
   // The root's host has no name and is never written itself (renderChildrenHtml).
   if (tagName.nonEmpty) HostChecks.tagName(tagName)
 
@@ -23,7 +26,7 @@ final class SsrHostElement(val tagName: String) extends HostElement, SsrNode {
   private val styles     = new FewEntries[String]
   private val children   = new mutable.ArrayBuffer[SsrNode](1)
   private val properties = new FewEntries[Any]
-  private[ssr] var textAreaContent: Option[TextAreaContent] = None
+  private[ui] var textAreaContent: Option[TextAreaContent] = None
 
   def setAttribute(name: String, value: String): Unit = {
     if (attrs.get(name).contains(value)) return
@@ -194,8 +197,12 @@ final class SsrHostElement(val tagName: String) extends HostElement, SsrNode {
     }
   }
 
-  /** The children as they stand, for a probe that reads the tree back (Tier 1, 18.3). */
-  private[ssr] def childNodes: collection.IndexedSeq[SsrNode] = children
+  /** The children as they stand, for a probe that reads the tree back (Tier 1, 18.3), and for a tree that lives on. */
+  private[ui] def childNodes: collection.IndexedSeq[SsrNode] = children
+
+  /** The attributes and the inline styles as they stand, in the order they were first set in. */
+  private[ui] def attributePairs: Iterator[(String, String)] = attrs.iterator
+  private[ui] def stylePairs: Iterator[(String, String)]     = styles.iterator
 
   /** The children's HTML without this element's own tags. Used for the SSR root: [[SsrRoot]]
     * holds a nameless host so that a component reconciled away at the very top of the tree -- a
