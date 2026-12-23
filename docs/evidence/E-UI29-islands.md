@@ -1,4 +1,4 @@
-# E-UI29 — 1.3: islands
+# E-UI29 — 1.2: islands
 
 Kind: experiment and build, 2026-12-22 and 2026-12-23. ARCHITECTURE 16.8. The part of package R7 of the plan for Scala EE Remote that
 belongs here; the whole way, with a server, its files and the editor Ember, is tried in the repository `scala-ee-remote` (E-R7).

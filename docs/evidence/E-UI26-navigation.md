@@ -1,4 +1,4 @@
-# E-UI26 — 1.3: what is around a page on a server
+# E-UI26 — 1.2: what is around a page on a server
 
 Kind: experiment and build, 2026-12-22. ARCHITECTURE 16.5. The part of package R4 of the plan for Scala EE Remote that belongs
 here; the browser's end of it, the session, the services and the files are in the repository `scala-ee-remote` (E-R4).

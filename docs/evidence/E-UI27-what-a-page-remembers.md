@@ -1,4 +1,4 @@
-# E-UI27 — 1.3: what a page remembers, and a display that hands over
+# E-UI27 — 1.2: what a page remembers, and a display that hands over
 
 Kind: experiment and build, 2026-12-22. ARCHITECTURE 12.9 and 16.6. The part of package R5 of the plan for Scala EE Remote that
 belongs here; who keeps it, encrypts it and builds the page again is the repository `scala-ee-remote` (E-R5), where the whole

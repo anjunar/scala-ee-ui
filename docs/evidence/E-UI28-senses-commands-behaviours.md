@@ -1,4 +1,4 @@
-# E-UI28 — 1.3: senses, commands and behaviours
+# E-UI28 — 1.2: senses, commands and behaviours
 
 Kind: experiment and build, 2026-12-22. ARCHITECTURE 16.7. The part of package R6 of the plan for Scala EE Remote that belongs
 here; the whole way, with a server and a slow network between, is tried in the repository `scala-ee-remote` (E-R6).

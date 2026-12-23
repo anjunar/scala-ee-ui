@@ -1,4 +1,4 @@
-# E-UI24 — 1.3: declared listeners, neutral events and fields
+# E-UI24 — 1.2: declared listeners, neutral events and fields
 
 Kind: experiment and build, 2026-12-22. ARCHITECTURE 16.3. Package R2 of the plan for Scala EE Remote. Its done: the forms'
 suites run on the remote backend, arrow keys in a text field inside a table stay with the text field, and every page in the

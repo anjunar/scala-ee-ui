@@ -1,4 +1,4 @@
-# E-UI25 — 1.3: a listener's pace, and a page that goes on over another connection
+# E-UI25 — 1.2: a listener's pace, and a page that goes on over another connection
 
 Kind: experiment and build, 2026-12-22. ARCHITECTURE 16.4. The part of package R3 of the plan for Scala EE Remote that belongs
 here; the connection itself is in the repository `scala-ee-remote`, with its own report (E-R3).

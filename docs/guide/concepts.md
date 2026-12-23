@@ -85,7 +85,7 @@ They are in `com.anjunar.scalaee.ui.statement` and the same on every platform.
 ## Events (browser)
 
 `onClick` and `on("keydown")` take a handler. A listener that wants only some of the events, or that keeps the browser
-from doing what it does by itself, says so with a rule (since 1.3):
+from doing what it does by itself, says so with a rule (since 1.2):
 
 ```scala
 on("keydown", Keys("ArrowDown", "ArrowUp").plain.ignoreInside(EventRule.Fields).prevent) { event => move(event.key) }
@@ -106,7 +106,7 @@ page on a server.
 The same can be written with `preventDefault()` in the handler as long as the page runs in the browser. On a page that
 runs on a server the browser has gone on when the handler hears of the event, so there the rule is the only way.
 
-How large an element is and whether anybody sees it, the element tells (since 1.3), first and then whenever it changes:
+How large an element is and whether anybody sees it, the element tells (since 1.2), first and then whenever it changes:
 
 ```scala
 div {
@@ -119,7 +119,7 @@ div {
 `scrollTo(top, left)` and `reveal()` do what they say. All of it works in a page that runs on a server too, where the DOM
 is out of reach.
 
-### Islands (since 1.3)
+### Islands (since 1.2)
 
 What another program in the browser draws, an editor, a map, a chart, is an *island* in the page: a custom element with
 properties and events, of which the page knows nothing else.

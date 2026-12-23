@@ -15,10 +15,10 @@
 // browser/      scala-ee-ui-browser (UI2): scalajs-ui 1.1.7's browser module on the core: DOM nodes and hosts, hydration,
 //               the HTML elements and their DSL, the document head, Rendering, fetch, the mutation guard (12, 19.1)
 // ssr/          scala-ee-ui-ssr: the string nodes and the server render, renderToString(Async), the server's head sink
-// remote/       scala-ee-ui-remote (1.3): Remote's backend (16.2): the mirror of a page that runs on the server, the
+// remote/       scala-ee-ui-remote (1.2): Remote's backend (16.2): the mirror of a page that runs on the server, the
 //               recorder that writes its batches, the player that shows them in a browser, and a page's turns on the JVM.
 //               No module a page is made of knows it (B-UI10)
-// remote-testkit  scala-ee-ui-remote-testkit (1.3): a browser's window without a browser, which shows a page of a
+// remote-testkit  scala-ee-ui-remote-testkit (1.2): a browser's window without a browser, which shows a page of a
 //               server's and in which a test does what a user does (16.9). JVM
 // remote-suites the forms' suites once more on Remote's backend, with the browser's part played (16.3)
 // browser-webauthn  scala-ee-ui-browser-webauthn: 1.1.7's WebAuthn module, the passkey ceremony and its JSON
@@ -174,9 +174,8 @@ lazy val browserJvmCompatibility: Seq[Setting[?]] = jvmCompatibility ++ Seq(
 )
 def isBefore12(module: ModuleID): Boolean = module.revision.startsWith("1.0.") || module.revision.startsWith("1.1.")
 
-/** What 1.3 publishes first, `scala-ee-ui-remote`: both of its rows have no earlier version. */
-def isBefore13(module: ModuleID): Boolean = isBefore12(module) || module.revision.startsWith("1.2.")
-lazy val since13: Seq[Setting[?]] = Seq(TastyMima.tastyMiMaPreviousArtifacts ~= (_.filterNot(isBefore13)))
+/** What 1.2 publishes first on both platforms, `scala-ee-ui-remote`. */
+lazy val since12: Seq[Setting[?]] = Seq(TastyMima.tastyMiMaPreviousArtifacts ~= (_.filterNot(isBefore12)))
 
 /** TASTy-MiMa of a Scala.js row: the TASTy of the published `<name>_sjs1_3`. */
 lazy val jsCompatibility: Seq[Setting[?]] = TastyMima.settings ++ Seq(
@@ -431,15 +430,14 @@ lazy val remote = projectMatrix
   .settings(name := "scala-ee-ui-remote")
   .jvmPlatform(
     scalaVersions = Seq(scalaV),
-    settings = browserJvm ++ since13 ++ browserModule ++ Seq(
-      mimaPreviousArtifacts ~= (_.filterNot(isBefore13)),
+    settings = browserJvm ++ browserModule ++ Seq(
       platformSources("remote", "scala-jvm"),
       platformTests("remote", "scala-jvm")
     )
   )
   .jsPlatform(
     scalaVersions = Seq(scalaV),
-    settings = jsCompatibility ++ since13 ++ browserModule :+ platformSources("remote", "scala-js")
+    settings = jsCompatibility ++ since12 ++ browserModule :+ platformSources("remote", "scala-js")
   )
 
 // A window for a page's tests (16.9): it stands in for LivePageView where there is no browser. A page on a server is
@@ -451,7 +449,7 @@ lazy val remoteTestkit = projectMatrix
   .settings(name := "scala-ee-ui-remote-testkit")
   .jvmPlatform(
     scalaVersions = Seq(scalaV),
-    settings = browserJvm ++ since13 ++ browserModule :+ (mimaPreviousArtifacts ~= (_.filterNot(isBefore13)))
+    settings = browserJvm ++ browserModule
   )
 
 // The neutral form session (5.1, 11.3; UI4): what 2.0's sections 7 and 8 decided, below the platforms. Reflection's
@@ -546,7 +544,7 @@ lazy val browserForms = projectMatrix
     settings = jsCompatibility ++ browserModule ++ Seq(platformSources("browser-forms", "scala-js"), platformTests("browser-forms", "scala-js"))
   )
 
-// The suites of the browser's modules once more, with the page on a server (16.3): the forms' since UI's 1.3. Apart from
+// The suites of the browser's modules once more, with the page on a server (16.3): the forms' since UI's 1.2. Apart from
 // `remote`, because their models need Reflection's plug-in, which the published module does without.
 lazy val remoteSuites = projectMatrix
   .in(file("remote-suites"))

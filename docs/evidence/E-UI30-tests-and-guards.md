@@ -1,4 +1,4 @@
-# E-UI30 — 1.3: a page in a test, and what a page on a server guards against
+# E-UI30 — 1.2: a page in a test, and what a page on a server guards against
 
 Kind: experiment and build, 2026-12-23. ARCHITECTURE 16.9 and 16.10. The part of package R8 of the plan for Scala EE Remote that belongs
 here. The load test, the native image, phones and the rest of the security review are in the repository `scala-ee-remote` (E-R8).
@@ -56,7 +56,22 @@ The first application has its pages on a server. The first two were there in a p
   that is seen and never 80 of them, down to the last, up again through rows that nobody had measured without a jerk of 2 pixels, `scrollTo`, and the same
   place after a restart of the server (`tables.spec.mjs`, `resume.spec.mjs` in scala-ee-remote; `RemoteScrollingSpec`).
 
-## 6. Nothing else changed
+## 6. Rows that are there before they are seen
+
+A table over 100,000 rows of a database showed what 5000 rows on the same machine had not: on a line of 40 ms the edge of the
+table was empty while the wheel turned, in 55 of 121 frames. A page had six rows beside the ones that are seen. It has a screen
+more on either side now, of at most 800 pixels, where it was tried with none, half of one and one (`tasks.mjs` and E-R9 in
+scala-ee-remote; Chromium, a table of 15 rows, the wheel turned 40 times by 120 pixels):
+
+| Frames with a gap | 40 turns in 4 s | in 2 s | in 1 s | A page after a jump |
+|---|---|---|---|---|
+| 40 ms there and back: none, half, one screen | 0, 0, 0 of 240 | 55, 4, 0 of 121 | 54, 35, 2 of 62 | 535, 680, 838 KiB |
+| 100 ms | 118, 0, 0 of 240 | 112, 75, 2 of 121 | 56, 54, 43 of 62 | |
+
+What a page holds with a table of five columns (E-UI28, 2) is more by that: 627 KB for one that is 620 pixels high, which was
+406, and 821 KB for 1200 pixels, which was 603. A table with pages of rows holds what it did.
+
+## 7. Nothing else changed
 
 | Check | Result |
 |---|---|

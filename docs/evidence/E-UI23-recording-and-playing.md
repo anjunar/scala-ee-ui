@@ -1,4 +1,4 @@
-# E-UI23 — 1.3: a page on a server, recorded and played
+# E-UI23 — 1.2: a page on a server, recorded and played
 
 Kind: experiment and build, 2026-12-22. ARCHITECTURE 16.2. The request: the owner's yes to Scala EE Remote of 2026-12-22,
 package R1 of its plan, after a probe (R0) had shown that the principle carries.
