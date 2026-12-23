@@ -1,5 +1,7 @@
 package com.anjunar.scalaee.ui.remote
 
+import java.nio.charset.StandardCharsets
+
 /** What goes over the wire between a page on the server and the browser that shows it (ARCHITECTURE 16.2): JSON arrays
   * in both directions, without names, since the messages are many and short.
   *
@@ -125,19 +127,40 @@ private[ui] object Protocol {
   final val Back = 15
 
   /** Whether `text` can be the address of a page: an absolute path of this server with what may follow it, as a browser
-    * writes it. `//name` and `/\name` are those of another server.
+    * writes it, in ASCII. `//name` and `/\name` are those of another server.
     */
   private[remote] def isAddress(text: String): Boolean =
     text.length <= LongestAddress && text.startsWith("/") && !text.startsWith("//") && !text.startsWith("/\\") && {
       var index = 0
-      while (index < text.length && text.charAt(index) > ' ' && text.charAt(index) != 0x7f) index += 1
+      while (index < text.length && isPlain(text.charAt(index))) index += 1
       index == text.length
     }
 
-  /** An address as a browser writes it, which takes a space for one as well. */
+  private def isPlain(char: Char): Boolean = char > ' ' && char < 0x7f
+
+  /** Whether a browser leaves this character of an address as it is, wherever it is in it. */
+  private def isKept(char: Char): Boolean = isPlain(char) && char != '"' && char != '<' && char != '>'
+
+  /** An address as a browser writes it, which takes a space or an umlaut for one as well: the page and the browser have to
+    * mean the same by one text.
+    */
   private[remote] def written(address: String): String =
-    if (address == null || address.forall(c => c > ' ' && c != 0x7f)) address
-    else address.map(c => if (c > ' ' && c != 0x7f) c.toString else (if (c < 0x10) "%0" else "%") + c.toInt.toHexString.toUpperCase).mkString
+    if (address == null || address.forall(isKept)) address
+    else {
+      val out   = new StringBuilder
+      var index = 0
+      while (index < address.length) {
+        val char = address.charAt(index)
+        val end  = index + (if (Character.isHighSurrogate(char) && index + 1 < address.length && Character.isLowSurrogate(address.charAt(index + 1))) 2 else 1)
+        if (isKept(char)) out.append(char)
+        else address.substring(index, end).getBytes(StandardCharsets.UTF_8).foreach { byte =>
+          val value = byte & 0xff
+          out.append(if (value < 0x10) "%0" else "%").append(value.toHexString.toUpperCase)
+        }
+        index = end
+      }
+      out.toString
+    }
 
   private[remote] def requireAddress(text: String): Unit =
     if (text == null || !isAddress(text)) throw new IllegalArgumentException(s"Not an address of a page: '$text'.")
@@ -196,5 +219,9 @@ private[remote] object Edited {
   }
 }
 
-/** A message that no player sends: it is not JSON, has another form, or names what cannot be. It has changed nothing. */
-final class RemoteProtocolException private[remote] (message: String) extends IllegalArgumentException(message)
+/** A message that no player sends: it is not JSON, has another form, or names what cannot be. It has changed nothing.
+  *
+  * @param isTooLarge
+  *   whether it is a player's, and what the user has entered is more than the page takes
+  */
+final class RemoteProtocolException private[remote] (message: String, val isTooLarge: Boolean = false) extends IllegalArgumentException(message)

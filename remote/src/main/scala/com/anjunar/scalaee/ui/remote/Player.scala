@@ -171,7 +171,7 @@ private[ui] final class Player(
     case Protocol.Text      => node(Player.int(op(1))).asInstanceOf[TextNode].setText(op(2).asInstanceOf[String])
     case Protocol.Attribute =>
       val name = op(2).asInstanceOf[String]
-      if (op(3) == null) element(op(1)).removeAttribute(name) else element(op(1)).setAttribute(name, op(3).asInstanceOf[String])
+      if (op(3) == null) element(op(1)).removeAttribute(name) else attribute(element(op(1)), name, op(3).asInstanceOf[String])
     case Protocol.Property =>
       val id    = Player.int(op(1))
       val name  = op(2).asInstanceOf[String]
@@ -313,7 +313,7 @@ private[ui] final class Player(
   private def buildElement(id: Int, tag: String, parts: Wire.Values): HostElement = {
     val element = container.newElement(tag)
     nodes.put(id, element)
-    pairs(parts, 2)((name, value) => element.setAttribute(name, value.asInstanceOf[String]))
+    pairs(parts, 2)((name, value) => attribute(element, name, value.asInstanceOf[String]))
     pairs(parts, 4)((name, value) => element.setStyle(name, value.asInstanceOf[String]))
     var index = 6
     while (index < parts.length) {
@@ -351,6 +351,9 @@ private[ui] final class Player(
     }
     element
   }
+
+  private def attribute(element: HostElement, name: String, value: String): Unit =
+    if (name == "style") element.setStyles(value) else element.setAttribute(name, value)
 
   private def pairs(parts: Wire.Values, at: Int)(each: (String, Any) => Unit): Unit =
     if (parts.length > at && Wire.isValues(parts(at))) {

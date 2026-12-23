@@ -182,6 +182,10 @@ class NavigationSpec extends AnyFlatSpec with Matchers {
     site.page.turn(site.router.navigate("/shop/a b"))
     site.page.journal.head shouldBe "push /shop/a%20b"
     site.html should include("shop a b")
+    site.page.turn(site.router.navigate("/shop/Käse \"€😀\""))
+    site.page.journal.filter(_.startsWith("push")).last shouldBe "push /shop/K%C3%A4se%20%22%E2%82%AC%F0%9F%98%80%22"
+    site.page.tree.currentAddress shouldBe "/shop/K%C3%A4se%20%22%E2%82%AC%F0%9F%98%80%22"
+    site.html should include("shop Käse")
   }
 
   it should "let the browser load a file" in {
@@ -221,7 +225,7 @@ class NavigationSpec extends AnyFlatSpec with Matchers {
   "A message with an address" should "name one of this server's" in {
     RemoteMessage.parse("""[1,0,[],"/a?b=c#d"]""").address shouldBe "/a?b=c#d"
     RemoteMessage.parse("""[1,0,[3,1,"x"],"/"]""").fields.length shouldBe 1
-    Seq("", "a", "//elsewhere.example", "/\\\\elsewhere.example", "https://elsewhere.example/", "/a b", "/a\\n", "/" + "a" * 8192).foreach { address =>
+    Seq("", "a", "//elsewhere.example", "/\\\\elsewhere.example", "https://elsewhere.example/", "/a b", "/a\\n", "/käse", "/a\u0085", "/a\u2028", "/" + "a" * 8192).foreach { address =>
       withClue(address.take(40)) {
         a[RemoteProtocolException] should be thrownBy RemoteMessage.parse(s"""[1,0,[],"$address"]""")
       }

@@ -57,6 +57,7 @@ private[ui] object RemoteMessage {
       }
       new Field(whole(values(index * 3), 1), whole(values(index * 3 + 1), 1), value)
     }
+    if (fields.length > 1 && fields.map(_.node).toSet.size < fields.length) refuse("it tells of a field twice")
     if (length == 3) new RemoteMessage(number, applied, fields, null, null, Vector.empty, Vector.empty)
     else if (length == 4 && Wire.isValues(parts(3))) {
       val told    = array(parts(3))

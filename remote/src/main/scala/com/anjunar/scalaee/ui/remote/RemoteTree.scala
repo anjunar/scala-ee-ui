@@ -179,6 +179,8 @@ private[ui] final class RemoteTree(
     }
     val isNew  = message.number == received + 1
     val values = if (isNew) message.fields.map(valueOf) else Vector.empty
+    if (recorder.longLength + values.indices.map(index => growth(message.fields(index), values(index))).sum > longestText)
+      throw new RemoteProtocolException(s"The fields hold more than $longestText characters.", isTooLarge = true)
     confirm(message.applied)
     if (isNew) {
       received = message.number
@@ -199,8 +201,16 @@ private[ui] final class RemoteTree(
       else if (before == null || edited.start.toLong + edited.end > before.nn.length)
         throw new RemoteProtocolException(s"The field ${field.node} holds a change of a text that nobody has told.")
       else if (edited.start.toLong + edited.end + edited.text.length > longestText)
-        throw new RemoteProtocolException(s"The field ${field.node} holds more than $longestText characters.")
+        throw new RemoteProtocolException(s"The field ${field.node} holds more than $longestText characters.", isTooLarge = true)
       else edited.of(before.nn)
+  }
+
+  /** How many characters more than before the page has to keep of what its user has entered. */
+  private def growth(field: RemoteMessage.Field, value: String | Boolean): Long = value match {
+    case text: String if recorder.element(field.node) != null =>
+      val before = recorder.longText(field.node)
+      (if (text.length < Protocol.LongText) 0L else text.length.toLong) - (if (before == null) 0 else before.nn.length)
+    case _ => 0L
   }
 
   // What is not in the tree any more, or cannot be used, is passed over: the user acted before the browser knew.

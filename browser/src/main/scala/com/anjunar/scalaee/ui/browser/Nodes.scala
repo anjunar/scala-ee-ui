@@ -56,6 +56,12 @@ trait HostElement extends HtmlNode, NodeParent {
   def setStyle(name: String, value: String): Unit
   def removeStyle(name: String): Unit
   def style(name: String): Option[String]
+
+  /** Sets the attribute `style` as a whole. In a browser it is not an attribute's text that is written, which a content
+    * security policy without `unsafe-inline` refuses, but the styles that it names.
+    */
+  private[ui] def setStyles(text: String): Unit = setAttribute("style", text)
+
   def setClassNames(names: Seq[String]): Unit
   def insertChild(index: Int, child: HostNode): Unit
   def clearChildren(): Unit

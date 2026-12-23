@@ -129,4 +129,19 @@ class TurnDispatcherSpec extends AnyFlatSpec with Matchers {
     Thread.sleep(60)
     runs.get shouldBe after
   }
+
+  "A dispatcher" should "know since when somebody has the turn, and who" in {
+    val pages = new TurnDispatcher
+    pages.busySince shouldBe 0
+    pages.busyThread shouldBe None
+    val seen = new java.util.concurrent.LinkedBlockingQueue[(Long, Option[Thread], Thread)]()
+    pages.schedule(1.milli) { pages.turn(()); seen.add((pages.busySince, pages.busyThread, Thread.currentThread)) }
+    val (since, thread, mine) = seen.poll(20, TimeUnit.SECONDS)
+    since should not be 0
+    (System.nanoTime() - since) should be >= 0L
+    thread shouldBe Some(mine)
+    pages.turn(()) // after the timer's
+    pages.busySince shouldBe 0
+    pages.busyThread shouldBe None
+  }
 }

@@ -175,6 +175,28 @@ class RemoteIslandSpec extends AnyFlatSpec with Matchers {
     import long.*
     typed("x" * 2000)
     typed("x" * 2000 + "y" * 1000)
-    a[RemoteProtocolException] should be thrownBy typed("x" * 2000 + "y" * 1001)
+    intercept[RemoteProtocolException](typed("x" * 2000 + "y" * 1001)).isTooLarge shouldBe true
+  }
+
+  it should "leave the page room for no more of them than the limit altogether" in {
+    val page             = new PlayedPage(longestText = 5000)
+    val isThere          = Property(true)
+    var (one, two)       = (null: Tag, null: Tag)
+    page.open(new Page({
+      one = Tag.tag("textarea") { on("input")(_ => ()) }
+      when(isThere) { two = Tag.tag("textarea") { on("input")(_ => ()) } }
+    }))
+    def typed(area: Tag, text: String): Unit = { page.edited(area, text); page.receive(page.browser.message(area, "input").nn) }
+    typed(two, "b" * 2000)
+    typed(one, "a" * 3000)
+    typed(one, "c" * 2900)
+    page.turn(isThere.set(false))
+    typed(one, "a" * 5000)
+    a[RemoteProtocolException] should be thrownBy typed(one, "a" * 5001)
+  }
+
+  it should "be told of once in a message" in {
+    a[RemoteProtocolException] should be thrownBy RemoteMessage.parse("""[1,0,[3,1,"x",3,2,"y"]]""")
+    RemoteMessage.parse("""[1,0,[3,1,"x",4,2,"y"]]""").fields.length shouldBe 2
   }
 }

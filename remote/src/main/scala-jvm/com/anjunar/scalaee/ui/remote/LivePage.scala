@@ -19,7 +19,8 @@ import com.anjunar.scalaee.ui.i18n.I18nRuntime
   * @param settled
   *   called at the end of each turn, as a part of it, after its batch has gone out: to look at what the page is now
   * @param longestText
-  *   how many characters a user can enter in one field. More is no message of a player's
+  *   how many characters a user can enter in the fields of the page, long texts altogether; more is a
+  *   [[RemoteProtocolException]] that `isTooLarge`
   */
 final class LivePage(
     i18n: I18nRuntime = I18nRuntime.Identity,
@@ -29,11 +30,21 @@ final class LivePage(
     settled: () => Unit = () => (),
     longestText: Int = 4 * 1024 * 1024
 ) {
-  private val tree                                = new RemoteTree(errors, address = address, longestText = longestText)
+  private val tree                                = new RemoteTree(errors, address = Protocol.written(address), longestText = longestText)
   private var component: AbstractComponent | Null = null
   private var isClosed                            = false
 
-  val environment: UiEnvironment = around(new UiEnvironment(new TurnDispatcher(() => if (!isClosed) { tree.flush(); settled() }), errors, i18n))
+  private val turns = new TurnDispatcher(() => if (!isClosed) { tree.flush(); settled() })
+
+  val environment: UiEnvironment = around(new UiEnvironment(turns, errors, i18n))
+
+  /** Since when the page has been busy with one thing, a handler's or a timer's, by `System.nanoTime`; 0 for one that is
+    * not. Whoever asks does not wait for the page.
+    */
+  def busySince: Long = turns.busySince
+
+  /** The thread that keeps the page busy, to look at what it does. */
+  def busyThread: Option[Thread] = turns.busyThread
 
   /** What the page has in the head of the browser's document, its title for one; every component of the page finds it as
     * `DocumentHead.current`. It is used in the page's turn.
@@ -101,4 +112,7 @@ object LivePage {
     * follow it.
     */
   def isAddress(text: String): Boolean = Protocol.isAddress(text)
+
+  /** An address as a browser writes it: `/Käse` is `/K%C3%A4se` there. */
+  def written(address: String): String = Protocol.written(address)
 }

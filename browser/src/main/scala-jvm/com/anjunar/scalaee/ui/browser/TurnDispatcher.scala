@@ -23,16 +23,34 @@ final class TurnDispatcher(ended: () => Unit = () => ()) extends UiDispatcher {
   private val tasks   = new ConcurrentLinkedQueue[() => Unit]()
   private val waiting = new AtomicInteger()
 
+  @volatile private var begun                 = 0L
+  @volatile private var worker: Thread | Null = null
+
+  /** Since when somebody has had the turn, by `System.nanoTime`, or 0 if nobody has. */
+  def busySince: Long = begun
+
+  /** Who has the turn. */
+  def busyThread: Option[Thread] = Option(worker)
+
   def isUiThread: Boolean = lock.isHeldByCurrentThread
 
   override def turn[A](body: => A): A = {
     lock.lock()
     val before = TurnDispatcher.active.get
     TurnDispatcher.active.set(this)
+    val isOutermost = lock.getHoldCount == 1
+    if (isOutermost) {
+      worker = Thread.currentThread
+      begun = System.nanoTime() | 1L
+    }
     try
       try body
-      finally if (lock.getHoldCount == 1) ended()
+      finally if (isOutermost) ended()
     finally {
+      if (isOutermost) {
+        begun = 0
+        worker = null
+      }
       if (before == null) TurnDispatcher.active.remove() else TurnDispatcher.active.set(before)
       lock.unlock()
     }

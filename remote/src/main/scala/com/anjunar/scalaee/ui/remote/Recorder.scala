@@ -35,11 +35,28 @@ private[ui] final class Recorder(private[remote] val anchors: Boolean) {
 
   /** What the browser last said was in a field, where that is long: the next time it says what is new only. */
   private val longTexts = new Numbered[String]
+  private var entered   = 0L
 
   private[remote] def longText(id: Int): String | Null = longTexts.get(id)
 
-  private[remote] def told(id: Int, text: String): Unit =
-    if (text.length >= Protocol.LongText) longTexts.put(id, text) else longTexts.remove(id)
+  /** The characters of all these texts. */
+  private[remote] def longLength: Long = entered
+
+  private[remote] def told(id: Int, text: String): Unit = {
+    forgetText(id)
+    if (text.length >= Protocol.LongText) {
+      longTexts.put(id, text)
+      entered += text.length
+    }
+  }
+
+  private def forgetText(id: Int): Unit = {
+    val text = longTexts.get(id)
+    if (text != null) {
+      entered -= text.nn.length
+      longTexts.remove(id)
+    }
+  }
 
   /** The element the page goes into. The browser has it before the first batch. */
   val container: RemoteElement = {
@@ -299,7 +316,7 @@ private[ui] final class Recorder(private[remote] val anchors: Boolean) {
       node match {
         case element: RemoteElement =>
           elements.remove(element.id)
-          longTexts.remove(element.id)
+          forgetText(element.id)
           element.edits = 0
           var index = 0
           while (index < element.count) { forget(element.children(index), gone); index += 1 }

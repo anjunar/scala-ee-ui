@@ -64,6 +64,12 @@ final class DomHostElement(private[ui] val node: dom.Element) extends HostElemen
     }
   }
 
+  override private[ui] def setStyles(text: String): Unit = {
+    HostMutationGuard.checkWrite(this)
+    val styles = node.asInstanceOf[js.Dynamic].style
+    if (js.isUndefined(styles)) setAttribute("style", text) else styles.cssText = text
+  }
+
   /** The inline value, not the computed one — the same scope as `setStyle`. */
   def style(name: String): Option[String] =
     node match {
