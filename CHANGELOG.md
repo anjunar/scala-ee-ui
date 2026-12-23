@@ -2,7 +2,7 @@
 
 Scala EE UI follows semantic versioning from 1.0.0 ([docs/compatibility.md](docs/compatibility.md)).
 
-## Unreleased
+## 1.3.0 (2026-12-23)
 
 - **A page on a server may have its lists' places kept in its browser** (`scala-ee-ui-browser`, `-browser-controls`): a render root whose
   tree can ask for the browser's cookies has `tableView`, `virtualList` and `dataGrid` with `crawlable` begin where the last visit
