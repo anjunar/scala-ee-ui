@@ -19,18 +19,53 @@ import org.scalajs.dom
   * Loader failures still fail SSR by default. Applications that can render a complete error page
   * set `renderErrorsOnServer`; the router then exposes the error route's status through
   * [[Router.responseStatus]].
+  *
+  * Where the router's tree has an i18n runtime, the addresses that the router writes begin with the language,
+  * `/de/about`. With `localeInPath = false` they never do, for a site in one language or one that keeps the visitor's
+  * language elsewhere: the address stays `/about`, in links, in the browser's history and in [[Router.localizedPath]].
+  * An address that names a language is still read, as that page in that language. One that names none keeps the
+  * language of the runtime, also the first one, instead of going to the default.
   */
 final case class RouterConfig(
     basePath: String = RouterConfig.detectBasePath(),
     onFailure: RouteFailure => Option[String] = RouterConfig.noErrorRoutes,
     fallback: RouteFailure => AbstractComponent = RouterConfig.defaultFallback,
-    renderErrorsOnServer: Boolean = false
+    renderErrorsOnServer: Boolean = false,
+    localeInPath: Boolean = true
 ) {
+
+  /** As up to 1.3, for what was compiled with it. */
+  def this(
+      basePath: String,
+      onFailure: RouteFailure => Option[String],
+      fallback: RouteFailure => AbstractComponent,
+      renderErrorsOnServer: Boolean
+  ) =
+    this(basePath, onFailure, fallback, renderErrorsOnServer, true)
+
+  /** As up to 1.3, for what was compiled with it. */
+  def copy(
+      basePath: String,
+      onFailure: RouteFailure => Option[String],
+      fallback: RouteFailure => AbstractComponent,
+      renderErrorsOnServer: Boolean
+  ): RouterConfig =
+    new RouterConfig(basePath, onFailure, fallback, renderErrorsOnServer, localeInPath)
+
   val normalizedBasePath: String =
     RouterConfig.normalizeBasePath(basePath)
 }
 
 object RouterConfig {
+
+  /** As up to 1.3, for what was compiled with it. */
+  def apply(
+      basePath: String,
+      onFailure: RouteFailure => Option[String],
+      fallback: RouteFailure => AbstractComponent,
+      renderErrorsOnServer: Boolean
+  ): RouterConfig =
+    new RouterConfig(basePath, onFailure, fallback, renderErrorsOnServer, true)
 
   /** No error routes: every failure goes to [[defaultFallback]]. */
   private[router] val noErrorRoutes: RouteFailure => Option[String] =

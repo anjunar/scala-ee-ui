@@ -102,7 +102,7 @@ private[router] object RouterUrlResolver {
       config: RouterConfig
   ): String = {
     val localePrefix =
-      locale.map(l => s"/${l.code}").getOrElse("")
+      locale.filter(_ => config.localeInPath).map(l => s"/${l.code}").getOrElse("")
 
     val basePrefix =
       config.normalizedBasePath

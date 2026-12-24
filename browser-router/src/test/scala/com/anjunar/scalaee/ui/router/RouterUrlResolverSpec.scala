@@ -46,6 +46,28 @@ class RouterUrlResolverSpec extends AnyFlatSpec with Matchers {
     resolved.locale shouldBe Some(I18nLocale("de"))
   }
 
+  it should "write no locale where the addresses name none, and still read one" in {
+    val without = config.copy(localeInPath = false)
+
+    for (address <- Seq("/scalajs-ui/about?tab=details#top", "/scalajs-ui/de/about?tab=details#top")) {
+      val resolved = RouterUrlResolver.resolve(address, without, Some(i18n), preferredLocale = Some(I18nLocale("de")))
+      resolved.path shouldBe "/about"
+      resolved.url shouldBe "/scalajs-ui/about?tab=details#top"
+      resolved.locale shouldBe Some(I18nLocale("de"))
+    }
+    RouterUrlResolver.resolve("/scalajs-ui/de", without, Some(i18n)).url shouldBe "/scalajs-ui"
+    RouterUrlResolver.resolve("/de", RouterConfig("", localeInPath = false), Some(i18n)).url shouldBe "/"
+  }
+
+  it should "keep what was compiled with 1.3's configuration, of four values" in {
+    val onFailure = (_: RouteFailure) => Some("/404")
+    val of13      = new RouterConfig("/app", onFailure, config.fallback, true)
+
+    of13 shouldBe RouterConfig("/app", onFailure, config.fallback, true)
+    of13 shouldBe RouterConfig("/app", onFailure, config.fallback, renderErrorsOnServer = true, localeInPath = true)
+    of13.copy(localeInPath = false).copy("/app", onFailure, config.fallback, true).localeInPath shouldBe false
+  }
+
   it should "name the locale a root starts with, as 1.x's managed runtime read it from the URL" in {
     val languages = I18nConfig(I18nResolver(MessageCatalog.empty), Seq(I18nLocale("de"), I18nLocale.En))
 

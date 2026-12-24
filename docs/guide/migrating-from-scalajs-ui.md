@@ -32,7 +32,7 @@ addSbtPlugin("ch.epfl.scala" % "sbt-scalafix" % "0.14.9")
 In `build.sbt`:
 
 ```scala
-ThisBuild / scalafixDependencies += "com.anjunar" %% "scala-ee-ui-rules" % "1.3.0"
+ThisBuild / scalafixDependencies += "com.anjunar" %% "scala-ee-ui-rules" % "1.4.0"
 ```
 
 Then, per project:

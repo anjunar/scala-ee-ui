@@ -151,7 +151,7 @@ class Router private[router] (
   def appPathFor(path: String): String =
     appPathFor(path, None)
 
-  /** The page's address as the browser shows it, with base path and language. */
+  /** The page's address as the browser shows it, with base path and language (see [[RouterConfig]]). */
   def hrefFor(to: PageAddress): String =
     hrefFor(to.url)
 
@@ -253,6 +253,9 @@ class Router private[router] (
     }
   }
 
+  /** The address of `path` in another language. It is the same in every language where the router's addresses name none
+    * ([[RouterConfig]]); such an application changes the language of its [[I18nRuntime]] instead.
+    */
   def localizedPath(path: String, locale: I18nLocale): String =
     RouterUrlResolver.buildBrowserPath(
       RouterUrlResolver.normalizePath(path),
@@ -266,8 +269,9 @@ class Router private[router] (
 
   private def initializeStateIfNeeded(): Unit =
     if (!initialized) {
+      // An address without a language stands for the default one where addresses name it, and else says nothing of it.
       val initialState =
-        resolve(initialUrl, None)
+        resolve(initialUrl, if (config.localeInPath) None else Some(currentLocale))
 
       stateProperty.set(initialState)
       synchronizeI18n(initialState)
