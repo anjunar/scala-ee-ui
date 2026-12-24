@@ -120,3 +120,11 @@ This member alone, on the owner's order, for Scala EE Remote 0.10.0, which has a
 more. The release commit and the tag `v1.3.0` came to `master` with a pull request; `master` goes on as 1.4.0-SNAPSHOT, and `1.3.x` begins
 at the tag once a fix needs it. The bundle was uploaded from the tag as `USER_MANAGED` and published once Central had validated it.
 `project/compatibility-baselines.txt` lists 1.3.0 from here on.
+
+## 1.4.0, released on 2026-12-24
+
+This member, on the owner's order, for the sites of the Anjunar stack in one language: `RouterConfig.localeInPath` (ARCHITECTURE 12.7). Only
+`scala-ee-ui-browser-router` has new code. It is built against the siblings' 1.1.0. The release commit came to `master` with a pull request and
+was tagged `v1.4.0` after the merge; `master` goes on as 1.5.0-SNAPSHOT, and `1.4.x` begins at the tag once a fix needs it. The bundle was
+uploaded from the tag as `USER_MANAGED` and published once Central had validated it. Scala EE Remote 0.10.1 is built with it.
+`project/compatibility-baselines.txt` lists 1.4.0 from here on.
