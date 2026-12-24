@@ -20,7 +20,7 @@ project has one maintainer, so an answer can take some days.
 
 | Version | Security fixes |
 |---|---|
-| 1.3.x | yes, in the next patch release; please use the latest one |
-| 1.2.x | yes, for Scala EE Remote 0.9, which needs it; everybody else please moves to 1.3 |
-| 1.0.x, 1.1.x | please move to 1.3, which is binary compatible with both |
-| `master` (1.4.0-SNAPSHOT) | yes, first of all |
+| 1.4.x | yes, in the next patch release; please use the latest one |
+| 1.2.x | yes, for Scala EE Remote 0.9, which needs it; everybody else please moves to 1.4 |
+| 1.0.x, 1.1.x, 1.3.x | please move to 1.4, which is binary compatible with all of them |
+| `master` (1.5.0-SNAPSHOT) | yes, first of all |
