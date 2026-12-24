@@ -2,7 +2,7 @@
 
 Scala EE UI follows semantic versioning from 1.0.0 ([docs/compatibility.md](docs/compatibility.md)).
 
-## Unreleased
+## 1.4.0 (2026-12-24)
 
 - **Addresses without the language** (`scala-ee-ui-browser-router`): with `RouterConfig(localeInPath = false)` the router writes `/about` where it
   wrote `/de/about`, in links, in the browser's history, in `hrefFor` and `localizedPath`, for a site in one language or one that keeps the
