@@ -8,7 +8,7 @@ object Main {
     given ExecutionContext = scala.scalajs.concurrent.JSExecutionContext.queue
     // A Scala.js main receives no arguments: the command line is Node's own.
     val arguments = js.Dynamic.global.process.argv.asInstanceOf[js.Array[String]]
-    val corpus    = new Corpus(if (arguments.contains("played")) PlayedStage.onStrings else ServerStage)
+    val corpus    = new Corpus(ServerStage)
     corpus.sync()
     corpus
       .async()
