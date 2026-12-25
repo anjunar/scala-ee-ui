@@ -19,13 +19,10 @@ import org.scalajs.dom
 
 import scala.collection.mutable
 import scala.concurrent.duration.*
-import scala.scalajs.js
-import scala.scalajs.js.JSConverters.*
 import scala.scalajs.js.annotation.{JSExport, JSExportTopLevel}
 
-/** Test application only: one page with declared listeners and every kind of field (ARCHITECTURE 16.3), either in the
-  * browser as always or as one that runs on a server and a player shows (`test/events.spec.mjs`). The wire between the
-  * two takes its time each way.
+/** Test application only: one page with declared listeners and every kind of field (ARCHITECTURE 16.3;
+  * `test/events.spec.mjs`).
   */
 @JSExportTopLevel("eventFixtures")
 object EventFixtures {
@@ -145,23 +142,4 @@ object EventFixtures {
   @JSExport def mount(container: dom.Element): Unit = {
     val _ = UiBrowser.render(container)(new Page)
   }
-
-  /** The same page beyond a wire that takes `delay` milliseconds each way. */
-  @JSExport def play(container: dom.Element, delay: Int): Unit = {
-    wired = new WiredPage(container, delay)(new Page)
-  }
-
-  private var wired: WiredPage = null
-
-  /** The connection is gone, with everything that is on its way; it is back; the user knows that it is gone. */
-  @JSExport def cut(): Unit     = wired.cut()
-  @JSExport def join(): Unit    = wired.join()
-  @JSExport def suspend(): Unit = wired.view.suspend()
-
-  /** What went to the server, and what came. */
-  @JSExport def sent(): js.Array[String]     = wired.messages
-  @JSExport def received(): js.Array[String] = wired.batches
-
-  /** Something changes on the server without the user. */
-  @JSExport def happensThere(what: String): Unit = wired.turn(say(what))
 }
