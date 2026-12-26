@@ -59,8 +59,9 @@ class SubForm[M](override val name: String, token: TypeToken[M])
       val parentController = FormContext.inject.getOrElse(
         throw new IllegalStateException(s"SubForm '$name' requires a Form context.")
       )
-      parentController.register(this)
+      // In this order, as every control (`Fields.register`).
       own(Subscription.onClose(parentController.unregister(this)))
+      parentController.register(this)
 
       setProperty("disabled", !editableProperty.get)
       bindEditableState()

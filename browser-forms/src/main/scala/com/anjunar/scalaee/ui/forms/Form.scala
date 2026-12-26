@@ -108,13 +108,17 @@ private[forms] object Fields {
       throw new IllegalStateException(s"Form '${form.name}' has no model: a field written as a selector needs one")
     )
 
-  /** Registers `control` with the innermost controller, unless it stands alone. */
+  /** Registers `control` with the innermost controller, unless it stands alone.
+    *
+    * Its way back is there before it registers: a controller may refuse a control after it has taken it in, as a form does
+    * whose model has no such member or cannot be validated, and would keep one that is not mounted.
+    */
   def register(control: Control[?], standalone: Boolean)(using component: AbstractComponent): Unit =
     if (!standalone) {
       val controller = FormContext.inject.getOrElse(
         throw new IllegalStateException(s"${control.getClass.getSimpleName} '${control.name}' requires a Form context.")
       )
-      controller.register(control)
       component.own(com.anjunar.scalaee.property.Subscription.onClose(controller.unregister(control)))
+      controller.register(control)
     }
 }

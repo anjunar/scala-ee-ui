@@ -1,9 +1,15 @@
 package com.anjunar.scalaee.ui.forms
 
+import com.anjunar.scalaee.property.resolution.PropertyResolver
 import com.anjunar.scalaee.ui.component.{AbstractComponent, Runtime}
+import com.anjunar.scalaee.ui.dsl.DslLayer
 import com.anjunar.scalaee.reflection.TypeToken
+import com.anjunar.scalaee.ui.forms.ArrayForm.arrayForm
+import com.anjunar.scalaee.ui.forms.FieldSet.fieldSet
 import com.anjunar.scalaee.ui.forms.Form.form
 import com.anjunar.scalaee.ui.forms.Input.input
+import com.anjunar.scalaee.ui.forms.SubForm.subForm
+import com.anjunar.scalaee.validation.ValidatorFactory
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -103,6 +109,61 @@ class FormBindingSpec extends AnyFlatSpec with FormSuite with Matchers {
 
     failure.getMessage should include("cannot register control 'email'")
     failure.getMessage should include("already registered")
+  }
+
+  // As a row or a window whose content fails while it is mounted, and the rest of the page goes on.
+  it should "keep nothing of a control that it has refused" in {
+    val person                    = Person()
+    var mountedForm: Form[Person] = null
+    var group: FieldSet           = null
+    person.name.set("Ada")
+
+    val root = newPage().mount(
+      new BindingRoot({
+        mountedForm = form(person) {
+          input(_.name) {}
+          a[FormBindingException] should be thrownBy input("nmae") {}
+          a[FormBindingException] should be thrownBy subForm[Address]("adress") {}
+          a[FormBindingException] should be thrownBy arrayForm[String]("tgas") {}
+          group = fieldSet("more") {
+            a[FormBindingException] should be thrownBy input("mail") {}
+          }
+        }
+      })
+    )
+
+    mountedForm.controls.snapshot.map(_.name) shouldBe Seq("name", "more")
+    mountedForm.fields.keys.toSeq shouldBe Seq("name", "more")
+    group.fields shouldBe empty
+    mountedForm.validateBindings() shouldBe empty
+    mountedForm.validate() shouldBe true
+
+    Runtime.unmount(root)
+  }
+
+  it should "not go on writing the model from a control whose model cannot be validated" in {
+    val person  = Person()
+    val refused = new Input("name")
+    // Its validator does not read the values through Property's model, which live validation refuses.
+    val blind   = new FormSupport(new PropertyResolver, Some(ValidatorFactory.builder.build().validator))
+    person.name.set("Ada")
+
+    val root = newPage().mount(
+      new BindingRoot({
+        FormSupport.context.provide(blind)
+        form(person) {
+          val failure = the[FormBindingException] thrownBy DslLayer.child(refused) {}
+          failure.getMessage should include("cannot validate")
+        }
+      })
+    )
+
+    refused.value.set("Eva")
+    person.name.get shouldBe "Ada"
+    person.name.set("Grace")
+    refused.value.get shouldBe "Eva"
+
+    Runtime.unmount(root)
   }
 
   it should "report the same failure through validateBindings" in {
