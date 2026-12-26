@@ -2,7 +2,7 @@
 
 Scala EE UI follows semantic versioning from 1.0.0 ([docs/compatibility.md](docs/compatibility.md)).
 
-## 1.5.0 (not released)
+## 1.5.0 (2026-12-26)
 
 - **A form keeps nothing of a control that it has refused** (`scala-ee-ui-browser-forms`, `scala-ee-ui-forms`). A field, a field set, a part of
   a form or its rows whose mounting failed, since the model has no such member or cannot be validated, stayed among the form's controls and
