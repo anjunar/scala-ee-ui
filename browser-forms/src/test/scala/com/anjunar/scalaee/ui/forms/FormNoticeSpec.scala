@@ -55,6 +55,21 @@ class FormNoticeSpec extends AnyFlatSpec with FormSuite with Matchers {
   private def notice: String =
     """<div class="ui-form-notice".*?</div>""".r.findFirstIn(page.html).fold("")(_.replaceAll("<[^>]*>", " ").replaceAll("\\s+", " ").trim)
 
+  // What happened without it: the page's memory asked the dead field whether it is a password, and failed each time.
+  "A form that has refused a field" should "go on keeping what is entered in the others" in {
+    val memory      = new PageMemory
+    var name: Input = null
+    val root = mount(memory) {
+      form(ada) {
+        name = input(_.name) {}
+        a[FormBindingException] should be thrownBy input("nmae") {}
+      }
+    }
+    page.enter(name, "Augusta")
+    memory.state shouldBe Seq(personKey -> "Ada>Augusta")
+    Runtime.unmount(root)
+  }
+
   "A form" should "say what came back until the user has read it, in the page's language" in {
     val i18n             = I18nRuntime(Property(I18nLocale.De), new I18nResolver(FormNotice.translations))
     val memory           = new PageMemory(Seq(personKey -> "Ada>Augusta"))

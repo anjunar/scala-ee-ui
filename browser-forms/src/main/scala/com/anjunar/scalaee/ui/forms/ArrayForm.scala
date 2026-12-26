@@ -117,8 +117,9 @@ class ArrayForm[V](
 
       parentController.foreach { parent =>
         contextPrefix = s"${parent.prefix}.$name"
-        parent.register(this)
+        // In this order, as every control (`Fields.register`).
         own(Subscription.onClose(parent.unregister(this)))
+        parent.register(this)
       }
 
       setProperty("disabled", !editableProperty.get)

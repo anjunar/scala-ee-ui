@@ -187,9 +187,14 @@ trait Formular[M] extends FormController, Editable { self: AbstractComponent =>
         Subscription.empty
       case Right(subscription) =>
         unboundControls.remove(control.name)
-        liveFor(model, support) match {
-          case Some(l) => control.showLiveViolations(l.violations(control.name))
-          case None    => control.hideLiveViolations()
+        try
+          liveFor(model, support) match {
+            case Some(l) => control.showLiveViolations(l.violations(control.name))
+            case None    => control.hideLiveViolations()
+          }
+        catch {
+          // Nobody else has the pairing yet: a control that is given up here would go on writing into the model.
+          case error: Throwable => subscription.close(); throw error
         }
         subscription
     }
