@@ -1,13 +1,16 @@
 package com.anjunar.scalaee.ui.ssr
 
+import com.anjunar.scalaee.property.{ReadOnlyProperty, Subscription}
 import com.anjunar.scalaee.ui.browser.{
   CommentNode,
+  EventRule,
   HostChecks,
   HostElement,
   HostMutationGuard,
   HtmlText,
   TextAreaContent,
   TextNode,
+  UiEvent,
   VoidElements
 }
 import com.anjunar.scalaee.ui.component.HostNode
@@ -27,6 +30,21 @@ class SsrHostElement(val tagName: String) extends HostElement, SsrNode {
   private val children   = new mutable.ArrayBuffer[SsrNode](1)
   private val properties = new FewEntries[Any]
   private[ui] var textAreaContent: Option[TextAreaContent] = None
+
+  // The events that the page listens for here, for the islands in it and around it (`islandMark`).
+  private var heard = List.empty[String]
+
+  /** Nobody is there whose events a handler could get. The names are kept: an island's element says which of them matter. */
+  override def on(eventName: String)(handler: UiEvent => Unit): Subscription = {
+    heard ::= eventName
+    Subscription.empty
+  }
+
+  override def on(eventName: String, rule: EventRule | ReadOnlyProperty[EventRule])(handler: UiEvent => Unit): Subscription =
+    rule match {
+      case rule: EventRule if rule.isSilent => Subscription.empty
+      case _                                => on(eventName)(handler)
+    }
 
   def setAttribute(name: String, value: String): Unit = {
     if (attrs.get(name).contains(value)) return
@@ -174,7 +192,7 @@ class SsrHostElement(val tagName: String) extends HostElement, SsrNode {
       else s""" style="${escapeAttr(styles.map { case (k, v) => s"$k: $v" }.mkString("; "))}""""
 
     val attrStr = attrs.map { case (k, v) => s""" $k="${escapeAttr(v)}"""" }.mkString
-    val open    = s"<$tagName$attrStr$styleStr>"
+    val open    = s"<$tagName$attrStr$islandMark$styleStr>"
 
     if (VoidElements.contains(tagName)) {
       // A void element carries no children: the parser would hoist them out and the client tree
@@ -195,6 +213,24 @@ class SsrHostElement(val tagName: String) extends HostElement, SsrNode {
     } else {
       s"$open${renderChildrenHtml()}</$tagName>"
     }
+  }
+
+  /** The program of an island works before its page does, which may sleep after this render (Scala EE Remote) until its user wants
+    * something of it. So the island's element says what the page has to do with it, `data-ui-hears`: `*` where the page listens to the
+    * island, or to something of its own in it, and otherwise the events that it listens for around it. An island without the mark is its
+    * program's alone, and what happens in it wakes nobody.
+    */
+  private def islandMark: String = {
+    val names =
+      if (tagName.indexOf('-') <= 0) Nil
+      else if (hearsWithin) List("*")
+      else Iterator.iterate(parentElement)(_.flatMap(_.parentElement)).takeWhile(_.nonEmpty).flatMap(_.get.heard).toList.distinct.sorted
+    if (names.isEmpty) "" else s""" ${SsrHostElement.HearsAttribute}="${escapeAttr(names.mkString(" "))}""""
+  }
+
+  private def hearsWithin: Boolean = heard.nonEmpty || children.exists {
+    case inner: SsrHostElement => inner.hearsWithin
+    case _                     => false
   }
 
   /** The children as they stand, for a probe that reads the tree back (Tier 1, 18.3), and for a tree that lives on. */
@@ -235,6 +271,9 @@ class SsrHostElement(val tagName: String) extends HostElement, SsrNode {
 }
 
 object SsrHostElement {
+
+  /** At an island's element: what the page listens for there. Scala EE Remote reads it. */
+  private[ui] final val HearsAttribute = "data-ui-hears"
 
   /** DOM properties that components set during SSR and that have a content attribute to carry them
     * into the HTML, keyed by property name. The attribute name differs in case for `readOnly`; HTML
