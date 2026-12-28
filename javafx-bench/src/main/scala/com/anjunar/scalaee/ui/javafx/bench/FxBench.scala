@@ -1,7 +1,8 @@
 package com.anjunar.scalaee.ui.javafx.bench
 
-// B-UI6 (ARCHITECTURE 17.2, 22.1): the JavaFX budgets against scala-jfx 0.1.0-SNAPSHOT. The program below the marker is
-// the same text as spikes/b-ui6-baseline's; only the imports and `mountRoot` differ (bench/b-ui6.pl writes that copy).
+// B-UI6 (ARCHITECTURE 17.2, 22.1): the JavaFX budgets against scala-jfx 0.1.0-SNAPSHOT. The program below the marker
+// ran with the same text on scala-jfx; that copy and its runner are in the history up to 9d70100 (spikes/b-ui6-baseline,
+// bench/).
 
 import com.anjunar.scalaee.ui.component.Runtime
 import com.anjunar.scalaee.ui.javafx.component.FxRuntime

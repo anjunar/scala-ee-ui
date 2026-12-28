@@ -1,7 +1,7 @@
 package com.anjunar.scalaee.ui.control.virtuallist
 
 import com.anjunar.scalaee.ui.control.data.ListDataSource
-import com.anjunar.scalaee.ui.browser.{Css, Engine, Rendering}
+import com.anjunar.scalaee.ui.browser.{Css, Engine, HostElement, Rendering}
 import com.anjunar.scalaee.ui.control.virtualized.{CollectionDisplayMode, CrawlableCollection, MeasuredRowGeometry, VirtualizedCollection}
 import com.anjunar.scalaee.ui.component.AbstractComponent
 import com.anjunar.scalaee.ui.control.data.RemoteSort
@@ -10,7 +10,7 @@ import com.anjunar.scalaee.ui.dsl.DslLayer
 import com.anjunar.scalaee.ui.html.EventDsl.{on, onClick}
 import com.anjunar.scalaee.ui.html.StyleDsl.*
 import com.anjunar.scalaee.ui.statement.when
-import com.anjunar.scalaee.ui.html.Div
+import com.anjunar.scalaee.ui.html.{Div, ElementComponent}
 import com.anjunar.scalaee.ui.html.Div.div
 import com.anjunar.scalaee.property.*
 import com.anjunar.scalaee.ui.statement.foreach
@@ -94,7 +94,7 @@ final class VirtualListView[T] private (
       val nextScrollTop = geometry.topForIndex(clamped)
       scrollTopProperty.set(nextScrollTop)
       scrollViewportTo(nextScrollTop)
-      seekRow(clamped, mountedCells.get(clamped))
+      seekRow(clamped)
     }
   }
 
@@ -107,10 +107,7 @@ final class VirtualListView[T] private (
     configure(using this)
     initializeCrawlState()
     initializeUrlState()
-    if (browserRendering && !isPaging && crawlState.offset > 0) {
-      initialScrollIndex = crawlState.offset
-      if (!hydrating) scrollTopProperty.set(topForIndex(crawlState.offset))
-    }
+    startAtKeptPlace()
     installObservers()
 
     DslLayer.render(this) {
@@ -200,9 +197,13 @@ final class VirtualListView[T] private (
         mountedCellMeasureFrame = 0
       })
     } else if (isServed) {
+      if (hasKeeper) initializeBrowserCrawlState()
       observeHeaderHeight(headerComponent, headerHeightProperty)
       observeServedViewport(rowsSurface.nn)
-      onRowsMeasured(measured => applyMeasurements(measured.map((index, _, height) => index -> height)))
+      onRowsMeasured { measured =>
+        applyMeasurements(measured.map((index, _, height) => index -> height))
+        persistVisibleScrollOffset()
+      }
     }
 
   private def installObservers(): Unit = {
@@ -295,6 +296,15 @@ final class VirtualListView[T] private (
       case _                                                          => resetMeasurements()
     }
     refreshItemState()
+    showEndIfShorter()
+  }
+
+  /** A list that ends before the place its browser is at shows its last rows. The browser goes to the new end by itself,
+    * but to where the page thought it would be, and the rows there are higher or lower than that.
+    */
+  private def showEndIfShorter(): Unit = {
+    val last = renderableCount - 1
+    if (isServed && !isPaging && last >= 0 && scrollTopProperty.get > geometry.topForIndex(last)) scrollTo(last)
   }
 
   override protected def resetMeasurements(): Unit = {
@@ -321,7 +331,8 @@ final class VirtualListView[T] private (
   private[virtuallist] def slotMinHeightProperty: ReadOnlyProperty[String] =
     estimateHeightProperty.map(_ => Css.px(estimateHeight))
 
-  override private[control] def isRowMounted(index: Int): Boolean = mountedCells.contains(index)
+  override private[control] def mountedRow(index: Int): Option[ElementComponent] = mountedCells.get(index)
+  override private[control] def showRow(row: HostElement): Unit                    = viewportHost.foreach(_.scrollTopTo(row))
 
   private[virtuallist] def registerCell(cell: VirtualListCell[T]): Unit = {
     val index = cell.index

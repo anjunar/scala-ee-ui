@@ -17,7 +17,7 @@ What phases UI1 to UI5 and UI8 built (`CHANGELOG.md`, ARCHITECTURE 22.1). Androi
 | Item | Where |
 |---|---|
 | One version for every published artifact: a snapshot between releases; a release commit sets the release version and is tagged `v<version>`, the commit after it the next snapshot | `version.sbt` |
-| The published artifacts: `scala-ee-ui-core`, `-testkit`, `-forms`, `-cdi`, `-rest` for the JVM and Scala.js; `-browser`, `-ssr`, `-browser-webauthn`, `-browser-router`, `-browser-viewport`, `-browser-controls`, `-browser-forms`, `-browser-testkit` for Scala.js and, since 1.2, for the JVM; since 1.2 `-remote` for both and `-remote-testkit` for the JVM; `-javafx`, `-javafx-controls`, `-javafx-richtext`, `-javafx-terminal` for the JVM; `scala-ee-ui-rules`, the Scalafix rule set (Scala 2.13, as Scalafix needs) | `publishedProjects` in `build.sbt` |
+| The published artifacts: `scala-ee-ui-core`, `-testkit`, `-forms`, `-cdi`, `-rest` for the JVM and Scala.js; `-browser`, `-ssr`, `-browser-webauthn`, `-browser-router`, `-browser-viewport`, `-browser-controls`, `-browser-forms`, `-browser-testkit` for Scala.js and, since 1.2, for the JVM; `-javafx`, `-javafx-controls`, `-javafx-richtext`, `-javafx-terminal` for the JVM; `scala-ee-ui-rules`, the Scalafix rule set (Scala 2.13, as Scalafix needs) | `publishedProjects` in `build.sbt` |
 | What is not published | The Scala Native rows of the core and the test kit (Property publishes no Native rows, XR-UI1); the sample, the conformance programs, the benchmarks, the B-U1b pages, the test application and the documentation site | `publish / skip` in `build.sbt` |
 | One command for all of them | `publishAllLocal` (into the local Ivy repository) and `publishAllSigned` (signed, into `target/sona-staging`) |
 | POM metadata: description, home page, SCM (`https://github.com/anjunar/scala-ee-ui`), developer (`anjunar`, no e-mail address), `versionScheme := "early-semver"`, no repositories | `build.sbt`, `ThisBuild / ...` |
@@ -112,3 +112,19 @@ This member and `sbt-scala-ee-dev` 1.2.0, on the owner's order, for Scala EE Rem
 `scala-ee-ui-remote`. It is built against the siblings' 1.1.0 and Scala EE Servlet 1.1.1. The release commit and the tag `v1.2.0` are on
 `master`, which goes on as 1.3.0-SNAPSHOT; `1.2.x` begins at the tag, as 1.2.1-SNAPSHOT. The bundle was uploaded from the tag as
 `USER_MANAGED` and published once Central had validated it. `project/compatibility-baselines.txt` lists 1.2.0 from here on.
+
+## 1.3.0, released on 2026-12-23
+
+This member alone, on the owner's order, for Scala EE Remote 0.10.0, which has a backend of its own and needs the two openings of
+1.3 (ARCHITECTURE 16.11). It is built against the siblings' 1.1.0. `scala-ee-ui-remote` and `scala-ee-ui-remote-testkit` are published no
+more. The release commit and the tag `v1.3.0` came to `master` with a pull request; `master` goes on as 1.4.0-SNAPSHOT, and `1.3.x` begins
+at the tag once a fix needs it. The bundle was uploaded from the tag as `USER_MANAGED` and published once Central had validated it.
+`project/compatibility-baselines.txt` lists 1.3.0 from here on.
+
+## 1.4.0, released on 2026-12-24
+
+This member, on the owner's order, for the sites of the Anjunar stack in one language: `RouterConfig.localeInPath` (ARCHITECTURE 12.7). Only
+`scala-ee-ui-browser-router` has new code. It is built against the siblings' 1.1.0. The release commit came to `master` with a pull request and
+was tagged `v1.4.0` after the merge; `master` goes on as 1.5.0-SNAPSHOT, and `1.4.x` begins at the tag once a fix needs it. The bundle was
+uploaded from the tag as `USER_MANAGED` and published once Central had validated it. Scala EE Remote 0.10.1 is built with it.
+`project/compatibility-baselines.txt` lists 1.4.0 from here on.

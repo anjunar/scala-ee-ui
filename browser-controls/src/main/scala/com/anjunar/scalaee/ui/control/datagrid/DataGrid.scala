@@ -124,13 +124,7 @@ final class DataGrid[T] private (
     initializeUrlState()
     installObservers()
 
-    if (browserRendering && !isPaging) {
-      val (offset, _) = crawlParams
-      if (offset > 0) {
-        initialScrollIndex = offset
-        if (!hydrating) scrollTopProperty.set(topForIndex(offset))
-      }
-    }
+    startAtKeptPlace()
 
     DslLayer.render(this) {
       addClass("ui-data-grid")
@@ -275,6 +269,7 @@ final class DataGrid[T] private (
       observeHeaderHeight(headerComponent, headerHeightProperty)
       observeViewportSize()
     } else if (isServed) {
+      if (hasKeeper) initializeBrowserCrawlState()
       observeHeaderHeight(headerComponent, headerHeightProperty)
       observeServedViewport(itemsSurface.nn)
     }

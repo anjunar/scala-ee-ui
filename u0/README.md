@@ -2,7 +2,8 @@
 
 Throwaway code of phase UI0 (docs/ARCHITECTURE.md 22.5; scalajs-ui 2.0, sections 16 and 19.1). Nothing here is product
 code. The reports are `docs/ui0/u0-report.md` (the baselines on 1.1.7) and `docs/ui0/u0-report-part-two.md` (the
-family's side); the raw output is in `results/` and `results/family/`.
+family's side). The raw logs and spike S2's kernel, which `family/` compiles, are in the history up to `9d70100`; before
+building `family/`, get the kernel back with `git checkout 9d70100 -- spikes/s2-kernel` in the repository's root.
 
 ## Layout
 
@@ -14,7 +15,7 @@ family's side); the raw output is in `results/` and `results/family/`.
 | `scala-reflect-1.1.5-scala39/` | `git archive` of scala-reflect at `8bc1b66` ("Release scala-reflect 1.1.5") with Scala 3.9.0 (A-U10) |
 | `bench/` | The browser programs (`programs/`, shared; `browser-117/`, what is 1.1.7's own), compiled from the copy's sources, and the harnesses in `bench/tools/`. `pages-117/`: the family's counter, list and form page written on 1.1.7, for B-U1b like for like |
 | `family/` | The family's side: a Scala.js-only build of plain projects (sbt 2.1.2, Scala 3.9.0) over the family's artifacts in `~/.ivy2/local`, with spike S2's kernel compiled from `../spikes/s2-kernel` unchanged. `dom/` and the forms are U0's own; the pages are in `pages/`, the checks of A-U2, A-U4 to A-U6 in `checks/`, the harnesses in `tools/`. Its `node_modules` is a junction to the scalajs-ui checkout's |
-| `results/` | Logs of every run, and the markup of B-U3 (`markup-117/ssr`, `markup-117/hydrated`) |
+| `results/` | The server's markup of 1.1.7 (`markup-117/ssr`), which the site's tests compare with (`site/test/site.mjs`) |
 
 The scalajs-ui checkout is only read: `git archive` and its `node_modules`.
 

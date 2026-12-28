@@ -263,6 +263,10 @@ cannot be read (`/products/abc`) is answered as "not found" before a page loads 
   any other type takes a given `PathValue.of(write)(read)` in its companion or the contract's.
 * `@At("/products/:id", inside = "products")` renders the page in the `routerOutlet()` of the page `products`.
 * `routerLink("https://...")` and routes with a path as text (`Route.view`) stay.
+* In a tree with catalogs the addresses begin with the language, `/de/products/42`, and one without it is the default
+  language's. `RouterConfig(localeInPath = false)` leaves it out, for a site in one language or one that keeps the
+  visitor's language elsewhere; such a site gives its runtime the language to start with and changes it with
+  `setLocale`. An address that names a language is read all the same.
 
 **A form that is saved** goes back to the list with `Router.back(Pages(_.products()))`: through the browser's history if it
 was opened from there, so that the list is searched and scrolled as it was, and otherwise in place of the form.

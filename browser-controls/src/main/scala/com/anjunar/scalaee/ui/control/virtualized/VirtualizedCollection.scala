@@ -521,7 +521,7 @@ abstract class VirtualizedCollection[T](protected val dataSource: ListDataSource
       }
 
   private def servedScrollTop(top: Double): Unit = {
-    if (soughtRow >= 0 && !isRowMounted(soughtRow)) soughtRow = -1 // The user has gone elsewhere.
+    if (soughtRow >= 0 && mountedRow(soughtRow).isEmpty) soughtRow = -1 // The user has gone elsewhere.
     scrollTopProperty.set(math.max(0.0, top))
   }
 
@@ -679,18 +679,21 @@ abstract class VirtualizedCollection[T](protected val dataSource: ListDataSource
   // into sight then, and once more when it is no longer a placeholder.
   private var soughtRow = -1
 
-  /** Whether there is a row for `index`. Asked on a page that runs on a server. */
-  private[control] def isRowMounted(index: Int): Boolean = false
+  /** The row for `index`, if there is one. Asked on a page that runs on a server. */
+  private[control] def mountedRow(index: Int): Option[ElementComponent] = None
 
-  /** Brings the row at `index` into sight as soon as it is there; `row` is what is there now. */
-  private[control] def seekRow(index: Int, row: Option[ElementComponent]): Unit = if (isServed) {
+  /** Shows the row that is scrolled to: as little as possible, or at the upper edge where `scrollTo` means that. */
+  private[control] def showRow(row: HostElement): Unit = row.reveal()
+
+  /** Brings the row at `index` into sight as soon as it is there. */
+  private[control] def seekRow(index: Int): Unit = if (isServed) {
     soughtRow = index
-    row.foreach(rowMounted(index, _))
+    mountedRow(index).foreach(rowMounted(index, _))
   }
 
   private[control] def rowMounted(index: Int, row: ElementComponent): Unit = if (index == soughtRow) {
     if (itemAt(index).nonEmpty) soughtRow = -1
-    row.hostNodeOption.collect { case host: HostElement => host }.foreach(_.reveal())
+    row.hostNodeOption.collect { case host: HostElement => host }.foreach(showRow)
   }
 
   private var isRemeasuring = false

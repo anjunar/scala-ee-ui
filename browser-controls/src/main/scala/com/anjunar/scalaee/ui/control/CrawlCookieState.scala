@@ -2,7 +2,7 @@ package com.anjunar.scalaee.ui.control
 
 import com.anjunar.scalaee.ui.component.AbstractComponent
 import com.anjunar.scalaee.ui.control.data.RemoteSort
-import com.anjunar.scalaee.ui.browser.{Engine, RequestContext}
+import com.anjunar.scalaee.ui.browser.{Engine, PageCookies, Rendering, RequestContext}
 import com.anjunar.scalaee.property.ListProperty
 import org.scalajs.dom
 
@@ -22,7 +22,7 @@ private[control] object CrawlCookieState {
   }
 
   private val IdPattern    = "[A-Za-z][A-Za-z0-9_-]*".r
-  private val CookiePrefix = "ui-crawl-"
+  private val CookiePrefix = PageCookies.ListPrefix
 
   /** Seven days; previously one year.
     *
@@ -66,19 +66,24 @@ private[control] object CrawlCookieState {
     ).normalized
   }
 
-  def write(id: String, state: State, browserRendering: Boolean): Unit =
-    if (browserRendering) {
+  /** In the browser that shows `component`; nowhere where there is none. */
+  def write(id: String, state: State, browserRendering: Boolean)(using component: AbstractComponent): Unit = {
+    val elsewhere = Rendering.cookies
+    if (browserRendering || elsewhere != null) {
       val encoded = encodeCookieValue(state.normalized)
-      dom.document.cookie =
-        s"${cookieName(id)}=$encoded; Path=/; Max-Age=$CookieMaxAgeSeconds; SameSite=Lax"
+      val cookie  = s"${cookieName(id)}=$encoded; Path=/; Max-Age=$CookieMaxAgeSeconds; SameSite=Lax"
+      if (elsewhere != null) elsewhere.nn.set(cookie) else dom.document.cookie = cookie
     }
+  }
 
   private def read(
       id: String,
       browserRendering: Boolean
   )(using component: AbstractComponent): Option[State] = {
+    val elsewhere = Rendering.cookies
     val rawCookie =
-      if (browserRendering) Option(dom.document.cookie).filter(_.nonEmpty)
+      if (elsewhere != null) Some(elsewhere.nn.all)
+      else if (browserRendering) Option(dom.document.cookie).filter(_.nonEmpty)
       else RequestContext.current.flatMap(_.header("cookie"))
 
     rawCookie

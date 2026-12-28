@@ -36,6 +36,9 @@ trait RenderRoot extends HtmlHost with PendingWork {
 
   /** The history of the browser that shows the tree, if it is not this window's. */
   private[ui] def history: PageHistory | Null = null
+
+  /** The cookies of that browser, if its tree can ask for them. */
+  private[ui] def cookies: PageCookies | Null = null
 }
 
 object RenderRoot {

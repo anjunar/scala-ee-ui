@@ -136,3 +136,28 @@ test('a page that is left gives way to the one it was opened from, as that was',
   await page.evaluate(() => history.back());
   await expect(root).toHaveText('/list as /list?q=ada');
 });
+
+for (const [name, localeInPath, prefix] of [['no language', false, ''], ['the language', true, '/de']]) {
+  test(`the browser shows addresses with ${name} after a click, back and forward`, async ({ page }) => {
+    const shown = page.locator('#root div div');
+    const at = () => page.evaluate(() => location.pathname + location.search);
+    await page.evaluate(localeInPath => {
+      history.replaceState(null, '', '/list?q=ada');
+      routerFixtures.openInGerman(document.querySelector('#root'), '/list?q=ada', localeInPath);
+    }, localeInPath);
+    await expect(shown).toHaveText(`/list as ${prefix}/list?q=ada`);
+    expect(await at()).toBe('/list?q=ada');
+    const link = page.getByRole('link', { name: 'to /item' });
+    await expect(link).toHaveAttribute('href', `${prefix}/item`);
+    await link.click();
+    await expect(shown).toHaveText(`/item as ${prefix}/item`);
+    expect(await at()).toBe(`${prefix}/item`);
+    await page.evaluate(() => history.back());
+    await expect(shown).toHaveText(`/list as ${prefix}/list?q=ada`);
+    // The entry is as the browser was opened with.
+    expect(await at()).toBe('/list?q=ada');
+    await page.evaluate(() => history.forward());
+    await expect(shown).toHaveText(`/item as ${prefix}/item`);
+    expect(await at()).toBe(`${prefix}/item`);
+  });
+}

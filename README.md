@@ -28,7 +28,7 @@ enablePlugins(ScalaJSPlugin)
 scalaVersion                    := "3.9.0"
 scalaJSUseMainModuleInitializer := true
 scalaJSLinkerConfig ~= (_.withModuleKind(ModuleKind.ESModule))
-libraryDependencies += "com.anjunar" %% "scala-ee-ui-browser" % "1.2.0"
+libraryDependencies += "com.anjunar" %% "scala-ee-ui-browser" % "1.4.0"
 ```
 
 A form binds through its model's description, so a module with forms also enables Scala EE Reflection's plug-in
@@ -37,7 +37,7 @@ A form binds through its model's description, so a module with forms also enable
 [JavaFX page](https://docs.anjunar.com/en/guides/ui/javafx) has that build. It needs sbt 2.1 and Scala 3.9.0 or
 later; the family is built and checked on JDK 25.
 
-1.2.0 is the current release, on Maven Central under `com.anjunar`. The branch `master` builds the next version's
+1.4.0 is the current release, on Maven Central under `com.anjunar`. The branch `master` builds the next version's
 snapshot, which is not published: `sbt publishAllLocal` puts it into the local Ivy repository.
 
 ## A first example
@@ -95,9 +95,8 @@ routerLink(Pages(_.task(task.id.get))) { text(task.title) {} }   // /tasks/0193â
 A server on the JVM renders the same pages, and `PageAnswers` sends along what its calls were answered, so that the browser asks
 for nothing twice.
 
-Or a page stays on the server, with its handlers next to the database, and the browser shows it: `scala-ee-ui-remote` records what
-a page changes and plays it in the browser, with the same components, forms, tables and windows. An application gets it with
-[Scala EE Remote](https://github.com/anjunar/scala-ee-remote), which carries the messages and brings such a page back after a lost
+Or a page stays on the server, with its handlers next to the database, and the browser shows it, with the same components, forms,
+tables and windows: that is [Scala EE Remote](https://github.com/anjunar/scala-ee-remote), which brings such a page back after a lost
 connection, a release or a restart of the server.
 
 [What 1.2 brings](https://github.com/anjunar/scala-ee-docs/blob/master/content/en/start/next.md) has the rest.
@@ -111,7 +110,7 @@ connection, a release or a restart of the server.
 | `scala-ee-ui-ssr` | Scala.js; JVM from 1.2 on | the browser's tree rendered to HTML on Node.js, the JVM or in a native image |
 | `scala-ee-ui-forms`, `-browser-forms` | JVM, Scala.js (`-browser-forms` on the JVM from 1.2 on) | forms over a model with typed fields and live validation |
 | `scala-ee-ui-browser-router`, `-viewport`, `-controls`, `-webauthn` | Scala.js; JVM from 1.2 on, for rendering | routes, windows and notifications, tables, grids, lists, calendar, combo box, WebAuthn |
-| `scala-ee-ui-remote`, `-remote-testkit` | JVM, Scala.js (`-remote-testkit` JVM), from 1.2 on | what a page on a server needs: its recorder, its player in the browser, and a window without a browser for tests; used through [Scala EE Remote](https://github.com/anjunar/scala-ee-remote) |
+| `scala-ee-ui-remote`, `-remote-testkit` | JVM, Scala.js (`-remote-testkit` JVM), 1.2 alone | what Scala EE Remote 0.9 stands on; later ones have it themselves |
 | `scala-ee-ui-rest`, `scala-ee-ui-cdi` | JVM, Scala.js | calls through the JAX-RS client that a component owns; CDI beans in the tree |
 | `scala-ee-ui-javafx`, `-javafx-controls`, `-javafx-richtext`, `-javafx-terminal` | JVM, native image | the JavaFX backend and scala-jfx's modules |
 | `scala-ee-ui-testkit`, `-browser-testkit` | JVM, Scala.js (`-browser-testkit` on the JVM from 1.2 on) | headless trees and nodes without a DOM, for tests |

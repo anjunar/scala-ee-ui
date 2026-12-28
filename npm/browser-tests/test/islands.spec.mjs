@@ -1,12 +1,8 @@
 import { test, expect } from '@playwright/test';
 
-// Islands (ARCHITECTURE 16.8; browser-tests IslandFixtures): elements that a program of their own fills, once in a page of
-// the browser's own and once in one that runs on a server, behind a wire that takes its time. Both have to do the same.
+// Islands (ARCHITECTURE 16.8; browser-tests IslandFixtures): elements that a program of their own fills.
 
-const kinds = [
-  ['in the browser', page => page.evaluate(() => islandFixtures.mount(document.querySelector('#root')))],
-  ['on a server', page => page.evaluate(() => islandFixtures.play(document.querySelector('#root'), 60))],
-];
+const mount = page => page.evaluate(() => islandFixtures.mount(document.querySelector('#root')));
 
 // Somebody else's element: it has a value, and says so when the user is done.
 const defineRange = () => customElements.define('test-range', class extends HTMLElement {
@@ -28,7 +24,7 @@ const said = page => expect(page.locator('#said'));
 const editor = page => page.locator('#note [contenteditable]');
 const held = page => expect.poll(() => page.evaluate(() => islandFixtures.held()));
 
-for (const [where, mount] of kinds) test.describe(where, () => {
+test.describe('in the browser', () => {
   test.beforeEach(async ({ page }) => {
     await open(page);
     await page.evaluate(() => islandFixtures.define());
@@ -124,7 +120,7 @@ for (const [where, mount] of kinds) test.describe(where, () => {
   });
 });
 
-for (const [where, mount] of kinds) test(`a program that comes late finds everything ${where}`, async ({ page }) => {
+test('a program that comes late finds everything', async ({ page }) => {
   await open(page);
   await mount(page);
   await expect(page.locator('#note')).toHaveCount(1);
@@ -171,37 +167,4 @@ test('a page that a server has rendered is taken over, also where the island was
   await editor(page).press('End');
   await page.keyboard.type('!');
   await held(page).toBe('Hello!');
-});
-
-test.describe('over the wire', () => {
-  test.beforeEach(async ({ page }) => {
-    await open(page);
-    await page.evaluate(() => { islandFixtures.define(); islandFixtures.play(document.querySelector('#root'), 30); });
-    await expect(editor(page)).toHaveText('Hello');
-  });
-
-  test('a long text goes once, and then what is new in it', async ({ page }) => {
-    const long = 'Lorem ipsum '.repeat(2000) + 'end';
-    await page.evaluate(text => islandFixtures.setNote(text), long);
-    await expect(editor(page)).toHaveText(long);
-    await editor(page).press('Control+End');
-    await page.keyboard.type('!');
-    await held(page).toBe(`${long}!`);
-    await page.keyboard.type('?');
-    await held(page).toBe(`${long}!?`);
-    const sizes = await page.evaluate(() => islandFixtures.sent().filter(text => text.includes('"input"')).map(text => text.length));
-    expect(sizes[0]).toBeGreaterThan(long.length);
-    expect(sizes.slice(1).every(size => size < 100)).toBe(true);
-  });
-
-  test('what was entered without a connection arrives with the next one', async ({ page }) => {
-    await page.evaluate(() => islandFixtures.cut());
-    await editor(page).press('End');
-    await page.keyboard.type(' again');
-    await page.waitForTimeout(700);
-    await page.evaluate(() => islandFixtures.setNote('from the page'));
-    await page.evaluate(() => islandFixtures.join());
-    await held(page).toBe('Hello again');
-    await expect(editor(page)).toHaveText('Hello again');
-  });
 });

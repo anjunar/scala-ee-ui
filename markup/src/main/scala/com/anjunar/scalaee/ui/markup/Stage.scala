@@ -1,11 +1,10 @@
 package com.anjunar.scalaee.ui.markup
 
-import com.anjunar.scalaee.ui.browser.{AsyncRenderContext, HostElement, RenderRoot}
+import com.anjunar.scalaee.ui.browser.{AsyncRenderContext, RenderRoot}
 import com.anjunar.scalaee.ui.component.{AbstractComponent, Runtime, UiEnvironment}
 import com.anjunar.scalaee.ui.html.HeadEntry
 import com.anjunar.scalaee.ui.markup.Compat.{Block, Document, Root}
-import com.anjunar.scalaee.ui.remote.{Player, RemoteTree}
-import com.anjunar.scalaee.ui.ssr.{SsrHostElement, SsrRoot, UiServer}
+import com.anjunar.scalaee.ui.ssr.{SsrRoot, UiServer}
 
 import scala.concurrent.{ExecutionContext, Future}
 
@@ -48,32 +47,4 @@ object ServerStage extends Stage {
 
   override protected def render(component: => AbstractComponent)(using ExecutionContext): Future[String] =
     UiServer.renderToStringAsync()(component)
-}
-
-/** A page on a server and the browser that shows it (ARCHITECTURE 16.2): the tree goes into the mirror, and whoever reads
-  * the markup reads what the player made of the batches.
-  *
-  * @param container
-  *   an empty element of the backend whose nodes the player makes
-  */
-final class PlayedStage(anchors: Boolean, container: () => HostElement, read: HostElement => String) extends Stage {
-  def open(async: Option[AsyncRenderContext]): Screen = {
-    val tree    = new RemoteTree((error, where) => throw new IllegalStateException(where, error), anchors, async)
-    val element = container()
-    val player  = new Player(element, (_, _, _, _) => ())
-    new Screen(tree.root) {
-      def collectHtml(): String = {
-        val batch = tree.batch()
-        if (batch != null) { val _ = player.play(batch.nn) }
-        read(element)
-      }
-    }
-  }
-}
-
-object PlayedStage {
-
-  /** On the string backend's nodes, with the comments that a server render has. */
-  def onStrings: PlayedStage =
-    new PlayedStage(true, () => new SsrHostElement("div"), element => element.asInstanceOf[SsrHostElement].renderChildrenHtml())
 }

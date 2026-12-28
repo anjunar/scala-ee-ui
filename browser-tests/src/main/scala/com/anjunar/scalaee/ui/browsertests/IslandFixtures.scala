@@ -21,8 +21,8 @@ import scala.scalajs.js
 import scala.scalajs.js.JSConverters.*
 import scala.scalajs.js.annotation.{JSExport, JSExportTopLevel}
 
-/** Test application only: islands (ARCHITECTURE 16.8) in a page of the browser's own, in one that runs on a server, and in
-  * one that a server has rendered (`test/islands.spec.mjs`). A test defines what fills them, before the page or after it.
+/** Test application only: islands (ARCHITECTURE 16.8) in a page of the browser's own and in one
+  * that a server has rendered (`test/islands.spec.mjs`). A test defines what fills them, before the page or after it.
   */
 @JSExportTopLevel("islandFixtures")
 object IslandFixtures {
@@ -32,7 +32,6 @@ object IslandFixtures {
   private val tone              = Property("calm")
   private val said              = Property(Vector.empty[String])
   private var note: IslandInput = null
-  private var wired: WiredPage  = null
   private var written           = 0
   private var gone              = 0
 
@@ -84,24 +83,16 @@ object IslandFixtures {
 
   @JSExport def mount(container: dom.Element): Unit = { val _ = UiBrowser.render(container)(new Page) }
 
-  /** The same page beyond a wire that takes `delay` milliseconds each way. */
-  @JSExport def play(container: dom.Element, delay: Int): Unit = wired = new WiredPage(container, delay)(new Page)
-
   @JSExport def serve(): String = UiServer.renderToString()(new Page)
 
   @JSExport def hydrate(container: dom.Element): js.Promise[Unit] = UiBrowser.hydrate(container)(new Page).complete().toJSPromise
 
-  private def turn(body: => Unit): Unit = if (wired == null) body else wired.turn(body)
-
   /** What the page does by itself. */
-  @JSExport def setNote(value: String): Unit       = turn(note.value.set(value))
-  @JSExport def setTone(value: String): Unit       = turn(tone.set(value))
-  @JSExport def setEditable(value: Boolean): Unit  = turn(note.editableProperty.set(value))
-  @JSExport def show(value: Boolean): Unit         = turn(isShown.set(value))
-  @JSExport def focusNote(): Unit                  = turn(note.host.focus())
+  @JSExport def setNote(value: String): Unit       = note.value.set(value)
+  @JSExport def setTone(value: String): Unit       = tone.set(value)
+  @JSExport def setEditable(value: Boolean): Unit  = note.editableProperty.set(value)
+  @JSExport def show(value: Boolean): Unit         = isShown.set(value)
+  @JSExport def focusNote(): Unit                  = note.host.focus()
   @JSExport def held(): String                     = note.value.get
   @JSExport def isDirty(): Boolean                 = note.dirtyProperty.get
-  @JSExport def sent(): js.Array[String]           = wired.messages
-  @JSExport def cut(): Unit                        = wired.cut()
-  @JSExport def join(): Unit                       = wired.join()
 }
