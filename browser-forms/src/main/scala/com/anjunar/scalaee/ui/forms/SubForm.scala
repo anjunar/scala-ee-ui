@@ -22,6 +22,8 @@ class SubForm[M](override val name: String, token: TypeToken[M])
 
   override val value: Property[M] = Property(null.asInstanceOf[M])
 
+  override protected def aggregateValue: Option[Property[M]] = Some(value)
+
   override def modelToken: Option[TypeToken[M]] = Some(token)
 
   def valueToken: Option[TypeToken[M]] = Some(token)
@@ -92,6 +94,23 @@ object SubForm {
       body: SubForm[N] ?=> Unit
   )(using parent: AbstractComponent, token: TypeToken[N]): SubForm[N] =
     bound[N](FieldBinding.path(PropertyPath[M](selector)(using Fields.token(form)), Converter.identityInstance[N]))(body)
+
+  /** A sub-form editing a nested case-class member through the enclosing form's aggregate property. */
+  inline def valueSubForm[M, N](using form: Formular[M])(inline selector: M => N)(
+      body: SubForm[N] ?=> Unit
+  )(using parent: AbstractComponent, token: TypeToken[N]): SubForm[N] =
+    bound[N](FieldBinding.valuePath(PropertyPath[M](selector)(using Fields.token(form)), Converter.identityInstance[N]))(body)
+
+  /** A sub-form editing an optional nested case-class member (`None` clears the sub-form to `null`). */
+  inline def valueOptionalSubForm[M, N](using form: Formular[M])(inline selector: M => Option[N])(
+      body: SubForm[N] ?=> Unit
+  )(using parent: AbstractComponent, token: TypeToken[N]): SubForm[N] =
+    bound[N](
+      FieldBinding.valuePath(
+        PropertyPath[M](selector)(using Fields.token(form)),
+        Converter.optional[N](null.asInstanceOf[N])
+      )
+    )(body)
 
   /** A sub-form bound by name to a holder of `N` (D5). */
   def subForm[N](name: String)(body: SubForm[N] ?=> Unit)(using parent: AbstractComponent, token: TypeToken[N]): SubForm[N] = {

@@ -93,6 +93,12 @@ object Input {
   )(using parent: AbstractComponent, converter: Converter[V, String]): Input =
     bound(FieldBinding.path(PropertyPath[M](selector)(using Fields.token(form)), converter))(body)
 
+  /** A text field editing an immutable case-class member through the form's aggregate property. */
+  inline def valueInput[M, V](using form: Formular[M])(inline selector: M => V)(
+      body: Input ?=> Unit
+  )(using parent: AbstractComponent, converter: Converter[V, String]): Input =
+    bound(FieldBinding.valuePath(PropertyPath[M](selector)(using Fields.token(form)), converter))(body)
+
   /** A text field bound by name (2.0, 7.2: forms whose fields are not known at compile time), to a `String` holder. */
   def input(name: String, standalone: Boolean = false)(body: Input ?=> Unit = {})(using AbstractComponent): Input = {
     val control = new Input(name, standalone)

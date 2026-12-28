@@ -41,9 +41,10 @@ trait Control[V] extends Editable { self: AbstractComponent =>
   /** How the form binds this control: set by the typed and named DSLs before the control is mounted. */
   private[forms] var fieldBinding: FieldBinding | Null = null
 
-  private val serverViolations  = Property(Vector.empty[ServerViolation])
-  private val liveViolations    = Property(Option.empty[ReadOnlyListProperty[Violation]])
-  private val conversionMessage = Property(Option.empty[RuntimeMessage])
+  private val serverViolations    = Property(Vector.empty[ServerViolation])
+  private val liveViolations      = Property(Option.empty[ReadOnlyListProperty[Violation]])
+  private val inheritedViolations = Property(Vector.empty[(Vector[Any], ReadOnlyListProperty[Violation])])
+  private val conversionMessage   = Property(Option.empty[RuntimeMessage])
   private val checkMessages     = Property(Vector.empty[RuntimeMessage])
   private var serverUntilEdit   = Subscription.empty
   private var checkRun          = 0
@@ -55,8 +56,23 @@ trait Control[V] extends Editable { self: AbstractComponent =>
     val locale  = runtime.trackedLocale
     val server  = serverViolations().map(v => Control.resolve(runtime, locale, I18n.literal(serverText(v, locale))))
     if ((dirtyProperty() || forcedProperty()) && editableProperty()) {
-      val live = liveViolations().fold(Vector.empty[Violation])(_().snapshot).iterator
-        .filter(_.path.nodes.length == 1)
+      val ownViolations = liveViolations().fold(Vector.empty[Violation])(_().snapshot).filter { violation =>
+        fieldBinding match {
+          case byValue: FieldBinding.ByValuePath[?, ?, ?] => violation.path.segments == byValue.names
+          case _ => violation.path.nodes.length == 1
+        }
+      }
+      val inherited = inheritedViolations().foldLeft(Vector.empty[Violation]) { case (acc, (expectedSegments, stream)) =>
+        val more = stream().snapshot.filter { violation =>
+          violation.path.segments == expectedSegments &&
+            !(ownViolations.iterator ++ acc.iterator).exists { existing =>
+              (existing.constraint eq violation.constraint) ||
+                (existing.messageTemplate == violation.messageTemplate && existing.parameters == violation.parameters)
+            }
+        }
+        acc ++ more
+      }
+      val live = (ownViolations.iterator ++ inherited.iterator)
         .map(v => Control.resolve(runtime, locale, I18n.literal(formSupport.render(v, locale))))
       val own = conversionMessage().iterator ++ checkMessages().iterator
       server ++ live ++ own.map(Control.resolve(runtime, locale, _))
@@ -126,6 +142,11 @@ trait Control[V] extends Editable { self: AbstractComponent =>
   private[forms] def showLiveViolations(violations: ReadOnlyListProperty[Violation]): Unit = liveViolations.set(Some(violations))
 
   private[forms] def hideLiveViolations(): Unit = liveViolations.set(None)
+
+  private[forms] def showInheritedViolations(streams: Vector[(Vector[Any], ReadOnlyListProperty[Violation])]): Unit =
+    inheritedViolations.set(streams)
+
+  private[forms] def hideInheritedViolations(): Unit = inheritedViolations.set(Vector.empty)
 
   /** The converter's message for the control's value, or none (D6). */
   private[forms] def showConversion(message: Option[RuntimeMessage]): Unit = conversionMessage.set(message)

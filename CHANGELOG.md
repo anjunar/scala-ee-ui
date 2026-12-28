@@ -2,6 +2,10 @@
 
 Scala EE UI follows semantic versioning from 1.0.0 ([docs/compatibility.md](docs/compatibility.md)).
 
+## 2.0.0 (2026-12-28)
+
+- Add immutable value bindings for case-class forms, nested and optional paths, owned arrays and contextual live validation.
+
 ## 1.2.0 (2026-12-23)
 
 - **A page that runs on a server** (`scala-ee-ui-remote`, new, the first part of Scala EE Remote): the same components are
