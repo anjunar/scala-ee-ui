@@ -757,7 +757,7 @@ lazy val site = projectMatrix
     name            := "scala-ee-ui-site",
     publish / skip  := true,
     reflectionScope := ReflectionScope.Annotated,
-    libraryDependencies += "com.anjunar" %% "scalajs-ember-control" % emberV,
+    libraryDependencies += "com.anjunar" %% "scala-ee-ui-ember-control" % emberV,
     // site/site.config.json is the one source of the deployment path and the site's metadata (the demo's generator).
     Compile / sourceGenerators += Def.task {
       SiteConfigGenerator(

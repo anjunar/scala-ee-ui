@@ -28,7 +28,7 @@ enablePlugins(ScalaJSPlugin)
 scalaVersion                    := "3.9.0"
 scalaJSUseMainModuleInitializer := true
 scalaJSLinkerConfig ~= (_.withModuleKind(ModuleKind.ESModule))
-libraryDependencies += "com.anjunar" %% "scala-ee-ui-browser" % "1.4.0"
+libraryDependencies += "com.anjunar" %% "scala-ee-ui-browser" % "2.0.0"
 ```
 
 A form binds through its model's description, so a module with forms also enables Scala EE Reflection's plug-in
