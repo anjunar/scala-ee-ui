@@ -2,9 +2,23 @@
 
 Scala EE UI follows semantic versioning from 1.0.0 ([docs/compatibility.md](docs/compatibility.md)).
 
+## 2.0.1 (2026-12-28)
+
+- Bring the form-registration cleanup and server-rendered island event declarations from the parallel 1.5.0 release into the 2.0 line.
+
 ## 2.0.0 (2026-12-28)
 
 - Add immutable value bindings for case-class forms, nested and optional paths, owned arrays and contextual live validation.
+
+## 1.5.0 (2026-12-26)
+
+- **A form keeps nothing of a control that it has refused** (`scala-ee-ui-browser-forms`, `scala-ee-ui-forms`). A field, a field set, a part of
+  a form or its rows whose mounting failed, since the model has no such member or cannot be validated, stayed among the form's controls and
+  could go on writing into the model. With a `PageMemory` the form then failed whenever it was asked what the user has entered, so that nothing
+  was remembered any more; in a page of Scala EE Remote that shows its user a failure it did so without an end.
+- **A server render says which islands the page listens to** (`scala-ee-ui-ssr`): `data-ui-hears` at the island's element, with the events that
+  the page listens for around it, or `*` where it listens to the island itself. Scala EE Remote wakes a sleeping page by that, and leaves it
+  asleep where an island is its program's alone. An island that nobody listens to has the markup that it had.
 
 ## 1.4.0 (2026-12-24)
 

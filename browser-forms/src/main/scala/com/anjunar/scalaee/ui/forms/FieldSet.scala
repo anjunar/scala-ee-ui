@@ -31,11 +31,11 @@ class FieldSet(val name: String) extends ElementComponent, Control[Unit], FormCo
       field.editableProperty.set(editableProperty.get)
     }
 
-  def unregister(field: Control[?]): Unit =
-    fields.get(field.name).filter(_ eq field).foreach { _ =>
-      fields.remove(field.name)
-      Option(enclosing).foreach(_.unregister(field))
-    }
+  def unregister(field: Control[?]): Unit = {
+    if (fields.get(field.name).exists(_ eq field)) fields.remove(field.name)
+    // Also one that the group has not got: the form around it may have it all the same, where it refused it (`register`).
+    Option(enclosing).foreach(_.unregister(field))
+  }
 
   def validateBindings(): Seq[String] = Seq.empty
 
@@ -56,8 +56,9 @@ class FieldSet(val name: String) extends ElementComponent, Control[Unit], FormCo
         throw new IllegalStateException(s"FieldSet '$name' requires a Form context.")
       )
       enclosing = ctrl
-      ctrl.register(this)
+      // In this order, as every control (`Fields.register`).
       own(Subscription.onClose(ctrl.unregister(this)))
+      ctrl.register(this)
       contextPrefix = s"${ctrl.prefix}.$name"
       setProperty("disabled", !editableProperty.get)
       own(editableProperty.observe { editable =>

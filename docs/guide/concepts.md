@@ -146,6 +146,9 @@ member of the form's model, and its program calls `island.field(write = () => pa
 `island.changed()` whenever the user has changed something. What the user sees beside the value, where the cursor is for one, it
 hands over with `island.view(write)(restore)`: a page on a server that is built again brings the island up anew.
 
+A page on a server that sleeps until it is wanted is not woken by what happens in an island, unless the page listens there: with
+`on` at the island, in it or around it. An `islandInput` always is a reason.
+
 ## Lifetime
 
 A component is composed once, lives while it is mounted, and is disposed when its parent removes it or its root
