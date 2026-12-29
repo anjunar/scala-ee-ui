@@ -40,7 +40,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: anjunar/scala-ee-property
-          ref: v1.1.0
+          ref: v2.0.0
           path: scala-ee-property
 
       - name: JDK 25
@@ -148,7 +148,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: anjunar/scala-ee-property
-          ref: v1.1.0
+          ref: v2.0.0
           path: scala-ee-property
 
       - name: JDK 25
