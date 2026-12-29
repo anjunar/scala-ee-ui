@@ -53,6 +53,12 @@ object CheckboxInput {
   )(using parent: AbstractComponent, converter: Converter[V, Boolean]): CheckboxInput =
     bound(FieldBinding.path(PropertyPath[M](selector)(using Fields.token(form)), converter))(body)
 
+  /** A checkbox editing an immutable case-class member through the form's aggregate property. */
+  inline def valueCheckboxInput[M, V](using form: Formular[M])(inline selector: M => V)(
+      body: CheckboxInput ?=> Unit
+  )(using parent: AbstractComponent, converter: Converter[V, Boolean]): CheckboxInput =
+    bound(FieldBinding.valuePath(PropertyPath[M](selector)(using Fields.token(form)), converter))(body)
+
   /** A checkbox bound by name to a `Boolean` holder (D5). */
   def checkboxInput(name: String, standalone: Boolean = false)(
       body: CheckboxInput ?=> Unit = {}

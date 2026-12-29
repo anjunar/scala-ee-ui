@@ -72,6 +72,11 @@ object TextAreaInput {
   )(using parent: AbstractComponent, converter: Converter[V, String]): TextAreaInput =
     bound(FieldBinding.path(PropertyPath[M](selector)(using Fields.token(form)), converter))(body)
 
+  inline def valueTextAreaInput[M, V](using form: Formular[M])(inline selector: M => V)(
+      body: TextAreaInput ?=> Unit
+  )(using parent: AbstractComponent, converter: Converter[V, String]): TextAreaInput =
+    bound(FieldBinding.valuePath(PropertyPath[M](selector)(using Fields.token(form)), converter))(body)
+
   /** A text area bound by name to a `String` holder (D5). */
   def textAreaInput(name: String, standalone: Boolean = false)(
       body: TextAreaInput ?=> Unit = {}

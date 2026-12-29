@@ -70,6 +70,11 @@ object SelectInput {
   )(using parent: AbstractComponent, converter: Converter[V, String]): SelectInput =
     bound(FieldBinding.path(PropertyPath[M](selector)(using Fields.token(form)), converter), options)(body)
 
+  inline def valueSelectInput[M, V](using form: Formular[M])(inline selector: M => V, options: Seq[SelectOption])(
+      body: SelectInput ?=> Unit
+  )(using parent: AbstractComponent, converter: Converter[V, String]): SelectInput =
+    bound(FieldBinding.valuePath(PropertyPath[M](selector)(using Fields.token(form)), converter), options)(body)
+
   /** A select bound by name to a `String` holder (D5). */
   def selectInput(name: String, options: Seq[SelectOption], standalone: Boolean = false)(
       body: SelectInput ?=> Unit = {}

@@ -8,6 +8,7 @@ import com.anjunar.scalaee.ui.dsl.DslLayer
 import com.anjunar.scalaee.ui.dsl.DslLayer.render
 import com.anjunar.scalaee.ui.forms.Form.FormContext
 import com.anjunar.scalaee.ui.html.ElementComponent
+import com.anjunar.scalaee.validation.Violation
 
 import scala.collection.mutable
 import scala.scalajs.js
@@ -36,6 +37,7 @@ class ArrayForm[V](
   private val mountedByIndex = mutable.Map.empty[Int, Control[?]]
   private var currentIndex   = -1
   private var contextPrefix  = name
+  private var parentStreams  = Vector.empty[(Vector[Any], ReadOnlyListProperty[Violation])]
   private var rows: ArrayForm.Rows[V] | Null = null
   // A renderer supplied here, rather than through `controlRenderer_=`, is visible to `compose`'s
   // first pass over the items. Setting it later is right for a live, mounted form (the setter below
@@ -68,7 +70,28 @@ class ArrayForm[V](
   override def unregister(control: Control[?]): Unit =
     mountedByIndex
       .collectFirst { case (index, current) if current eq control => index }
-      .foreach(mountedByIndex.remove)
+      .foreach { index =>
+        mountedByIndex.remove(index)
+        control.hideInheritedViolations()
+        control match {
+          case nested: FormController => nested.setParentLiveStreams(Vector.empty)
+          case _                      => ()
+        }
+      }
+
+  override private[forms] def setParentLiveStreams(streams: Vector[(Vector[Any], ReadOnlyListProperty[Violation])]): Unit = {
+    parentStreams = streams
+    mountedByIndex.foreach { case (index, control) => attachRowStreams(control, index) }
+  }
+
+  private def attachRowStreams(control: Control[?], index: Int): Unit = {
+    val indexed = parentStreams.map { case (prefix, stream) => (prefix :+ index) -> stream }
+    control.showInheritedViolations(indexed)
+    control match {
+      case nested: FormController => nested.setParentLiveStreams(indexed)
+      case _                      => ()
+    }
+  }
 
   /** The array's own messages and every row's (D8). */
   override def validate(): Boolean = {
@@ -143,6 +166,7 @@ class ArrayForm[V](
         val control = build(index)
         mountedByIndex.put(index, control)
         control.editableProperty.set(editableProperty.get)
+        attachRowStreams(control, index)
         setControlValue(control, item)
         bindControlValue(control, index)
       } finally currentIndex = -1
@@ -186,6 +210,14 @@ object ArrayForm {
   )(using parent: AbstractComponent, token: TypeToken[N]): ArrayForm[N] =
     rowsOf[N](PropertyPath[M](selector)(using Fields.token(form)), body)
 
+  /** A sub-form per element of an immutable collection member (`Vector`, `List`, `Seq`, `IndexedSeq`, `Set`),
+    * updating the enclosing form's aggregate through case-class copy.
+    */
+  inline def valueArrayForm[M, N](using form: Formular[M])(inline selector: M => Iterable[N])(
+      body: SubForm[N] ?=> Unit
+  )(using parent: AbstractComponent, token: TypeToken[N]): ArrayForm[N] =
+    valueRowsOf[N](PropertyPath[M](selector)(using Fields.token(form)), body)
+
   /** An array form bound by name to a list holder (D5), whose rows the block's `controlRenderer` builds. */
   def arrayForm[V](
       name: String,
@@ -203,6 +235,17 @@ object ArrayForm {
     val renderer: Renderer = index => SubForm.bound[N](FieldBinding.byName(index.toString))(body)
     val control             = new ArrayForm[N](FieldBinding.memberName(path), initialRenderer = Some(renderer))
     control.fieldBinding = FieldBinding.path(path, Converter.identityInstance[Vector[N]])
+    DslLayer.child(control) {}
+  }
+
+  private[forms] def valueRowsOf[N](path: PropertyPath[?, ?], body: SubForm[N] ?=> Unit)(using
+      parent: AbstractComponent,
+      token: TypeToken[N]
+  ): ArrayForm[N] = {
+    val renderer: Renderer = index => SubForm.bound[N](FieldBinding.byName(index.toString))(body)
+    val binding            = FieldBinding.valuePath(path, Converter.identityInstance[Any])
+    val control            = new ArrayForm[N](binding.name, initialRenderer = Some(renderer))
+    control.fieldBinding = binding
     DslLayer.child(control) {}
   }
 

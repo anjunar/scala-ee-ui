@@ -287,6 +287,11 @@ object ComboBox {
       body
     )
 
+  inline def valueComboBox[M, V](using form: Formular[M])(inline selector: M => V)(
+      body: ComboBox[V] ?=> Unit
+  )(using parent: AbstractComponent): ComboBox[V] =
+    bound[V](FieldBinding.valuePath(PropertyPath[M](selector)(using Fields.token(form)), Converter.identityInstance[V]), None)(body)
+
   /** A combo box bound by name to a holder of `T` (D5). */
   def comboBox[T](
       name: String,

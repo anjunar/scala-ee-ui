@@ -67,16 +67,16 @@ import org.scalajs.linker.interface.{ESVersion, ModuleKind}
 import scala.sys.process.*
 
 lazy val scalaV      = "3.9.0"
-lazy val familyV     = "1.1.0"
+lazy val familyV     = "2.0.0"
 lazy val scalafixV   = "0.14.9"
-lazy val reflectionV = "1.1.0" // UI8, XR-UI10: ADR-030 of Reflection
+lazy val reflectionV = "2.0.0" // UI8, XR-UI10: ADR-030 of Reflection
 // 1.1, A-U6 of the stack plan: JAX-RS 1.1's deferred calls of a service's trait (its A-RS10), and the JSON mapper's 1.1,
 // which JAX-RS 1.1 builds on (its XR-RS3).
-lazy val jaxRsV      = "1.1.0"
-lazy val mapperV     = "1.1.0"
+lazy val jaxRsV      = "2.0.0"
+lazy val mapperV     = "2.0.0"
 // UI8: the site's editor page is scalajs-ember's editor control (Q-U5), from ember's port on Scala EE UI. The site is not
 // published, so this is the one place this build reads a library built on it.
-lazy val emberV      = sys.props.getOrElse("site.ember.version", "2.0.0")
+lazy val emberV      = sys.props.getOrElse("site.ember.version", "4.0.0")
 
 ThisBuild / organization  := "com.anjunar"
 ThisBuild / scalaVersion  := scalaV
@@ -757,7 +757,7 @@ lazy val site = projectMatrix
     name            := "scala-ee-ui-site",
     publish / skip  := true,
     reflectionScope := ReflectionScope.Annotated,
-    libraryDependencies += "com.anjunar" %% "scalajs-ember-control" % emberV,
+    libraryDependencies += "com.anjunar" %% "scala-ee-ui-ember-control" % emberV,
     // site/site.config.json is the one source of the deployment path and the site's metadata (the demo's generator).
     Compile / sourceGenerators += Def.task {
       SiteConfigGenerator(

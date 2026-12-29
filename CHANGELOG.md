@@ -2,6 +2,14 @@
 
 Scala EE UI follows semantic versioning from 1.0.0 ([docs/compatibility.md](docs/compatibility.md)).
 
+## 2.0.1 (2026-12-28)
+
+- Bring the form-registration cleanup and server-rendered island event declarations from the parallel 1.5.0 release into the 2.0 line.
+
+## 2.0.0 (2026-12-28)
+
+- Add immutable value bindings for case-class forms, nested and optional paths, owned arrays and contextual live validation.
+
 ## 1.5.0 (2026-12-26)
 
 - **A form keeps nothing of a control that it has refused** (`scala-ee-ui-browser-forms`, `scala-ee-ui-forms`). A field, a field set, a part of

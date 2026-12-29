@@ -62,7 +62,7 @@ object Converter extends LowPriorityConverters:
   /** Empty text is `None`; any other text is read by `T`'s converter. */
   given option[T](using inner: Converter[T, String]): Converter[Option[T], String] =
     apply(
-      value => value.fold("")(inner.toControl),
+      value => if value == null then "" else value.fold("")(inner.toControl),
       text => if text == null || text.trim.isEmpty then Right(None) else inner.toModel(text).map(Some(_))
     )
 

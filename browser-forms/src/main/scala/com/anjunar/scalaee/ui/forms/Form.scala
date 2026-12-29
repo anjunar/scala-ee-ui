@@ -27,6 +27,8 @@ class Form[M](
 
   override val value: Property[M] = Property(initialModel)
 
+  override protected def aggregateValue: Option[Property[M]] = Some(value)
+
   def valueProperty: Property[M] = value
 
   private val ownViolations = Property(Vector.empty[ServerViolation])
@@ -35,12 +37,16 @@ class Form[M](
   val messages: ReadOnlyProperty[Vector[String]] = computed {
     val runtime = Control.runtime(this)
     val locale  = runtime.trackedLocale
-    ownViolations().map { violation =>
+    val server = ownViolations().map { violation =>
       val text = violation.template
         .flatMap(FormSupport.of(using this).render(_, violation.parameters, locale))
         .getOrElse(violation.message)
       Control.resolve(runtime, locale, I18n.literal(text))
     }
+    val live = aggregateViolations().toVector.flatMap(_().snapshot).map { violation =>
+      Control.resolve(runtime, locale, I18n.literal(FormSupport.of(using this).render(violation, locale)))
+    }
+    server ++ live
   }
 
   override protected def acceptOwnViolations(violations: Seq[ServerViolation]): Unit =
