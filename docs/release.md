@@ -128,3 +128,12 @@ This member, on the owner's order, for the sites of the Anjunar stack in one lan
 was tagged `v1.4.0` after the merge; `master` goes on as 1.5.0-SNAPSHOT, and `1.4.x` begins at the tag once a fix needs it. The bundle was
 uploaded from the tag as `USER_MANAGED` and published once Central had validated it. Scala EE Remote 0.10.1 is built with it.
 `project/compatibility-baselines.txt` lists 1.4.0 from here on.
+
+## 1.5.0, released on 2026-12-26
+
+This member, on the owner's order, for Scala EE Remote 0.11.0: a form keeps nothing of a control that it has refused, and a server render says
+which islands the page listens to (`data-ui-hears`, ARCHITECTURE 16.8). `scala-ee-ui-browser-forms`, `-forms` and `-ssr` have new code. It is
+built against the siblings' 1.1.0. The release commit came to `master` with the pull request of the changes and was tagged `v1.5.0` after the
+merge; `master` goes on as 1.6.0-SNAPSHOT, and `1.5.x` begins at the tag once a fix needs it. Before the upload Ember 3.9 and the docs library
+ran unchanged against it. The bundle was uploaded from the tag as `USER_MANAGED` and published once Central had validated it.
+`project/compatibility-baselines.txt` lists 1.5.0 from here on.
