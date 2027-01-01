@@ -29,14 +29,15 @@ object Scans {
   private val remote  = "com/anjunar/scalaee/ui/remote/"
   private val refused = Seq("scala/scalajs/", "scala/scalanative/", "java/lang/reflect/", remote)
 
-  def neutral(module: String, classes: File, log: Logger): Seq[String] = {
+  /** `besides` are the other packages a module may use. */
+  def neutral(module: String, classes: File, log: Logger, besides: Seq[String] = Nil): Seq[String] = {
     val files      = (classes ** "*.class").get()
     val referenced = mutable.TreeMap.empty[String, mutable.TreeSet[String]]
     files.foreach { file =>
       val owner = classes.toPath.relativize(file.toPath).toString.replace('\\', '/').stripSuffix(".class")
       referencedTypes(file).foreach(t => referenced.getOrElseUpdate(t, mutable.TreeSet.empty) += owner)
     }
-    val outside = referenced.filter { case (t, _) => refused.exists(t.startsWith) || !allowed.exists(t.startsWith) }
+    val outside = referenced.filter { case (t, _) => refused.exists(t.startsWith) || !(allowed ++ besides).exists(t.startsWith) }
     val jdk     = referenced.keys.filter(t => t.startsWith("java/")).toSeq
     log.info(s"$module: ${files.size} class files, ${referenced.size} referenced types, ${jdk.size} of them from the JDK")
     jdk.foreach(t => log.info(s"  $module uses $t"))
