@@ -583,7 +583,7 @@ lazy val browserConformance = projectMatrix
 lazy val browserTests = projectMatrix
   .in(file("browser-tests"))
   .withId("browser-tests")
-  .dependsOn(ssr, sampleWeb, browserConformance, browserRouter, browserForms)
+  .dependsOn(ssr, sampleWeb, browserConformance, browserRouter, browserForms, browserCharts)
   // The application module: Reflection gathers the descriptors of its dependencies here (the sample's form), and since
   // UI5 it assembles the container's deployment (the data page's beans), with the container's runtime on the class path
   // that Scala.js links.
@@ -767,6 +767,26 @@ lazy val sizePlain = projectMatrix
   .dependsOn(browser)
   .jsPlatform(scalaVersions = Seq(scalaV), settings = sizePage("plain"))
 
+// UI9, B-UI15: the plain page with a message, with a chart, whose own texts are messages, and with one on an axis of days,
+// which links java.time.
+lazy val sizeMessages = projectMatrix
+  .in(file("browser-bench/pages/messages"))
+  .withId("size-messages")
+  .dependsOn(browser)
+  .jsPlatform(scalaVersions = Seq(scalaV), settings = sizePage("messages"))
+
+lazy val sizeChart = projectMatrix
+  .in(file("browser-bench/pages/chart"))
+  .withId("size-chart")
+  .dependsOn(browserCharts)
+  .jsPlatform(scalaVersions = Seq(scalaV), settings = sizePage("chart"))
+
+lazy val sizeChartDays = projectMatrix
+  .in(file("browser-bench/pages/chart-days"))
+  .withId("size-chart-days")
+  .dependsOn(browserCharts)
+  .jsPlatform(scalaVersions = Seq(scalaV), settings = sizePage("chart-days"))
+
 lazy val sizeMapper = projectMatrix
   .in(file("browser-bench/pages/mapper"))
   .withId("size-mapper")
@@ -784,7 +804,7 @@ lazy val sizeMapper = projectMatrix
 lazy val site = projectMatrix
   .in(file("site"))
   .withId("site")
-  .dependsOn(browser, ssr, browserRouter, browserViewport, browserControls, browserForms, browserWebAuthn)
+  .dependsOn(browser, ssr, browserRouter, browserViewport, browserControls, browserForms, browserCharts, browserWebAuthn)
   .enablePlugins(ScalaEeReflectionPlugin)
   .settings(
     name            := "scala-ee-ui-site",
@@ -965,7 +985,7 @@ lazy val root = project
   .aggregate(
     (core.projectRefs ++ testkit.projectRefs ++ conformance.projectRefs ++ sample.projectRefs ++ sampleProgram.projectRefs ++
       browser.projectRefs ++ ssr.projectRefs ++ markup.projectRefs ++ sampleWeb.projectRefs ++ browserTests.projectRefs ++
-      browserBench.projectRefs ++ sizePlain.projectRefs ++ sizeMapper.projectRefs ++ browserConformance.projectRefs ++ browserWebAuthn.projectRefs ++
+      browserBench.projectRefs ++ sizePlain.projectRefs ++ sizeMessages.projectRefs ++ sizeChart.projectRefs ++ sizeChartDays.projectRefs ++ sizeMapper.projectRefs ++ browserConformance.projectRefs ++ browserWebAuthn.projectRefs ++
       browserRouter.projectRefs ++ browserViewport.projectRefs ++ browserControls.projectRefs ++ forms.projectRefs ++
       browserForms.projectRefs ++ browserTestkit.projectRefs ++ charts.projectRefs ++ browserCharts.projectRefs ++ cdi.projectRefs ++ rest.projectRefs ++
       javafx.projectRefs ++ javafxControls.projectRefs ++ javafxRichtext.projectRefs ++ javafxTerminal.projectRefs ++ javafxBench.projectRefs ++

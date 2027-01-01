@@ -45,11 +45,19 @@ private[ui] object NumberTicks:
     new Ticks(found.values.filter(value => Math.abs(scale.at(value) - 0.5) < 0.501), found.label, found.decimals)
 
   /** A scale for values from `min` to `max`, longer where that makes its ends round numbers, and its ticks. An end that is
-    * `fixed` stays as it is. Values that are all the same get some room around them.
+    * `fixed` stays as it is. Values that are all the same get some room around them. `isWhole` for numbers without a
+    * fraction, between which no tick lies either.
     */
-  def around(min: Double, max: Double, count: Int, isMinFixed: Boolean = false, isMaxFixed: Boolean = false): (LinearScale, Ticks) =
+  def around(
+      min: Double,
+      max: Double,
+      count: Int,
+      isMinFixed: Boolean = false,
+      isMaxFixed: Boolean = false,
+      isWhole: Boolean = false
+  ): (LinearScale, Ticks) =
     val (low, high) = spread(min, max, isMinFixed, isMaxFixed)
-    val by          = step(low, high, count, isWhole = false)
+    val by          = step(low, high, count, isWhole)
     val first       = Math.floor(by.index(low))
     val last        = Math.ceil(by.index(high))
     val scale       = LinearScale(if isMinFixed then low else by.value(first), if isMaxFixed then high else by.value(last))

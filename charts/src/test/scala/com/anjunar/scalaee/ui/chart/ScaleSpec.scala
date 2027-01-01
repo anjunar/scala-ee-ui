@@ -30,6 +30,11 @@ class ScaleSpec extends AnyFlatSpec with Matchers {
     NumberTicks.around(50, 50, 5, isMinFixed = true)._1.min shouldBe 50.0
   }
 
+  it should "have no tick between whole numbers that is none" in {
+    NumberTicks.around(0, 3, 5, isWhole = true)._2.values shouldBe Vector(0.0, 1.0, 2.0, 3.0)
+    NumberTicks.around(0, 190, 5, isWhole = true)._2.values shouldBe Vector(0.0, 50.0, 100.0, 150.0, 200.0)
+  }
+
   it should "have ticks for every pair of bounds there is, about as many as asked for" in {
     val bounds = Vector(-Double.MaxValue, -1e300, -1e15, -12345.6, -1, -1e-9, 0, 1e-300, 1e-12, 0.1, 1, 7, 99.9, 1e9, 1e22, 1e300, Double.MaxValue)
     for (min <- bounds; max <- bounds if min < max; count <- 1 to 12) withClue(s"$min to $max, $count ticks: ") {

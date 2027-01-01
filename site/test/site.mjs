@@ -93,9 +93,9 @@ export const harmless = message => message.type() === 'debug' || message.text().
 
 const markup117 = resolve(here, '..', '..', 'u0', 'results', 'markup-117', 'ssr');
 
-/** 1.1.7's prerendered file of a site route, or null for a page 1.1.7 did not have (the landing page). */
+/** 1.1.7's prerendered file of a site route, or null for a page 1.1.7 did not have (the landing page, the charts). */
 export function file117(locale, route) {
-  if (route === '/') return null;
+  if (route === '/' || route === '/charts') return null;
   const page = route === '/overview' ? '' : route.slice(1).replaceAll('/', '__');
   const prefix = locale.slice(1);
   if (!prefix) return page ? `${page}.html` : 'index.html';

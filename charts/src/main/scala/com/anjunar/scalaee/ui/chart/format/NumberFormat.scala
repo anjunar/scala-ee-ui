@@ -93,8 +93,11 @@ private[ui] object Fraction:
     out.append('%').toString
 
   /** As a length of a path in a space of 1000 by 1000, with one decimal at most: `541.7`. */
-  def unit(out: java.lang.StringBuilder, part: Double): Unit =
-    write(out, Math.floor(within(part) * 10000 + 0.5).toInt, 10, 1)
+  def unit(out: java.lang.StringBuilder, part: Double): Unit = write(out, tenths(part))
+
+  /** The same as a whole number of its tenths, and that as it is written. */
+  def tenths(part: Double): Int                          = Math.floor(within(part) * 10000 + 0.5).toInt
+  def write(out: java.lang.StringBuilder, tenths: Int): Unit = write(out, tenths, 10, 1)
 
   /** Far outside is as invisible as further outside, and has a shorter number. */
   private def within(part: Double): Double = if part < -10 then -10 else if part > 11 then 11 else part

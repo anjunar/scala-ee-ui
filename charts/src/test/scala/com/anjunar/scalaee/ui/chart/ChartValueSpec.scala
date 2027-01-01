@@ -1,5 +1,7 @@
 package com.anjunar.scalaee.ui.chart
 
+import com.anjunar.scalaee.ui.chart.scale.{NumberLine, TimeLine}
+
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -17,15 +19,15 @@ class ChartValueSpec extends AnyFlatSpec with Matchers {
     }
 
   "The type of a value" should "decide what its axis is" in {
-    summon[ChartValue[String]].kind shouldBe AxisKind.Band
-    summon[ChartValue[Boolean]].kind shouldBe AxisKind.Band
-    summon[ChartValue[Region]].kind shouldBe AxisKind.Band
-    summon[ChartValue[Int]].kind shouldBe AxisKind.Number
-    summon[ChartValue[BigDecimal]].kind shouldBe AxisKind.Number
-    summon[ChartValue[BigInt]].kind shouldBe AxisKind.Number
-    summon[ChartValue[LocalDate]].kind shouldBe AxisKind.Time
-    summon[ChartValue[LocalDateTime]].kind shouldBe AxisKind.Time
-    summon[ChartValue[Instant]].kind shouldBe AxisKind.Time
+    summon[ChartValue[String]].line shouldBe null
+    summon[ChartValue[Boolean]].line shouldBe null
+    summon[ChartValue[Region]].line shouldBe null
+    summon[ChartValue[Int]].line shouldBe a[NumberLine]
+    summon[ChartValue[BigDecimal]].line shouldBe a[NumberLine]
+    summon[ChartValue[BigInt]].line shouldBe a[NumberLine]
+    summon[ChartValue[LocalDate]].line shouldBe a[TimeLine]
+    summon[ChartValue[LocalDateTime]].line shouldBe a[TimeLine]
+    summon[ChartValue[Instant]].line shouldBe a[TimeLine]
   }
 
   "A value" should "have a place, a way back from it and a text" in {

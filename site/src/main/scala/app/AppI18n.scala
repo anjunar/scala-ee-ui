@@ -2,6 +2,7 @@ package app
 
 import app.i18n.*
 import com.anjunar.scalaee.property.ReadOnlyProperty
+import com.anjunar.scalaee.ui.chart.ChartTexts
 import com.anjunar.scalaee.ui.control.virtualized.PagingTexts
 import com.anjunar.scalaee.ui.i18n.*
 
@@ -43,8 +44,9 @@ object AppI18n {
       TableViewPageTranslations.entries,
       DataGridPageTranslations.entries,
       VirtualListViewPageTranslations.entries,
+      ChartPageTranslations.entries,
       ViewportPageTranslations.entries
-    ) ++ PagingTexts.translations
+    ) ++ PagingTexts.translations ++ ChartTexts.translations
 
   private val resolver =
     I18nResolver(catalog)
