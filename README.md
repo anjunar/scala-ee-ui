@@ -28,7 +28,7 @@ enablePlugins(ScalaJSPlugin)
 scalaVersion                    := "3.9.0"
 scalaJSUseMainModuleInitializer := true
 scalaJSLinkerConfig ~= (_.withModuleKind(ModuleKind.ESModule))
-libraryDependencies += "com.anjunar" %% "scala-ee-ui-browser" % "2.0.1"
+libraryDependencies += "com.anjunar" %% "scala-ee-ui-browser" % "2.1.0"
 ```
 
 A form binds through its model's description, so a module with forms also enables Scala EE Reflection's plug-in
@@ -37,7 +37,7 @@ A form binds through its model's description, so a module with forms also enable
 [JavaFX page](https://docs.anjunar.com/en/guides/ui/javafx) has that build. It needs sbt 2.1 and Scala 3.9.0 or
 later; the family is built and checked on JDK 25.
 
-1.5.0 is the current release, on Maven Central under `com.anjunar`. The branch `master` builds the next version's
+2.1.0 is the current release, on Maven Central under `com.anjunar`. The branch `master` builds the next version's
 snapshot, which is not published: `sbt publishAllLocal` puts it into the local Ivy repository.
 
 ## A first example
@@ -76,8 +76,6 @@ from 1.2 on, on the JVM and in its native image. For JavaFX the imports, the wid
 (`FxRuntime.launch`); the state and the component's shape do not.
 
 ## New in 1.2
-
-Not released yet; on `master`.
 
 The pages of an application can be a trait, and a link is a call of its page, which the compiler checks:
 
