@@ -2,6 +2,17 @@
 
 Scala EE UI follows semantic versioning from 1.0.0 ([docs/compatibility.md](docs/compatibility.md)).
 
+## Unreleased
+
+- **Charts** (`scala-ee-ui-browser-charts`, `scala-ee-ui-charts`, both new): `cartesianChart(sales) { xAxis(_.month) {}; barSeries("Revenue", _.revenue) {} }`
+  shows a list or any `Property` of a `Seq` as bars, as lines (`lineSeries`), or as both in one chart, and follows it. The type of the x values makes
+  bands of texts, a line of numbers or one of time. The chart is HTML and SVG that the browser lays out, so it is the same from a server, in the browser
+  and in a page of Scala EE Remote, where a changed bar is a message of some 150 bytes. Its tooltips need no program, the arrows lead from place to place,
+  and a screen reader hears the values. The layout and the look are `Chart.css`, a file the application takes over like the other styles
+  (ARCHITECTURE 12.10, [concepts](docs/guide/concepts.md)).
+- **SVG's elements** (`scala-ee-ui-browser`, package `ui.svg`): `svg`, `g`, `path`, `rect`, `circle` and `line` as components, and `SvgElement` for one of an
+  application's own. A node made in the browser is SVG's then; until now it was HTML's of that name, and showed nothing (ARCHITECTURE 12.1).
+
 ## 2.0.1 (2026-12-28)
 
 - Bring the form-registration cleanup and server-rendered island event declarations from the parallel 1.5.0 release into the 2.0 line.

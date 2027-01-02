@@ -7,9 +7,9 @@ const output = new URL('../../target/browser-tests/', import.meta.url);
 // Fail loudly if the actual Scala.js test application has not been linked.
 await readFile(new URL('main.js', output));
 // The same module renders the sample's page here, on Node.js: the slice of UI2.
-const { sampleServer, demoServer, taskServer } = await import(new URL('main.js', output));
+const { sampleServer, demoServer, taskServer, chartFixtures } = await import(new URL('main.js', output));
 const html = `<!doctype html><html><body><div id="root"></div><script type="module">
-import { coreFixtures, moveFixtures, tier1, routerFixtures, statementFixtures, formFixtures, listFixtures, eventFixtures, controlFixtures, islandFixtures } from '/main.js';
+import { coreFixtures, moveFixtures, tier1, routerFixtures, statementFixtures, formFixtures, listFixtures, eventFixtures, controlFixtures, islandFixtures, svgFixtures } from '/main.js';
 window.fixtures = coreFixtures;
 window.moveFixtures = moveFixtures;
 window.tier1 = tier1;
@@ -20,6 +20,7 @@ window.listFixtures = listFixtures;
 window.eventFixtures = eventFixtures;
 window.controlFixtures = controlFixtures;
 window.islandFixtures = islandFixtures;
+window.svgFixtures = svgFixtures;
 </script></body></html>`;
 // The server's markup, then the hydration with a mutation observer on the content: hydration must create and remove no
 // node; what it changed is kept for the test to read.
@@ -106,6 +107,12 @@ taskClient.hydrate(root).then(() => {
   observer.disconnect();
 }, error => { window.hydrationError = String(error); });
 </script></body></html>`;
+// A chart with its stylesheet, which is the site's (UI9). `?serve` has the server's markup; the test hydrates it. `?csp`
+// has a policy that allows no style in the markup, so that only a script can set one.
+const chartPage = content => `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Chart</title>
+<link rel="stylesheet" href="/Chart.css"></head><body><div id="root">${content}</div><script type="module" src="/chart-boot.js"></script></body></html>`;
+const chartBoot = `import { chartFixtures } from '/main.js'; window.chartFixtures = chartFixtures;`;
+const chartStyles = new URL('../../site/src/main/webapp/src/app/Chart.css', import.meta.url);
 const server = createServer(async (req, res) => {
   const path = new URL(req.url, 'http://127.0.0.1').pathname;
   if (path === '/tasks') {
@@ -138,6 +145,23 @@ const server = createServer(async (req, res) => {
     for await (const chunk of req) body += chunk;
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
     res.end(body);
+    return;
+  }
+  if (path === '/chart') {
+    const query = new URL(req.url, 'http://127.0.0.1').searchParams;
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    if (query.has('csp')) res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self'");
+    res.end(chartPage(query.has('serve') ? chartFixtures.html(query.get('serve')) : ''));
+    return;
+  }
+  if (path === '/chart-boot.js') {
+    res.setHeader('Content-Type', 'text/javascript');
+    res.end(chartBoot);
+    return;
+  }
+  if (path === '/Chart.css') {
+    res.setHeader('Content-Type', 'text/css; charset=utf-8');
+    res.end(await readFile(chartStyles));
     return;
   }
   if (path === '/') {

@@ -9,9 +9,9 @@ import scala.scalajs.js
 /** The browser's side of an `Island` (ARCHITECTURE 16.8), for the program that fills it:
   *
   * {{{
-  * IslandElement.define("sales-chart") { island =>
-  *   val points = island.property("points", "[]")
-  *   island.show(new SalesChart(points, month => island.tell("picked", month)))
+  * IslandElement.define("sales-map") { island =>
+  *   val places = island.property("places", "[]")
+  *   island.show(new SalesMap(places, region => island.tell("picked", region)))
   * }
   * }}}
   *

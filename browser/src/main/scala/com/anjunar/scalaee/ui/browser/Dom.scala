@@ -50,32 +50,35 @@ final class DomHostElement(private[ui] val node: dom.Element) extends HostElemen
 
   def setStyle(name: String, value: String): Unit = {
     HostMutationGuard.checkWrite(this)
-    node match {
-      case html: dom.HTMLElement => html.style.setProperty(name, value)
-      case _                     => ()
-    }
+    val styles = inlineStyles
+    if (styles != null) styles.setProperty(name, value)
   }
 
   def removeStyle(name: String): Unit = {
     HostMutationGuard.checkWrite(this)
-    node match {
-      case html: dom.HTMLElement => html.style.removeProperty(name)
-      case _                     => ()
-    }
+    val styles = inlineStyles
+    if (styles != null) styles.removeProperty(name)
   }
 
   override private[ui] def setStyles(text: String): Unit = {
     HostMutationGuard.checkWrite(this)
+    val styles = inlineStyles
+    if (styles == null) setAttribute("style", text) else styles.cssText = text
+  }
+
+  /** The element's own styles, HTML's and SVG's alike, or `null` for an element that has none (one of MathML's in some
+    * browsers, one of an unknown namespace).
+    */
+  private def inlineStyles: dom.CSSStyleDeclaration | Null = {
     val styles = node.asInstanceOf[js.Dynamic].style
-    if (js.isUndefined(styles)) setAttribute("style", text) else styles.cssText = text
+    if (js.isUndefined(styles)) null else styles.asInstanceOf[dom.CSSStyleDeclaration]
   }
 
   /** The inline value, not the computed one — the same scope as `setStyle`. */
-  def style(name: String): Option[String] =
-    node match {
-      case html: dom.HTMLElement => Option(html.style.getPropertyValue(name)).filter(_.nonEmpty)
-      case _                     => None
-    }
+  def style(name: String): Option[String] = {
+    val styles = inlineStyles
+    if (styles == null) None else Option(styles.getPropertyValue(name)).filter(_.nonEmpty)
+  }
 
   def setClassNames(names: Seq[String]): Unit =
     if (names.isEmpty) removeAttribute("class")
@@ -140,6 +143,8 @@ final class DomHostElement(private[ui] val node: dom.Element) extends HostElemen
 
   private[ui] def newElement(tagName: String): HostElement =
     new DomHostElement(node.ownerDocument.createElement(tagName))
+  override private[ui] def newElement(tagName: String, svg: Boolean): HostElement =
+    if (svg) SvgNamespace.newElement(node.ownerDocument, tagName) else newElement(tagName)
   private[ui] def newText(text: String): TextNode =
     new DomTextNode(node.ownerDocument.createTextNode(text))
   private[ui] def newComment(text: String): CommentNode =
@@ -157,6 +162,14 @@ final class DomHostElement(private[ui] val node: dom.Element) extends HostElemen
 
   private[ui] def headSink(html: Option[HostElement]): HeadSink =
     new BrowserHeadSink(node, html.collect { case element: DomHostElement => element.node })
+}
+
+/** SVG's elements in a document: one that `createElement` makes is an unknown element of HTML, whatever its name. */
+private[browser] object SvgNamespace {
+  private val Name = "http://www.w3.org/2000/svg"
+
+  def newElement(document: dom.Document, tagName: String): HostElement =
+    new DomHostElement(document.createElementNS(Name, tagName))
 }
 
 final class DomTextNode(private[ui] val node: dom.Text) extends TextNode, DomNode {
@@ -205,6 +218,8 @@ private[browser] final class DomDocumentParent(document: dom.Document) extends N
   }
 
   private[ui] def newElement(tagName: String): HostElement = new DomHostElement(document.createElement(tagName))
+  override private[ui] def newElement(tagName: String, svg: Boolean): HostElement =
+    if (svg) SvgNamespace.newElement(document, tagName) else newElement(tagName)
   private[ui] def newText(text: String): TextNode          = new DomTextNode(document.createTextNode(text))
   private[ui] def newComment(text: String): CommentNode    = new DomCommentNode(document.createComment(text))
 }

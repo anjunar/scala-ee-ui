@@ -66,7 +66,7 @@ trait HtmlHost extends ChildHost {
 
   override private[ui] def createChild(child: AbstractComponent): HostNode | Null =
     child match {
-      case element: ElementComponent => nodeParent.newElement(element.elementName)
+      case element: ElementComponent => nodeParent.newElement(element.elementName, element.isSvg)
       case text: TextComponent       => nodeParent.newText(text.getText)
       case other                     => other.createHostNode()
     }

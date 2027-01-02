@@ -110,6 +110,7 @@ class App(
         i18n"Variable-height visible ranges",
         "/virtual-list"
       ),
+      NavEntry(i18n"Data", i18n"Charts", i18n"Lines and bars that follow their data", "/charts"),
       // The editor is scalajs-ember's module scalajs-ember-control (Q-U5, 19.2; UI8).
       NavEntry(
         i18n"Editor",

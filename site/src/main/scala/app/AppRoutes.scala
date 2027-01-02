@@ -171,6 +171,11 @@ object AppRoutes {
           VirtualListViewPage.render(ListDataSource.of(source))
         })
       },
+      Route.view("/charts") { _ =>
+        Future.successful(Route.component {
+          ChartPage.render()
+        })
+      },
       Route.view("/viewport") { _ =>
         Future.successful(Route.component {
           ViewportPage.render()

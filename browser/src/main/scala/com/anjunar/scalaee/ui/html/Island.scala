@@ -5,13 +5,13 @@ import com.anjunar.scalaee.ui.browser.Rendering
 import com.anjunar.scalaee.ui.component.AbstractComponent
 import com.anjunar.scalaee.ui.dsl.DslLayer
 
-/** An element that a program in the browser fills: an editor, a map, a chart (ARCHITECTURE 16.8). In HTML it is a custom
+/** An element that a program in the browser fills: an editor, a map (ARCHITECTURE 16.8). In HTML it is a custom
   * element, of this library's `IslandElement` or of anybody's.
   *
   * {{{
-  * island("sales-chart", HeadEntry.module("/charts.js")) {
-  *   give("points", points.map(_.asJson))
-  *   on("picked") { event => month.set(event.detail) }
+  * island("sales-map", HeadEntry.module("/maps.js")) {
+  *   give("places", places.map(_.asJson))
+  *   on("picked") { event => region.set(event.detail) }
   * }
   * }}}
   *

@@ -61,7 +61,12 @@ abstract class ElementComponent
   }
 
   /** Only for a detached mount; otherwise the host creates the node (D1). */
-  override protected def create(): HostNode = RenderTree.nodeParent(this).newElement(elementName)
+  override protected def create(): HostNode = RenderTree.nodeParent(this).newElement(elementName, isSvg)
+
+  /** Whether the element is one of SVG's ([[com.anjunar.scalaee.ui.svg.SvgElement]]): a document makes it in SVG's
+    * namespace, without which a browser draws nothing of it.
+    */
+  private[ui] def isSvg: Boolean = false
 
   override private[ui] def onHostAttached(mountHost: ChildHost): Unit =
     if (!hostReady) {

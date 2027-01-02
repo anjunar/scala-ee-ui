@@ -37,6 +37,11 @@ trait NodeParent {
 
   /** The backend's nodes, created where this parent's nodes are: a DOM element in its document, a string node. */
   private[ui] def newElement(tagName: String): HostElement
+
+  /** The same for an element that says whether it is one of SVG's (12.1). Only a document tells the two apart: markup
+    * names an element, and its reader, a browser's parser, knows the namespace from where it stands.
+    */
+  private[ui] def newElement(tagName: String, svg: Boolean): HostElement = newElement(tagName)
   private[ui] def newText(text: String): TextNode
   private[ui] def newComment(text: String): CommentNode
 

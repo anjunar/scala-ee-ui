@@ -20,6 +20,9 @@
 // browser-viewport  scala-ee-ui-browser-viewport: 1.1.7's viewport, its windows, overlays and notifications
 // browser-controls  scala-ee-ui-browser-controls: 1.1.7's controls (tabs, carousel, calendar, tables, data grid, virtual
 //                   lists) and the neutral part of its remote lists (control.data)
+// charts/      scala-ee-ui-charts (UI9): what a chart calculates, without a chart: scales, ticks, paths, the texts of numbers
+//               and times, thinning. JVM and Scala.js, on no other library (12.10)
+// browser-charts    scala-ee-ui-browser-charts (UI9): the cartesian chart with its line and bar series, in HTML and SVG (12.10)
 // forms/       scala-ee-ui-forms (UI4): the neutral form session, JVM and Scala.js: controls' state, binding by typed path
 //               and by name, converters, checks, live validation's messages, the server's violations (11.3)
 // browser-forms     scala-ee-ui-browser-forms: 1.1.7's form controls on scala-ee-ui-forms, the typed selectors (UI4)
@@ -165,6 +168,11 @@ lazy val browserJvmCompatibility: Seq[Setting[?]] = jvmCompatibility ++ Seq(
   TastyMima.tastyMiMaPreviousArtifacts ~= (_.filterNot(isBefore12))
 )
 def isBefore12(module: ModuleID): Boolean = module.revision.startsWith("1.0.") || module.revision.startsWith("1.1.")
+
+/** The same for the modules that 2.1 publishes first: none of them has an earlier version. */
+def isBefore21(module: ModuleID): Boolean = module.revision.startsWith("2.0.")
+lazy val since21: Seq[Setting[?]] = Seq(TastyMima.tastyMiMaPreviousArtifacts ~= (_.filterNot(isBefore21)))
+lazy val jvmSince21: Seq[Setting[?]] = since21 :+ (mimaPreviousArtifacts ~= (_.filterNot(isBefore21)))
 
 /** TASTy-MiMa of a Scala.js row: the TASTy of the published `<name>_sjs1_3`. */
 lazy val jsCompatibility: Seq[Setting[?]] = TastyMima.settings ++ Seq(
@@ -410,6 +418,30 @@ lazy val browserControls = projectMatrix
     )
   )
 
+// UI9: the charts. What they calculate is neutral (12.10), on no library but java.time's on Scala.js, which a page links
+// only if one of its axes shows a date.
+lazy val charts = projectMatrix
+  .in(file("charts"))
+  .withId("charts")
+  .settings(
+    name := "scala-ee-ui-charts",
+    libraryDependencies += "org.scalatest" %% "scalatest" % scalatestV % Test
+  )
+  .jvmPlatform(scalaVersions = Seq(scalaV), settings = jvmCompatibility ++ jvmSince21 :+ platformTests("charts", "scala-jvm"))
+  .jsPlatform(
+    scalaVersions = Seq(scalaV),
+    settings = jsCompatibility ++ since21 :+ (libraryDependencies += "io.github.cquiroz" %% "scala-java-time" % scalaJavaTimeV)
+  )
+
+// The chart itself (12.10): elements of HTML and SVG, in every backend of the browser's components the same.
+lazy val browserCharts = projectMatrix
+  .in(file("browser-charts"))
+  .withId("browser-charts")
+  .dependsOn(charts, browser, ssr % Test, browserTestkit % "test->compile;test->test")
+  .settings(name := "scala-ee-ui-browser-charts")
+  .jvmPlatform(scalaVersions = Seq(scalaV), settings = browserJvm ++ jvmSince21 ++ browserModule)
+  .jsPlatform(scalaVersions = Seq(scalaV), settings = jsCompatibility ++ since21 ++ browserModule)
+
 // The neutral form session (5.1, 11.3; UI4): what 2.0's sections 7 and 8 decided, below the platforms. Reflection's
 // plug-in describes the classes marked @reflect (the suites' models) and, on Scala.js, lists the described modules of
 // the linked test program.
@@ -551,7 +583,7 @@ lazy val browserConformance = projectMatrix
 lazy val browserTests = projectMatrix
   .in(file("browser-tests"))
   .withId("browser-tests")
-  .dependsOn(ssr, sampleWeb, browserConformance, browserRouter, browserForms)
+  .dependsOn(ssr, sampleWeb, browserConformance, browserRouter, browserForms, browserCharts)
   // The application module: Reflection gathers the descriptors of its dependencies here (the sample's form), and since
   // UI5 it assembles the container's deployment (the data page's beans), with the container's runtime on the class path
   // that Scala.js links.
@@ -695,6 +727,7 @@ lazy val conformanceJVM    = conformance.jvm(scalaV)
 lazy val conformanceJS     = conformance.js(scalaV)
 lazy val conformanceNative = conformance.native(scalaV)
 lazy val sampleJVM         = sample.jvm(scalaV)
+lazy val chartsJVM         = charts.jvm(scalaV)
 lazy val sampleCheckJVM    = sampleProgram.jvm(scalaV)
 lazy val sampleCheckJS     = sampleProgram.js(scalaV)
 // B-UI4 in a browser: U0's programs on this core, linked where U0's harness (u0/bench/tools/browser.mjs, label 20) reads them,
@@ -734,6 +767,26 @@ lazy val sizePlain = projectMatrix
   .dependsOn(browser)
   .jsPlatform(scalaVersions = Seq(scalaV), settings = sizePage("plain"))
 
+// UI9, B-UI15: the plain page with a message, with a chart, whose own texts are messages, and with one on an axis of days,
+// which links java.time.
+lazy val sizeMessages = projectMatrix
+  .in(file("browser-bench/pages/messages"))
+  .withId("size-messages")
+  .dependsOn(browser)
+  .jsPlatform(scalaVersions = Seq(scalaV), settings = sizePage("messages"))
+
+lazy val sizeChart = projectMatrix
+  .in(file("browser-bench/pages/chart"))
+  .withId("size-chart")
+  .dependsOn(browserCharts)
+  .jsPlatform(scalaVersions = Seq(scalaV), settings = sizePage("chart"))
+
+lazy val sizeChartDays = projectMatrix
+  .in(file("browser-bench/pages/chart-days"))
+  .withId("size-chart-days")
+  .dependsOn(browserCharts)
+  .jsPlatform(scalaVersions = Seq(scalaV), settings = sizePage("chart-days"))
+
 lazy val sizeMapper = projectMatrix
   .in(file("browser-bench/pages/mapper"))
   .withId("size-mapper")
@@ -751,7 +804,7 @@ lazy val sizeMapper = projectMatrix
 lazy val site = projectMatrix
   .in(file("site"))
   .withId("site")
-  .dependsOn(browser, ssr, browserRouter, browserViewport, browserControls, browserForms, browserWebAuthn)
+  .dependsOn(browser, ssr, browserRouter, browserViewport, browserControls, browserForms, browserCharts, browserWebAuthn)
   .enablePlugins(ScalaEeReflectionPlugin)
   .settings(
     name            := "scala-ee-ui-site",
@@ -876,7 +929,7 @@ lazy val rulesCheck   = taskKey[Unit]("UI8: the rule set ScalaEeUi over its fixt
 lazy val siteCheck    = taskKey[Unit]("UI8: the site's Scala suite and link, the starter linked as a reader builds it, the JavaFX snippet compiled; site/test is the Playwright suite")
 
 /** The modules a page is made of, on the JVM: what a server runs for many visitors at once (12.5). */
-lazy val serverModules = Seq(core, forms, cdi, rest, browser, ssr, browserRouter, browserViewport, browserControls, browserForms)
+lazy val serverModules = Seq(core, forms, cdi, rest, browser, ssr, browserRouter, browserViewport, browserControls, browserForms, charts, browserCharts)
   .map(_.jvm(scalaV))
 
 /** The entries of a corpus run, `scenario|step` with its markup, in order; a textarea's markup spans lines. */
@@ -922,7 +975,7 @@ lazy val publishedProjects = Seq(
   "core", "coreJS", "testkit", "testkitJS", "forms", "formsJS", "cdi", "cdiJS", "rest", "restJS",
   "browser", "browserJS", "ssr", "ssrJS", "browser-webauthn", "browser-webauthnJS", "browser-router", "browser-routerJS",
   "browser-viewport", "browser-viewportJS", "browser-controls", "browser-controlsJS", "browser-forms", "browser-formsJS",
-  "browser-testkit", "browser-testkitJS",
+  "browser-testkit", "browser-testkitJS", "charts", "chartsJS", "browser-charts", "browser-chartsJS",
   "javafx", "javafx-controls", "javafx-richtext", "javafx-terminal",
   "rules"
 )
@@ -932,9 +985,9 @@ lazy val root = project
   .aggregate(
     (core.projectRefs ++ testkit.projectRefs ++ conformance.projectRefs ++ sample.projectRefs ++ sampleProgram.projectRefs ++
       browser.projectRefs ++ ssr.projectRefs ++ markup.projectRefs ++ sampleWeb.projectRefs ++ browserTests.projectRefs ++
-      browserBench.projectRefs ++ sizePlain.projectRefs ++ sizeMapper.projectRefs ++ browserConformance.projectRefs ++ browserWebAuthn.projectRefs ++
+      browserBench.projectRefs ++ sizePlain.projectRefs ++ sizeMessages.projectRefs ++ sizeChart.projectRefs ++ sizeChartDays.projectRefs ++ sizeMapper.projectRefs ++ browserConformance.projectRefs ++ browserWebAuthn.projectRefs ++
       browserRouter.projectRefs ++ browserViewport.projectRefs ++ browserControls.projectRefs ++ forms.projectRefs ++
-      browserForms.projectRefs ++ browserTestkit.projectRefs ++ cdi.projectRefs ++ rest.projectRefs ++
+      browserForms.projectRefs ++ browserTestkit.projectRefs ++ charts.projectRefs ++ browserCharts.projectRefs ++ cdi.projectRefs ++ rest.projectRefs ++
       javafx.projectRefs ++ javafxControls.projectRefs ++ javafxRichtext.projectRefs ++ javafxTerminal.projectRefs ++ javafxBench.projectRefs ++
       sampleJavafx.projectRefs ++ site.projectRefs ++ siteStarter.projectRefs ++ siteSnippets.projectRefs :+ (rules: ProjectReference))*
   )
@@ -1006,13 +1059,20 @@ lazy val root = project
       val coreClasses    = (coreJVM / Compile / classDirectory).value
       val testkitClasses = (testkitJVM / Compile / classDirectory).value
       val _              = (testkitJVM / Compile / compile).value
+      val chartClasses   = (chartsJVM / Compile / classDirectory).value
+      val _              = (chartsJVM / Compile / compile).value
       val sampleClasses  = (sampleJVM / Compile / classDirectory).value
       val _              = (sampleJVM / Compile / compile).value
       val serverJars     = serverModules.map(_ / Compile / packageBin).join.value.map(jar => conv.toPath(jar).toFile)
       val coreDeps = (coreJVM / Compile / externalDependencyClasspath).value
         .map(e => conv.toPath(e.data).getFileName.toString)
+      val chartDeps = (chartsJVM / Compile / externalDependencyClasspath).value
+        .map(e => conv.toPath(e.data).getFileName.toString)
       val problems = Scans.neutral("scala-ee-ui-core", coreClasses, log) ++
         Scans.neutral("scala-ee-ui-testkit", testkitClasses, log) ++
+        // Besides, java.time for the axes that show dates (12.10), and none of Property: a chart's mathematics holds nothing.
+        Scans.neutral("scala-ee-ui-charts", chartClasses, log, besides = Seq("java/time/")) ++
+        Scans.dependencies("scala-ee-ui-charts", chartDeps, Seq("scala3-library_3", "scala-library"), log) ++
         Scans.dependencies("scala-ee-ui-core", coreDeps, Seq("scala3-library_3", "scala-library", "scala-ee-property_3"), log) ++
         Scans.viewModel("scala-ee-ui-sample", sampleClasses, "com/anjunar/scalaee/ui/sample/", log) ++
         serverJars.flatMap(jar => Scans.server(jar.getName, jar, log))
