@@ -3,3 +3,4 @@
 # adds its version once it is published (docs/release.md); a major release replaces the list with its own first release.
 2.0.0
 2.0.1
+2.1.0

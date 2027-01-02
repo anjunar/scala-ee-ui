@@ -137,3 +137,11 @@ built against the siblings' 1.1.0. The release commit came to `master` with the 
 merge; `master` goes on as 1.6.0-SNAPSHOT, and `1.5.x` begins at the tag once a fix needs it. Before the upload Ember 3.9 and the docs library
 ran unchanged against it. The bundle was uploaded from the tag as `USER_MANAGED` and published once Central had validated it.
 `project/compatibility-baselines.txt` lists 1.5.0 from here on.
+
+## 2.1.0, released on 2027-01-02
+
+This member, on the owner's order, for the charts of Scala EE Remote 2.1.0 and the Anjunar stack: `scala-ee-ui-charts` and
+`scala-ee-ui-browser-charts` are new, and SVG's elements are components of `scala-ee-ui-browser` (ARCHITECTURE 12.1, 12.10). It is built against
+the siblings' 2.0.0. The release commit came to `master` with a pull request and was tagged `v2.1.0` after the merge; `master` goes on as
+2.2.0-SNAPSHOT, and `2.1.x` begins at the tag once a fix needs it. The bundle was uploaded from the tag as `USER_MANAGED` and published once
+Central had validated it. `project/compatibility-baselines.txt` lists 2.1.0 from here on.
