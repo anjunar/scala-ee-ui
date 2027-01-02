@@ -2,7 +2,7 @@
 
 Scala EE UI follows semantic versioning from 1.0.0 ([docs/compatibility.md](docs/compatibility.md)).
 
-## Unreleased
+## 2.1.0 (2027-01-02)
 
 - **Charts** (`scala-ee-ui-browser-charts`, `scala-ee-ui-charts`, both new): `cartesianChart(sales) { xAxis(_.month) {}; barSeries("Revenue", _.revenue) {} }`
   shows a list or any `Property` of a `Seq` as bars, as lines (`lineSeries`), or as both in one chart, and follows it. The type of the x values makes
