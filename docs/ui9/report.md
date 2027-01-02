@@ -73,9 +73,9 @@ Besides: lines of a chart differ by their pattern too, as colours are not enough
 
 | Repository | Run | Result |
 |---|---|---|
-| `scala-ee-ui` | `Test/testFull` | 211 of 212 test tasks passed. `app.AppSsrSpec` fails in two of its 18 tests, as it does on `master` (`5de71c4`) without this phase: since Ember 4.0.0 a `textarea` has its `name` before its `class`, and the test expects the earlier order. Not touched here |
+| `scala-ee-ui` | `Test/testFull` | 211 of 212 test tasks passed. `app.AppSsrSpec` failed in two of its 18 tests, as it does on `master` (`5de71c4`) without this phase: since Ember 4.0.0 a `textarea` has its `name` before its `class`, and the test expected the earlier order. Afterwards the test was brought to the order of now, and its 18 tests passed |
 | | `tier0Check`, `tier1Check`, `scanCheck`, `sampleCheck`, `markupCheck`, `rulesCheck` | passed |
-| | `siteCheck` | the same two tests of `AppSsrSpec`, which it begins with |
+| | `siteCheck` | passed, after the correction to `AppSsrSpec`, which it begins with |
 | | The Playwright suite, 333 runs in three browsers | 332 passed. One was a race in a test of this phase, in WebKit: it read a style before the container query was evaluated again. The test waits for it now, 60 of 60 |
 | | MiMa and TASTy-MiMa against 2.0.0 and 2.0.1 | compatible, every module that has a baseline |
 | `scala-ee-remote` | the five test tasks | 238 passed |

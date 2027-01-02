@@ -151,7 +151,7 @@ class AppSsrSpec extends AsyncFlatSpec with Matchers {
     render("/editor").map { html =>
       html should include("data-scalajs-ui-editor-format=\"markdown\"")
       html should include(
-        "<textarea class=\"scalajs-ui-editor__markdown-textarea\" name=\"article\""
+        "<textarea name=\"article\" class=\"scalajs-ui-editor__markdown-textarea\""
       )
       html should include("Readonly")
       html should include("Markdown")
@@ -162,7 +162,7 @@ class AppSsrSpec extends AsyncFlatSpec with Matchers {
   it should "render the Markdown editor as a textarea for the editable query" in {
     render("/editor?article.editor=editable").map { html =>
       html should include(
-        "<textarea class=\"scalajs-ui-editor__markdown-textarea\" name=\"article\""
+        "<textarea name=\"article\" class=\"scalajs-ui-editor__markdown-textarea\""
       )
       html should not include "scalajs-ui-editor__markdown-actions"
     }
