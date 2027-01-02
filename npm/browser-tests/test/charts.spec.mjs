@@ -196,15 +196,16 @@ test('under a policy without inline styles the layout is right once the page liv
 test('a narrow chart leaves out every second text of its x axis, then more', async ({ page }) => {
   await open(page);
   await mount(page, 'months', 'width:700px;height:300px');
-  const shown = async width => {
+  // WebKit may answer with the styles of before until the page is drawn again.
+  const shows = async (width, texts) => {
     await page.evaluate(width => { document.querySelector('#root').style.width = `${width}px`; }, width);
-    return page.evaluate(() => [...document.querySelectorAll('.ui-chart-axis--x .ui-chart-tick')]
-      .filter(tick => getComputedStyle(tick).visibility === 'visible').map(tick => tick.textContent).join(' '));
+    await expect.poll(() => page.evaluate(() => [...document.querySelectorAll('.ui-chart-axis--x .ui-chart-tick')]
+      .filter(tick => getComputedStyle(tick).visibility === 'visible').map(tick => tick.textContent).join(' '))).toBe(texts);
   };
-  expect(await shown(700)).toBe('Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec');
-  expect(await shown(330)).toBe('Jan Mar May Jul Sep Nov');
-  expect(await shown(180)).toBe('Jan May Sep');
-  expect(await shown(110)).toBe('Jan Sep');
+  await shows(700, 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec');
+  await shows(330, 'Jan Mar May Jul Sep Nov');
+  await shows(180, 'Jan May Sep');
+  await shows(110, 'Jan Sep');
 });
 
 test('a screen reader finds a figure with its name and what each place shows', async ({ page }) => {

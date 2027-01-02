@@ -21,8 +21,8 @@
 // browser-controls  scala-ee-ui-browser-controls: 1.1.7's controls (tabs, carousel, calendar, tables, data grid, virtual
 //                   lists) and the neutral part of its remote lists (control.data)
 // charts/      scala-ee-ui-charts (UI9): what a chart calculates, without a chart: scales, ticks, paths, the texts of numbers
-//               and times, thinning. JVM and Scala.js, on no other library (11.5)
-// browser-charts    scala-ee-ui-browser-charts (UI9): the cartesian chart with its line and bar series, in HTML and SVG (12.8)
+//               and times, thinning. JVM and Scala.js, on no other library (12.10)
+// browser-charts    scala-ee-ui-browser-charts (UI9): the cartesian chart with its line and bar series, in HTML and SVG (12.10)
 // forms/       scala-ee-ui-forms (UI4): the neutral form session, JVM and Scala.js: controls' state, binding by typed path
 //               and by name, converters, checks, live validation's messages, the server's violations (11.3)
 // browser-forms     scala-ee-ui-browser-forms: 1.1.7's form controls on scala-ee-ui-forms, the typed selectors (UI4)
@@ -418,7 +418,7 @@ lazy val browserControls = projectMatrix
     )
   )
 
-// UI9: the charts. What they calculate is neutral (11.5), on no library but java.time's on Scala.js, which a page links
+// UI9: the charts. What they calculate is neutral (12.10), on no library but java.time's on Scala.js, which a page links
 // only if one of its axes shows a date.
 lazy val charts = projectMatrix
   .in(file("charts"))
@@ -433,7 +433,7 @@ lazy val charts = projectMatrix
     settings = jsCompatibility ++ since21 :+ (libraryDependencies += "io.github.cquiroz" %% "scala-java-time" % scalaJavaTimeV)
   )
 
-// The chart itself (12.8): elements of HTML and SVG, in every backend of the browser's components the same.
+// The chart itself (12.10): elements of HTML and SVG, in every backend of the browser's components the same.
 lazy val browserCharts = projectMatrix
   .in(file("browser-charts"))
   .withId("browser-charts")
@@ -1070,7 +1070,7 @@ lazy val root = project
         .map(e => conv.toPath(e.data).getFileName.toString)
       val problems = Scans.neutral("scala-ee-ui-core", coreClasses, log) ++
         Scans.neutral("scala-ee-ui-testkit", testkitClasses, log) ++
-        // Besides, java.time for the axes that show dates (11.5), and none of Property: a chart's mathematics holds nothing.
+        // Besides, java.time for the axes that show dates (12.10), and none of Property: a chart's mathematics holds nothing.
         Scans.neutral("scala-ee-ui-charts", chartClasses, log, besides = Seq("java/time/")) ++
         Scans.dependencies("scala-ee-ui-charts", chartDeps, Seq("scala3-library_3", "scala-library"), log) ++
         Scans.dependencies("scala-ee-ui-core", coreDeps, Seq("scala3-library_3", "scala-library", "scala-ee-property_3"), log) ++

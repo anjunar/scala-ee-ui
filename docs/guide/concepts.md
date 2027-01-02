@@ -119,15 +119,32 @@ div {
 `scrollTo(top, left)` and `reveal()` do what they say. All of it works in a page that runs on a server too, where the DOM
 is out of reach.
 
+### Charts (since 2.1)
+
+`scala-ee-ui-browser-charts` has lines and bars, alone or in one chart:
+
+```scala
+cartesianChart(sales) {                      // a ListProperty[Sale], or any Property of a Seq
+  caption = "Revenue and plan by month"
+  xAxis(_.month) {}
+  barSeries("Revenue", _.revenue) {}
+  lineSeries("Plan", _.plan) { curve = Curve.Smooth }
+}
+```
+
+The chart follows its rows. It is HTML and SVG that the browser lays out by `Chart.css`, a file of the application's like the styles of
+the other controls; so a server renders it, and in a page that runs on one a changed bar is a message of some 150 bytes. SVG of your
+own is made of `svg`, `path`, `rect` and the others in `com.anjunar.scalaee.ui.svg`.
+
 ### Islands (since 1.2)
 
-What another program in the browser draws, an editor, a map, a chart, is an *island* in the page: a custom element with
+What another program in the browser draws, an editor, a map, is an *island* in the page: a custom element with
 properties and events, of which the page knows nothing else.
 
 ```scala
-island("sales-chart", HeadEntry.module("/charts.js"), HeadEntry.styleSheet("/charts.css")) {
-  give("points", points.map(_.asJson))
-  on("picked") { event => month.set(event.detail) }
+island("sales-map", HeadEntry.module("/maps.js"), HeadEntry.styleSheet("/maps.css")) {
+  give("places", places.map(_.asJson))
+  on("picked") { event => region.set(event.detail) }
 }
 ```
 
@@ -135,9 +152,9 @@ The page has it the same whether it runs in the browser or on a server. The prog
 there. It may be anybody's custom element, or one of your own in Scala.js, linked as a program by itself:
 
 ```scala
-@main def charts(): Unit = IslandElement.define("sales-chart") { island =>
-  val points = island.property("points", "[]")
-  island.show(new SalesChart(points, month => island.tell("picked", month)))
+@main def maps(): Unit = IslandElement.define("sales-map") { island =>
+  val places = island.property("places", "[]")
+  island.show(new SalesMap(places, region => island.tell("picked", region)))
 }
 ```
 

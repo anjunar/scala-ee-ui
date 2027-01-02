@@ -145,6 +145,11 @@ if above "$newest" 1.1.99; then
 fi
 js=(coreJS testkitJS formsJS cdiJS restJS browserJS ssrJS browser-webauthnJS browser-routerJS browser-viewportJS
     browser-controlsJS browser-formsJS browser-testkitJS)
+# The charts' modules are new in 2.1: checked from its release on.
+if above "$newest" 2.0.99; then
+  jvm+=(charts browser-charts)
+  js+=(chartsJS browser-chartsJS)
+fi
 checks=()
 for p in "${jvm[@]}"; do checks+=("$p/mimaReportBinaryIssues"); done
 for p in "${jvm[@]}" "${js[@]}"; do checks+=("$p/tastyMiMaReportIssues"); done

@@ -110,6 +110,7 @@ connection, a release or a restart of the server.
 | `scala-ee-ui-ssr` | Scala.js; JVM from 1.2 on | the browser's tree rendered to HTML on Node.js, the JVM or in a native image |
 | `scala-ee-ui-forms`, `-browser-forms` | JVM, Scala.js (`-browser-forms` on the JVM from 1.2 on) | forms over a model with typed fields and live validation |
 | `scala-ee-ui-browser-router`, `-viewport`, `-controls`, `-webauthn` | Scala.js; JVM from 1.2 on, for rendering | routes, windows and notifications, tables, grids, lists, calendar, combo box, WebAuthn |
+| `scala-ee-ui-charts`, `-browser-charts` | JVM, Scala.js; from 2.1 on | axes, lines and bars as numbers; charts of them, in HTML and SVG |
 | `scala-ee-ui-remote`, `-remote-testkit` | JVM, Scala.js (`-remote-testkit` JVM), 1.2 alone | what Scala EE Remote 0.9 stands on; later ones have it themselves |
 | `scala-ee-ui-rest`, `scala-ee-ui-cdi` | JVM, Scala.js | calls through the JAX-RS client that a component owns; CDI beans in the tree |
 | `scala-ee-ui-javafx`, `-javafx-controls`, `-javafx-richtext`, `-javafx-terminal` | JVM, native image | the JavaFX backend and scala-jfx's modules |

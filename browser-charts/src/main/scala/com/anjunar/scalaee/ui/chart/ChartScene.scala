@@ -3,7 +3,7 @@ package com.anjunar.scalaee.ui.chart
 import com.anjunar.scalaee.ui.chart.scale.{BandScale, LinearScale}
 
 // What a chart shows, calculated and not yet shown: texts, and numbers as the markup writes them. The elements compare it
-// with what they showed before and write what is new (12.8).
+// with what they showed before and write what is new (12.10).
 
 /** One of several things of the same kind. Its key says which of them it is when they change. */
 private[ui] trait Part:

@@ -8,7 +8,7 @@ import com.anjunar.scalaee.ui.dsl.DslLayer
 import com.anjunar.scalaee.ui.html.{Div, ElementComponent}
 import com.anjunar.scalaee.ui.svg.{Path, Svg}
 
-/** A chart with two axes: lines, bars, or both (12.8).
+/** A chart with two axes: lines, bars, or both (12.10).
   *
   * {{{
   * cartesianChart(sales) {

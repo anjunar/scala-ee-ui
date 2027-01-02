@@ -269,6 +269,14 @@ class CartesianChartSpec extends AnyFlatSpec, Matchers, UiSuite:
     (places.head, places.last) shouldBe ("0: y 0", "4999: y 81")
   }
 
+  /** The whole path is what a page on a server sends for a new value (B-UI12). */
+  it should "have 12 bytes a point at most" in {
+    val points         = Property((0 until 1000).map(index => Point(index, (index * 7919) % 100)))
+    def path(of: Curve) = attributes(html(cartesianChart(points) { xAxis(_.x) {}; lineSeries("y", _.y) { curve = of } }), "ui-chart-line-path", "d").head
+    Curve.values.foreach(of => info(s"$of: ${path(of).length / 1000.0} bytes a point"))
+    path(Curve.Linear).length should be <= 12000
+  }
+
   "Settings" should "be followed, each where it is seen" in {
     val sales  = ListProperty(Sales.year*)
     val name   = Property("Revenue")
